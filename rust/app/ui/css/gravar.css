@@ -1,0 +1,22 @@
+/* Página Gravar */
+.pg{padding:28px 32px;display:flex;flex-direction:column;gap:16px}
+.pg h1{margin:0;font-size:22px;font-weight:600}
+.cab{display:flex;align-items:center;gap:12px}
+.cab .dir{margin-left:auto;display:flex;gap:10px;align-items:center}
+.cartao{background:var(--cartao);border:1px solid var(--borda);padding:16px 18px;display:flex;align-items:center;gap:16px}
+.cartao b{display:block;margin-bottom:2px}
+.cartao .ajuda{max-width:430px;line-height:1.45}
+.cartao .sel{margin-left:auto}
+.cartao.aviso{border-color:var(--aviso)}
+.titulo-lista{margin-top:4px}
+.lista{display:flex;flex-direction:column;gap:16px}
+.linha{display:flex;align-items:center;gap:12px;padding:11px 14px;background:var(--cartao);border:1px solid var(--borda);position:relative}
+.linha.atual{box-shadow:inset 3px 0 0 var(--acento)}
+.linha .grupo{margin-left:auto;display:flex;gap:8px;align-items:center}
+.menu{position:absolute;right:14px;top:calc(100% - 4px);z-index:5;background:var(--cartao);border:1px solid var(--borda);box-shadow:var(--sombra);min-width:180px;display:flex;flex-direction:column}
+.menu button{background:transparent;text-align:left;padding:10px 14px;font-size:12px}
+.menu button:hover{background:var(--botao)}
+.menu .risco{color:var(--perigo-texto)}
+.importar{display:flex;align-items:center;padding:11px 14px;background:var(--cartao);border:1px dashed var(--borda);color:var(--mudo);width:100%;text-align:left}
+.importar:hover,.importar.sobre{border-color:var(--acento);color:var(--texto)}
+.vazio{padding:18px 14px;border:1px dashed var(--borda);color:var(--mudo)}

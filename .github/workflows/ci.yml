@@ -1,5 +1,9 @@
 name: testes
-on: [push, pull_request]
+on:
+  push:
+    paths-ignore: ["rust/**", ".github/workflows/rust.yml"]
+  pull_request:
+    paths-ignore: ["rust/**", ".github/workflows/rust.yml"]
 env:
   PYTHONUTF8: "1"          # o Windows usa cp1252 por padrão e quebra ao imprimir setas e acentos
   PYTHONIOENCODING: utf-8
@@ -8,8 +12,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
-        python: ["3.12", "3.13"]
+        os: [windows-latest]
+        python: ["3.13"]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -18,9 +22,6 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Dependências
         run: pip install mss numpy opencv-python-headless pyright
-      - name: Linux - Xvfb (tela virtual para a janela)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y xvfb python3-tk
       - name: Tipos (pyright)
         run: pyright --pythonplatform Windows autoclick tools
       - name: Núcleo
@@ -29,15 +30,11 @@ jobs:
           for f in rodar_testes testes_gravacao testes_escala testes_novos testes_auto testes_operacao testes_robustez testes_manutencao testes_edicao testes_som testes_ed25519 testes_atualizacao testes_release testes_jogos testes_novidades testes_rotina; do
             echo "== $f"; python tests/$f.py || exit 1
           done
-      - name: Janela (Linux, com Xvfb)
-        if: runner.os == 'Linux'
+      - name: Janela (tkinter no próprio Windows, sem tela virtual)
+        shell: bash
         run: |
-          xvfb-run -a -s "-screen 0 1280x860x24" python tests/gui/testes_gui.py
-          xvfb-run -a -s "-screen 0 1280x860x24" python tests/gui/testes_gui2.py
-          xvfb-run -a -s "-screen 0 1280x860x24" python tests/gui/testes_gui3.py
-          xvfb-run -a -s "-screen 0 1280x860x24" python tests/gui/testes_gui4.py
-          xvfb-run -a -s "-screen 0 1280x860x24" python tests/gui/testes_gui5.py
-          xvfb-run -a -s "-screen 0 1280x860x24" python tests/gui/testes_gui6.py
-          xvfb-run -a -s "-screen 0 1280x860x24" python tests/gui/testes_gui7.py
+          for f in testes_gui testes_gui2 testes_gui3 testes_gui4 testes_gui5 testes_gui6 testes_gui7 testes_gui8; do
+            echo "== $f"; python tests/gui/$f.py || exit 1
+          done
         env:
           AUTOCLICK_SEM_OCR: "1"

@@ -1,0 +1,14 @@
+//! Núcleo do Autoclick em Rust.
+//!
+//! Tudo aqui é lógica pura: lê e grava os mesmos arquivos do Autoclick em Python
+//! (`rotina.json`, `botoes.json`, `jogo.json`...) e se comporta do mesmo jeito.
+//! Nada toca no mouse, na tela ou na janela: isso fica nos outros crates.
+
+pub mod jogos;
+pub mod gravacao;
+pub mod py;
+pub mod regras;
+pub mod reproducao;
+pub mod rotina_exec;
+pub mod scripts;
+pub mod rotina;

@@ -32,7 +32,7 @@ class PaginaConfig(Pagina):
     chave = "config"
     titulo = "Configurações"
     subtitulo = ""
-    ABAS = (("geral", "Geral"), ("atalhos", "Atalhos"), ("avisos", "Avisos e sons"), ("jogos", "Jogos"),
+    ABAS = (("geral", "Geral"), ("gravacao", "Gravação"), ("atalhos", "Atalhos"), ("avisos", "Avisos e sons"), ("jogos", "Jogos"),
             ("manutencao", "Manutenção"))
 
     # ---- abas ---- #
@@ -75,6 +75,7 @@ class PaginaConfig(Pagina):
         a, c = self.app, self.t.c
         self._montar_abas()
         g = self._aba_rolavel("geral")
+        g_gr = self._aba_rolavel("gravacao")
         g_at = self._aba_rolavel("atalhos")
         g_av = self._aba_rolavel("avisos")
         g_ma = self._aba_rolavel("manutencao")
@@ -217,6 +218,7 @@ class PaginaConfig(Pagina):
         self._btns_ferr: list[Any] = list(fb.winfo_children())
         self._cartoes = [j, p, ap]
         responsivo(g, self._cartoes)
+        responsivo(g_gr, [a.paginas["gravar"].montar_opcoes(g_gr)])  # type: ignore[attr-defined]
         responsivo(g_at, [at])
         responsivo(g_av, [se])
         responsivo(g_ma, [fe, sv, d, up])

@@ -1,0 +1,67 @@
+/* Estrutura geral: menu lateral, barra superior, página e console. */
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:Inter,"Segoe UI",system-ui,sans-serif;font-size:13px;background:var(--bg);color:var(--texto);overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{border:0;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--acento);outline-offset:1px}
+svg.i{width:1em;height:1em;fill:currentColor;vertical-align:-.12em;flex:none}
+
+.app{height:100%;display:grid;grid-template-columns:210px 1fr}
+.lateral{background:var(--lateral);padding:20px 0;display:flex;flex-direction:column}
+.marca{display:flex;align-items:center;gap:10px;padding:0 20px 22px;font-weight:600;font-size:15px}
+.logo{width:28px;height:28px;background:var(--acento);color:var(--sobre-acento);display:flex;align-items:center;justify-content:center;font-weight:700}
+.nav{display:flex;align-items:center;gap:12px;padding:11px 20px;color:var(--suave);background:transparent;text-align:left;width:100%;font-size:14px}
+.nav:hover{background:var(--cartao)}
+.nav.ativo{background:var(--cartao);color:var(--texto);box-shadow:inset 3px 0 0 var(--acento)}
+.nav i{width:14px;height:14px;border:1.5px solid currentColor;opacity:.7;display:inline-block}
+.rodape-menu{margin-top:auto;border-top:1px solid var(--linha);padding-top:8px}
+
+.principal{display:flex;flex-direction:column;min-width:0;min-height:0}
+.topo{display:flex;align-items:center;gap:14px;padding:12px 28px;border-bottom:1px solid var(--linha);background:var(--topo)}
+.jogo{min-width:150px;font-weight:500}
+.estado{display:flex;align-items:center;gap:8px;color:var(--suave)}
+.ponto{width:9px;height:9px;background:var(--ponto);border-radius:50%}
+.estado[data-e="gravando"] .ponto{background:var(--gravar)}
+.estado[data-e="reproduzindo"] .ponto{background:var(--ok)}
+.estado[data-e="pausado"] .ponto{background:var(--aviso)}
+.topo .acoes{margin-left:auto;display:flex;gap:10px}
+.pagina{flex:1;min-height:0;overflow:auto}
+
+/* Componentes comuns */
+.btn{background:var(--botao);color:var(--texto);padding:8px 14px;font-size:12px}
+.btn:hover:not(:disabled){filter:brightness(1.12)}
+.pri{background:var(--acento);color:var(--sobre-acento);font-weight:600}
+.rec{background:var(--gravar);color:var(--sobre-gravar);font-weight:600}
+.perigo{background:var(--perigo-fundo);color:var(--perigo-texto)}
+.grande{padding:12px 22px;font-size:14px}
+.btn .i{margin-right:6px}
+.sel,.campo{background:var(--campo);border:1px solid var(--borda);color:var(--texto);padding:8px 12px}
+.sel{appearance:none;-webkit-appearance:none;padding-right:30px;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0h10L5 6z' fill='%238e98ab'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 11px center}
+.campo{width:64px}
+.mudo{color:var(--mudo);font-size:12px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* Console */
+.console{background:var(--lateral);border-top:1px solid var(--linha);color:var(--suave);font-size:12px}
+.console-barra{display:flex;align-items:center;gap:10px;padding:10px 28px;width:100%;background:transparent;text-align:left}
+.console-barra b{color:var(--ok);font-weight:500}
+.console-barra .mais{margin-left:auto;color:var(--mudo)}
+.console-corpo{display:none;padding:0 28px 14px}
+.console.aberto .console-corpo{display:block}
+.console-log{height:140px;overflow:auto;background:var(--bg);border:1px solid var(--borda);padding:10px 12px;font:12px/1.55 ui-monospace,Consolas,monospace;white-space:pre-wrap;color:var(--suave)}
+.console-acoes{display:flex;gap:8px;justify-content:flex-end;margin-bottom:8px}
+
+/* Janelas de confirmação */
+dialog{background:var(--cartao);color:var(--texto);border:1px solid var(--borda);padding:22px 24px;min-width:380px;max-width:480px;box-shadow:var(--sombra)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog h2{margin:0 0 8px;font-size:16px;font-weight:600}
+dialog p{margin:0 0 16px;color:var(--suave);line-height:1.5}
+dialog input{width:100%;margin-bottom:16px}
+dialog .fim{display:flex;gap:10px;justify-content:flex-end}
+
+.seta{display:inline-block;border:4px solid transparent;border-bottom:6px solid currentColor;border-top:0;margin-left:4px;vertical-align:1px}
+.console.aberto .seta{transform:rotate(180deg)}

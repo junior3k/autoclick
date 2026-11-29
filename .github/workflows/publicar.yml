@@ -69,6 +69,13 @@ jobs:
         run: |
           pyinstaller autoclick.spec --noconfirm --clean
           cp botoes.exemplo.json dist/Autoclick/
+      # --- foto da interface desta versão para a página principal (se falhar, vale a última foto salva no repositório) ---
+      - name: Foto da interface
+        if: github.event_name == 'push'
+        continue-on-error: true
+        run: |
+          pip install pillow
+          python tools/capturar_interface.py
       # --- manifesto que está no ar hoje (para não regredir) ---
       - name: Manifesto atual do site
         run: curl -fsSL "https://$DOMINIO/manifesto.json" -o _atual.json || echo "(ainda não há site no ar)"

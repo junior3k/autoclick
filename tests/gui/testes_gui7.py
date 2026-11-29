@@ -49,7 +49,7 @@ bombear()
 check("menu: Gravar, Rotinas, Automático, Botões, Histórico, Configurações, Ajuda",
       list(app._nav) == ["gravar", "rotinas", "auto", "regras", "historico", "config", "ajuda"])
 cf = app.paginas["config"]
-check("Configurações tem 5 abas", [k for k, _ in cf.ABAS] == ["geral", "atalhos", "avisos", "jogos", "manutencao"])
+check("Configurações tem 6 abas", [k for k, _ in cf.ABAS] == ["geral", "gravacao", "atalhos", "avisos", "jogos", "manutencao"])
 app.ir("config"); bombear(0.2)
 check("abre na aba Geral", cf._aba_atual == "geral" and cf._abas["geral"].winfo_ismapped())
 check("“minimizar” está na primeira aba e desligado", cf.app.g.minimizar is False)

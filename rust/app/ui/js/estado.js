@@ -1,0 +1,15 @@
+// Estado compartilhado do app: o que o motor está fazendo e o log.
+const ouvintes = new Set();
+export const estado = { atual: "parado", log: [] };
+
+export function aoMudar(f) { ouvintes.add(f); return () => ouvintes.delete(f); }
+export function avisar() { ouvintes.forEach((f) => f(estado)); }
+
+export function aplicar(ev) {
+  if (ev.tipo === "estado") estado.atual = ev.estado;
+  if (ev.tipo === "log") {
+    estado.log.push({ hora: ev.hora, texto: ev.texto });
+    if (estado.log.length > 500) estado.log.shift();
+  }
+  avisar();
+}

@@ -123,4 +123,4 @@ Segurança:
     - Use apenas em apps/sites onde automação é permitida (veja os termos de uso).
 """
 
-__version__ = "0.14.0"
+__version__ = "0.15.2"

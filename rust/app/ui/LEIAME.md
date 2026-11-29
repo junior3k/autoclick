@@ -1,0 +1,46 @@
+# Interface do Autoclick (Tauri) — HTML, CSS e JS puros
+
+Sem frameworks, sem bibliotecas, sem npm, sem CDN. Só arquivos escritos à mão e a fonte Inter (assets/fontes, licença junto).
+
+- `index.html` — estrutura geral (menu, topo, página, console).
+- `css/tema.css` — cores e fontes em variáveis; escuro (padrão) e claro (`?tema=claro`).
+- `css/app.css`, `css/gravar.css` — componentes e página.
+- `js/main.js` — navegação, topo, estado, console. `js/estado.js` — estado compartilhado.
+- `js/paginas/gravar.js` — página Gravar (uma página = um módulo).
+- `js/api.js` — ponte com o Rust. Dentro do Tauri usa `window.__TAURI__`; no navegador usa `js/mock.js`.
+
+## Ver no navegador
+`python3 -m http.server 8765` nesta pasta e abrir `http://localhost:8765/index.html`
+(módulos ES não carregam por `file://`).
+
+## Contrato com o Rust (comandos Tauri)
+| Comando | Argumentos | Retorno |
+| --- | --- | --- |
+| `scripts_listar` | — | `[{nome, eventos, segundos}]` |
+| `jogo_atual` | — | `{nome}` |
+| `atalhos` | — | `{pausar, parar, gravar, reproduzir}` (ex.: "F8") |
+| `gravar_iniciar` / `gravar_parar` | `nome` / — | — |
+| `reproduzir` | `nome, modo ("uma"\|"n"\|"loop"), voltas` | — |
+| `pausar` / `parar` | — | — |
+| `script_criar` / `script_duplicar` | `nome` | nome final |
+| `script_renomear` | `de, para` | — |
+| `script_apagar` | `nome` (guarda `.bak`) | — |
+| `script_importar` | — (o Rust abre o seletor) | nome ou null |
+
+Evento `motor` (Rust → JS): `{tipo:"estado", estado:"parado|gravando|reproduzindo|pausado"}` ou `{tipo:"log", hora:"HH:MM:SS", texto}`.
+
+## Página Rotinas (parte 3)
+
+Comandos novos (uma rotina por jogo, `rotina.json`):
+
+- `rotina_obter` → objeto da rotina (`itens`, `intervalos`, `voltas`, `pausa_entre_scripts`, `pausa_volta`, campos desconhecidos preservados)
+- `rotina_salvar(rot)` → grava com `rotina::salvar` e devolve a lista de problemas de `rotina::validar` (vazia = ok)
+- `rotina_simular(rot)` → `rotina::simular(...)` como `[[segundos, texto], ...]` (duração dos scripts vem das gravações)
+- `rotina_iniciar` → `rotina_exec::executar_arquivo` numa thread; o progresso chega pelo evento `motor`
+
+## Estado do casco Tauri (parte 5)
+
+`app/src/comandos.rs` implementa todos os comandos acima, inclusive gravar, reproduzir, pausar, parar e iniciar rotina.
+F8 (pausa) e F9 (parar) valem em qualquer janela. A **visão não está nesta versão**: marcadores e esperas de botão
+são ignorados com um aviso, e os cliques são gravados sem nome de botão. Entra numa versão futura.
+O casco só compila no Windows (CI: `.github/workflows/rust.yml`); no Linux use `cargo test` (core e win).

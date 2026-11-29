@@ -222,7 +222,7 @@ def resumo_gravacao(arquivo: str) -> str:
     """Texto curto sobre a gravação: eventos, duração, janela."""
     p = Path(arquivo)
     if not p.is_file():
-        return "Nenhuma gravação ainda. Clique em “Iniciar gravação”."
+        return "ainda sem gravação"
     try:
         d: Any = json.loads(p.read_text(encoding="utf-8"))
         ev = cast(list[dict[str, Any]], d.get("eventos", []))

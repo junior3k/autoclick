@@ -8,6 +8,24 @@
 - Novo ícone do aplicativo (janela, barra de tarefas e executável).
 - Acentos corretos no terminal do Windows.
 
+## 0.15.2
+- Gravar passou a ficar igual à proposta: só o essencial na página (título, repetição + Reproduzir azul, cartão com o botão Gravar e o seletor de script, lista de scripts e “+ Importar arquivo .json”). As linhas mostram “N eventos · tempo”.
+- As opções raras (âncora, contagem inicial, duração máxima, velocidade, pausa entre voltas, regras e auto_detect) foram para Configurações > Gravação. O painel “Ao vivo” continua abrindo sozinho quando algo começa.
+
+## 0.15.1
+- Gravar agora segue o desenho da proposta: título, menu de repetição (Uma vez / Repetir N vezes / Em loop) com o botão Reproduzir no topo, botão Gravar grande com “Gravando em: script” e a lista “Seus scripts” em cartões (Editar e “Mais ▾” em cada um; “+ Novo script” e “Importar arquivo .json…”).
+- Corrigido: sem gravação ainda, o script aparecia como “gravacao.json” e com a frase antiga “Clique em Iniciar gravação”; agora aparece “principal — ainda sem gravação”.
+- Botões pequenos vermelhos e verdes deixaram de sair grandes demais.
+
+## 0.15.0
+- Gravar redesenhada: os botões Gravar e Reproduzir ficam sempre à vista e a lista “Seus scripts” mostra cada gravação do jogo.
+- Opções raras em “▸ Mais opções”; o painel “Ao vivo” abre sozinho quando algo começa.
+
+## 0.14.1
+- Site: nova página principal em ac.cabro.me (o que é, recursos e como começar) e o download passou para ac.cabro.me/download. As duas páginas aparecem em português ou em inglês conforme o idioma do navegador, com seletor PT/EN.
+- A foto da interface na página principal é tirada automaticamente a cada versão publicada.
+- As páginas seguem fora do Google (noindex e robots.txt) até você ligar INDEXAR em tools/montar_release.py.
+
 ## 0.14.0
 - Interface mais simples: o menu lateral caiu para Gravar, Rotinas, Automático, Botões, Histórico, Configurações e Ajuda. Jogos virou uma aba de Configurações e a página Ferramentas foi desfeita (Mapa em Botões, Resumir CSV em Histórico, Diagnóstico e pastas em Configurações > Manutenção).
 - O jogo atual fica no topo da janela, com o estado e Pausar/Parar sempre à vista; os subtítulos e textos de apoio repetidos foram removidos.

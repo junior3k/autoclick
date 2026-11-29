@@ -1,0 +1,84 @@
+import { api } from "./api.js";
+import { estado, aoMudar, aplicar } from "./estado.js";
+import { h } from "./util.js";
+
+const PAGINAS = {
+  gravar: { titulo: "Gravar", modulo: () => import("./paginas/gravar.js") },
+  rotinas: { titulo: "Rotinas", modulo: () => import("./paginas/rotinas.js") },
+  automatico: { titulo: "Automático" },
+  botoes: { titulo: "Botões" },
+  historico: { titulo: "Histórico" },
+  config: { titulo: "Configurações" },
+  ajuda: { titulo: "Ajuda" },
+};
+const NOMES_ESTADO = { parado: "Parado", gravando: "Gravando", reproduzindo: "Reproduzindo", pausado: "Pausado" };
+
+const q = (s) => document.querySelector(s);
+const tema = new URLSearchParams(location.search).get("tema");
+if (tema === "claro" || tema === "escuro") document.documentElement.dataset.tema = tema;
+
+function topo(atalhos) {
+  const jogo = q("#jogo");
+  api.jogo().then((j) => { jogo.replaceChildren(h("option", {}, `Jogo: ${j.nome}`)); });
+  q("#pausar").textContent = `Pausar · ${atalhos.pausar}`;
+  q("#parar").textContent = `Parar · ${atalhos.parar}`;
+  q("#pausar").onclick = () => api.pausar();
+  q("#parar").onclick = () => api.parar();
+}
+
+function pintarEstado() {
+  const e = q("#estado");
+  e.dataset.e = estado.atual;
+  q("#estado-texto").textContent = NOMES_ESTADO[estado.atual] ?? estado.atual;
+  q("#pausar").disabled = estado.atual !== "reproduzindo";
+  q("#parar").disabled = estado.atual === "parado";
+}
+
+function pintarConsole() {
+  const ultima = estado.log[estado.log.length - 1];
+  const barra = q("#console-resumo");
+  barra.replaceChildren(
+    ...(ultima ? [h("b", {}, `[${ultima.hora}]`), ` ${ultima.texto}`] : ["Pronto."]));
+  q("#console-log").textContent = estado.log.map((l) => `[${l.hora}] ${l.texto}`).join("\n") || "Pronto.";
+  q("#console-log").scrollTop = 1e9;
+}
+
+async function ir(id) {
+  const p = PAGINAS[id] ?? PAGINAS.gravar;
+  document.querySelectorAll(".nav").forEach((b) => {
+    const ativo = b.dataset.p === id;
+    b.classList.toggle("ativo", ativo);
+    if (ativo) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  });
+  const area = q("#pagina");
+  if (p.modulo) await (await p.modulo()).montar(area);
+  else area.replaceChildren(h("div", { class: "pg", style: "padding:28px 32px" },
+    h("h1", { style: "margin:0 0 8px;font-size:22px;font-weight:600" }, p.titulo),
+    h("div", { class: "mudo" }, "Esta página chega numa próxima parte da migração.")));
+}
+
+function logLocal(texto) {
+  const d = new Date();
+  aplicar({ tipo: "log", hora: d.toTimeString().slice(0, 8), texto });
+}
+
+async function iniciar() {
+  const atalhos = await api.atalhos();
+  topo(atalhos);
+  aoMudar(() => { pintarEstado(); pintarConsole(); });
+  await api.aoEvento(aplicar);
+  document.addEventListener("ac:log", (e) => logLocal(e.detail));
+  document.querySelectorAll(".nav").forEach((b) => b.addEventListener("click", () => { location.hash = b.dataset.p; }));
+  addEventListener("hashchange", () => ir(location.hash.slice(1)));
+  q("#console-barra").onclick = () => {
+    const c = q("#console");
+    c.classList.toggle("aberto");
+    q("#console-barra").setAttribute("aria-expanded", c.classList.contains("aberto"));
+  };
+  q("#console-limpar").onclick = () => { estado.log.length = 0; aplicar({ tipo: "nada" }); };
+  q("#console-copiar").onclick = () => navigator.clipboard?.writeText(q("#console-log").textContent);
+  pintarEstado(); pintarConsole();
+  await ir(location.hash.slice(1) || "gravar");
+  document.documentElement.dataset.pronto = "1";
+}
+iniciar();

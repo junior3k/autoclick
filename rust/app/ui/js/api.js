@@ -1,0 +1,31 @@
+// Ponte única entre a interface e o motor em Rust.
+// No app (Tauri) usa os comandos reais; no navegador usa dados de exemplo (mock.js).
+// Contrato dos comandos: veja ../LEIAME.md
+const t = window.__TAURI__;
+
+function viaTauri() {
+  const chamar = (cmd, args) => t.core.invoke(cmd, args);
+  return {
+    mock: false,
+    scripts: () => chamar("scripts_listar"),
+    jogo: () => chamar("jogo_atual"),
+    atalhos: () => chamar("atalhos"),
+    gravar: (nome) => chamar("gravar_iniciar", { nome }),
+    gravarParar: () => chamar("gravar_parar"),
+    reproduzir: (nome, modo, voltas) => chamar("reproduzir", { nome, modo, voltas }),
+    pausar: () => chamar("pausar"),
+    parar: () => chamar("parar"),
+    criar: (nome) => chamar("script_criar", { nome }),
+    duplicar: (nome) => chamar("script_duplicar", { nome }),
+    renomear: (de, para) => chamar("script_renomear", { de, para }),
+    apagar: (nome) => chamar("script_apagar", { nome }),
+    importar: () => chamar("script_importar"),
+    rotina: () => chamar("rotina_obter"),
+    rotinaSalvar: (rot) => chamar("rotina_salvar", { rot }),
+    rotinaSimular: (rot) => chamar("rotina_simular", { rot }),
+    rotinaIniciar: () => chamar("rotina_iniciar"),
+    aoEvento: (cb) => t.event.listen("motor", (e) => cb(e.payload)),
+  };
+}
+
+export const api = t ? viaTauri() : (await import("./mock.js")).criarMock();

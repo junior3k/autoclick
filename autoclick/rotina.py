@@ -69,6 +69,31 @@ def caminho_do_script(caminho_rotina: str, nome: str) -> str:
     return str(pasta_scripts(caminho_rotina) / f"{nome}.json")
 
 
+def usa_script(caminho_rotina: str, nome: str) -> bool:
+    """A rotina salva usa este script (na sequência, em um intervalo ou 'durante' uma espera)?"""
+    rot = ler(caminho_rotina)
+    return any(it.get("script") == nome or nome in (it.get("durante") or []) for it in rot["itens"]) or any(
+        iv.get("script") == nome for iv in rot["intervalos"])
+
+
+def renomear_em(caminho_rotina: str, antigo: str, novo: str) -> bool:
+    """Troca o nome do script em todos os lugares da rotina salva. True se algo mudou (e então grava o arquivo)."""
+    rot = ler(caminho_rotina)
+    mudou = False
+    for it in rot["itens"]:
+        if it.get("script") == antigo:
+            it["script"], mudou = novo, True
+        dur = it.get("durante")
+        if isinstance(dur, list) and antigo in dur:
+            it["durante"], mudou = [novo if x == antigo else x for x in dur], True
+    for iv in rot["intervalos"]:
+        if iv.get("script") == antigo:
+            iv["script"], mudou = novo, True
+    if mudou:
+        salvar(caminho_rotina, rot)
+    return mudou
+
+
 def nome_valido(nome: str) -> str:
     import re
     n = re.sub(r"[^A-Za-z0-9_\-À-ÿ ]+", "", nome).strip().replace(" ", "_")

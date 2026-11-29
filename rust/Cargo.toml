@@ -1,0 +1,9 @@
+[workspace]
+resolver = "2"
+members = ["core", "win", "app"]
+# No Linux (sem WebKit/GTK) o app não compila; o dia a dia usa só core e win.
+default-members = ["core", "win"]
+
+[workspace.package]
+edition = "2021"
+version = "0.0.1"

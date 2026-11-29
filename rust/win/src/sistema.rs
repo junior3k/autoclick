@@ -1,0 +1,271 @@
+//! Chamadas reais ao Windows. Tudo aqui é `unsafe` por baixo, mas a interface é segura.
+//! Porta de `windows.py` (mesmos critérios de busca de janela, mesmo SendInput).
+
+use crate::teclas::estendida;
+use crate::trajeto::{absoluta, pontos_suaves};
+use std::ffi::c_void;
+use std::time::Duration;
+use windows_sys::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
+use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
+use windows_sys::Win32::System::Console::GetConsoleWindow;
+use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+    GetAsyncKeyState, MapVirtualKeyW, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT,
+    KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_SCANCODE, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN,
+    MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_VIRTUALDESK,
+    MOUSEINPUT,
+};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    EnumWindows, GetAncestor, GetClientRect, GetCursorPos, GetForegroundWindow, GetSystemMetrics,
+    GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow, ShowWindow,
+    WindowFromPoint, GA_ROOT, SM_CXSCREEN, SM_CXVIRTUALSCREEN, SM_CYSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
+    SM_YVIRTUALSCREEN, SW_RESTORE,
+};
+
+pub type Regiao = (i64, i64, i64, i64);
+
+// --------------------------------------------------------------------------- //
+// Cursor e tela
+// --------------------------------------------------------------------------- //
+pub fn posicao() -> (i64, i64) {
+    let mut p = POINT { x: 0, y: 0 };
+    unsafe { GetCursorPos(&mut p) };
+    (p.x as i64, p.y as i64)
+}
+
+/// (x, y, largura, altura) da área virtual (todos os monitores).
+pub fn limites_tela() -> (i64, i64, i64, i64) {
+    unsafe {
+        (
+            GetSystemMetrics(SM_XVIRTUALSCREEN) as i64,
+            GetSystemMetrics(SM_YVIRTUALSCREEN) as i64,
+            GetSystemMetrics(SM_CXVIRTUALSCREEN) as i64,
+            GetSystemMetrics(SM_CYVIRTUALSCREEN) as i64,
+        )
+    }
+}
+
+/// Largura e altura do monitor principal.
+pub fn tamanho_tela() -> (i64, i64) {
+    unsafe { (GetSystemMetrics(SM_CXSCREEN) as i64, GetSystemMetrics(SM_CYSCREEN) as i64) }
+}
+
+/// Mouse no canto superior esquerdo: pedido de parar.
+pub fn no_canto() -> bool {
+    let (x, y) = posicao();
+    x <= 1 && y <= 1
+}
+
+// --------------------------------------------------------------------------- //
+// Mouse e teclado de verdade
+// --------------------------------------------------------------------------- //
+fn enviar(entrada: INPUT) {
+    unsafe { SendInput(1, &entrada, std::mem::size_of::<INPUT>() as i32) };
+}
+
+fn mouse_flags(dx: i32, dy: i32, flags: u32) {
+    enviar(INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 { mi: MOUSEINPUT { dx, dy, mouseData: 0, dwFlags: flags, time: 0, dwExtraInfo: 0 } },
+    });
+}
+
+/// Aperta ou solta o botão esquerdo/direito.
+pub fn botao(direito: bool, baixo: bool) {
+    let f = match (direito, baixo) {
+        (false, true) => MOUSEEVENTF_LEFTDOWN,
+        (false, false) => MOUSEEVENTF_LEFTUP,
+        (true, true) => MOUSEEVENTF_RIGHTDOWN,
+        (true, false) => MOUSEEVENTF_RIGHTUP,
+    };
+    mouse_flags(0, 0, f);
+}
+
+/// Move o cursor com um evento de mouse real (o jogo vê o hover).
+pub fn mover_real(px: i64, py: i64) {
+    let (vx, vy, vw, vh) = limites_tela();
+    mouse_flags(
+        absoluta(px, vx, vw) as i32,
+        absoluta(py, vy, vh) as i32,
+        MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK,
+    );
+}
+
+/// Trajetória curta com vários eventos reais. `parar` é consultado a cada passo.
+pub fn mover_suave(px: i64, py: i64, duracao: f64, passos: i64, parar: &mut dyn FnMut() -> bool) {
+    let de = posicao();
+    let passos = passos.max(1);
+    for (x, y) in pontos_suaves(de, (px, py), passos) {
+        if parar() {
+            return;
+        }
+        mover_real(x, y);
+        std::thread::sleep(Duration::from_secs_f64((duracao / passos as f64).max(0.0)));
+    }
+}
+
+/// Aperta ou solta uma tecla com código de varredura (o que os jogos costumam ler).
+pub fn tecla(vk: i64, baixo: bool) {
+    let scan = unsafe { MapVirtualKeyW(vk as u32, 0) };
+    let mut flags = if baixo { 0 } else { KEYEVENTF_KEYUP };
+    if estendida(vk) {
+        flags |= KEYEVENTF_EXTENDEDKEY;
+    }
+    let mut wvk = vk as u16;
+    if scan != 0 {
+        flags |= KEYEVENTF_SCANCODE;
+        wvk = 0;
+    }
+    enviar(INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: wvk, wScan: scan as u16, dwFlags: flags, time: 0, dwExtraInfo: 0 } },
+    });
+}
+
+/// Estado físico da tecla agora (inclui botões do mouse: 0x01 e 0x02).
+pub fn tecla_pressionada(vk: i64) -> bool {
+    (unsafe { GetAsyncKeyState(vk as i32) } as u16) & 0x8000 != 0
+}
+
+// --------------------------------------------------------------------------- //
+// Janelas
+// --------------------------------------------------------------------------- //
+fn titulo_de(h: HWND) -> String {
+    let mut buf = [0u16; 512];
+    let n = unsafe { GetWindowTextW(h, buf.as_mut_ptr(), buf.len() as i32) };
+    String::from_utf16_lossy(&buf[..n.max(0) as usize])
+}
+
+fn raiz(h: HWND) -> HWND {
+    let r = unsafe { GetAncestor(h, GA_ROOT) };
+    if r.is_null() { h } else { r }
+}
+
+/// A janela do próprio AutoClick nunca é a do jogo.
+pub fn janela_propria(titulo: &str) -> bool {
+    titulo.trim().to_lowercase().starts_with("autoclick inteligente")
+}
+
+pub fn titulo_sob_ponto(x: i64, y: i64) -> Option<String> {
+    let h = unsafe { WindowFromPoint(POINT { x: x as i32, y: y as i32 }) };
+    if h.is_null() {
+        return None;
+    }
+    let t = titulo_de(raiz(h));
+    if t.is_empty() || janela_propria(&t) { None } else { Some(t) }
+}
+
+pub fn titulo_ativo() -> Option<String> {
+    let h = unsafe { GetForegroundWindow() };
+    if h.is_null() {
+        return None;
+    }
+    Some(titulo_de(raiz(h))).filter(|t| !t.is_empty())
+}
+
+/// Área CLIENTE (sem bordas) em coordenadas de tela; `None` se minimizada ou sem tamanho.
+pub fn retangulo_janela(h: HWND) -> Option<Regiao> {
+    unsafe {
+        if IsIconic(h) != 0 {
+            return None;
+        }
+        let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+        if GetClientRect(h, &mut r) == 0 {
+            return None;
+        }
+        let (w, alt) = ((r.right - r.left) as i64, (r.bottom - r.top) as i64);
+        if w <= 0 || alt <= 0 {
+            return None;
+        }
+        let mut p = POINT { x: 0, y: 0 };
+        ClientToScreen(h, &mut p);
+        Some((p.x as i64, p.y as i64, w, alt))
+    }
+}
+
+struct Busca {
+    alvo: String,
+    console: HWND,
+    achados: Vec<(i32, i64, isize)>,
+}
+
+unsafe extern "system" fn ao_enumerar(h: HWND, lp: LPARAM) -> i32 {
+    let b = &mut *(lp as *mut Busca);
+    if IsWindowVisible(h) == 0 || h == b.console {
+        return 1;
+    }
+    let t = titulo_de(h).to_lowercase();
+    if t.is_empty() || !t.contains(&b.alvo) {
+        return 1;
+    }
+    let prio = if t == b.alvo { 0 } else if t.starts_with(&b.alvo) { 1 } else { 2 };
+    let area = retangulo_janela(h).map_or(0, |r| r.2 * r.3);
+    b.achados.push((prio, -area, h as isize));
+    1
+}
+
+/// Janela visível cujo título contém `titulo` (sem diferenciar maiúsculas). Prefere igual >
+/// começa com > contém, e a maior. Ignora o próprio console.
+pub fn achar_janela(titulo: &str) -> Option<HWND> {
+    if titulo.is_empty() {
+        return None;
+    }
+    let mut b = Busca { alvo: titulo.to_lowercase(), console: unsafe { GetConsoleWindow() }, achados: vec![] };
+    unsafe { EnumWindows(Some(ao_enumerar), &mut b as *mut Busca as LPARAM) };
+    b.achados.into_iter().min().map(|(_, _, h)| h as *mut c_void)
+}
+
+pub fn rect_da_janela(titulo: &str) -> Option<Regiao> {
+    achar_janela(titulo).and_then(retangulo_janela)
+}
+
+pub fn janela_ativa(titulo: &str) -> bool {
+    let h = unsafe { GetForegroundWindow() };
+    !h.is_null() && titulo_de(raiz(h)).to_lowercase().contains(&titulo.to_lowercase())
+}
+
+/// Traz a janela para o primeiro plano; `true` se ficou em foco.
+pub fn focar(h: HWND) -> bool {
+    unsafe {
+        let atual = GetForegroundWindow();
+        if atual == h {
+            return true;
+        }
+        // O Windows só deixa trazer uma janela para frente se anexarmos a thread da atual.
+        let tid_atual = if atual.is_null() { 0 } else { GetWindowThreadProcessId(atual, std::ptr::null_mut()) };
+        let tid_nosso = GetCurrentThreadId();
+        let anexado = tid_atual != 0 && tid_atual != tid_nosso && AttachThreadInput(tid_atual, tid_nosso, 1) != 0;
+        if IsIconic(h) != 0 {
+            ShowWindow(h, SW_RESTORE);
+        }
+        SetForegroundWindow(h);
+        if anexado {
+            AttachThreadInput(tid_atual, tid_nosso, 0);
+        }
+        std::thread::sleep(Duration::from_millis(200));
+        GetForegroundWindow() == h
+    }
+}
+
+/// Traz para frente a janela que está sob o ponto.
+pub fn focar_sob_ponto(x: i64, y: i64) -> bool {
+    let h = unsafe { WindowFromPoint(POINT { x: x as i32, y: y as i32 }) };
+    !h.is_null() && focar(raiz(h))
+}
+
+// --------------------------------------------------------------------------- //
+// Sistema e hora
+// --------------------------------------------------------------------------- //
+/// DPI do sistema (96 se não souber).
+pub fn dpi() -> i64 {
+    let d = unsafe { windows_sys::Win32::UI::HiDpi::GetDpiForSystem() };
+    if d == 0 { 96 } else { d as i64 }
+}
+
+/// Data e hora local em ISO, sem fração.
+pub fn agora_iso() -> String {
+    use windows_sys::Win32::System::SystemInformation::GetLocalTime;
+    let mut t = unsafe { std::mem::zeroed() };
+    unsafe { GetLocalTime(&mut t) };
+    format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond)
+}

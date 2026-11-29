@@ -1,0 +1,919 @@
+{
+ "gravacoes": [
+  {
+   "nome": "clique_e_arrasto",
+   "caso": {
+    "nome": "clique_e_arrasto",
+    "args": {
+     "duracao": 0,
+     "atraso": 0
+    },
+    "mouse": [
+     {
+      "t0": 1.0,
+      "t1": 1.1,
+      "p0": [
+       100,
+       200
+      ],
+      "p1": [
+       100,
+       200
+      ],
+      "botao": "esquerdo"
+     },
+     {
+      "t0": 2.0,
+      "t1": 2.8,
+      "p0": [
+       10,
+       20
+      ],
+      "p1": [
+       300,
+       400
+      ],
+      "botao": "esquerdo"
+     },
+     {
+      "t0": 3.0,
+      "t1": 3.5,
+      "p0": [
+       5,
+       6
+      ],
+      "p1": [
+       5,
+       6
+      ],
+      "botao": "direito"
+     }
+    ],
+    "teclas": [
+     [
+      1.5,
+      "baixo",
+      65
+     ],
+     [
+      1.7,
+      "cima",
+      65
+     ]
+    ],
+    "parar_em": 4.0,
+    "sob_ponto": null,
+    "ativo": null,
+    "rect": null,
+    "identificar": {
+     "100,200": "ok",
+     "10,20": "carta"
+    },
+    "mods": [],
+    "tela": {
+     "largura": 1920,
+     "altura": 1080,
+     "dpi": 96
+    }
+   },
+   "log": [
+    "Aviso: sem imagens em '<tmp>/botoes'; os cliques serão gravados sem nome de botão.",
+    "● GRAVANDO. Jogue normalmente. Aperte F9 para parar. (teclas também são gravadas)",
+    "[00:01.000] clique esquerdo em (100,200)  [ok]",
+    "[00:01.500] tecla A ↓",
+    "[00:01.700] tecla A ↑",
+    "[00:02.000] arrasto esquerdo (10,20) -> (300,400) em 0.80s  [carta]",
+    "[00:03.000] clique direito em (5,6)",
+    "",
+    "Gravação salva em '<tmp>/g.json': 3 clique(s)/arrasto(s) (1 sem nome de botão) e 2 evento(s) de tecla. Sem janela identificada.",
+    "",
+    "Conferência: gravação de 00:04.000 | 3 clique(s)/arrasto(s) | 1 tecla(s) apertada(s)",
+    "  A: 1× em 00:01.500"
+   ],
+   "dados": {
+    "versao": 2,
+    "criado": "2026-01-02T03:04:05",
+    "monitor": 1,
+    "janela": {
+     "titulo": null,
+     "rect": null
+    },
+    "tela": {
+     "largura": 1920,
+     "altura": 1080,
+     "dpi": 96
+    },
+    "duracao_total": 4.0,
+    "cauda": 1.0,
+    "eventos": [
+     {
+      "t": 1.0,
+      "tipo": "clique",
+      "mouse": "esquerdo",
+      "x": 100,
+      "y": 200,
+      "x2": 100,
+      "y2": 200,
+      "duracao": 0.1,
+      "botao": "ok"
+     },
+     {
+      "t": 1.5,
+      "tipo": "tecla",
+      "tecla": "A",
+      "vk": 65,
+      "estado": "baixo"
+     },
+     {
+      "t": 1.7,
+      "tipo": "tecla",
+      "tecla": "A",
+      "vk": 65,
+      "estado": "cima"
+     },
+     {
+      "t": 2.0,
+      "tipo": "arrasto",
+      "mouse": "esquerdo",
+      "x": 10,
+      "y": 20,
+      "x2": 300,
+      "y2": 400,
+      "duracao": 0.8,
+      "botao": "carta"
+     },
+     {
+      "t": 3.0,
+      "tipo": "clique",
+      "mouse": "direito",
+      "x": 5,
+      "y": 6,
+      "x2": 5,
+      "y2": 6,
+      "duracao": 0.5,
+      "botao": null
+     }
+    ]
+   },
+   "texto": "{\n  \"versao\": 2,\n  \"criado\": \"2026-01-02T03:04:05\",\n  \"monitor\": 1,\n  \"janela\": {\n    \"titulo\": null,\n    \"rect\": null\n  },\n  \"tela\": {\n    \"largura\": 1920,\n    \"altura\": 1080,\n    \"dpi\": 96\n  },\n  \"duracao_total\": 4.0,\n  \"cauda\": 1.0,\n  \"eventos\": [\n    {\n      \"t\": 1.0,\n      \"tipo\": \"clique\",\n      \"mouse\": \"esquerdo\",\n      \"x\": 100,\n      \"y\": 200,\n      \"x2\": 100,\n      \"y2\": 200,\n      \"duracao\": 0.1,\n      \"botao\": \"ok\"\n    },\n    {\n      \"t\": 1.5,\n      \"tipo\": \"tecla\",\n      \"tecla\": \"A\",\n      \"vk\": 65,\n      \"estado\": \"baixo\"\n    },\n    {\n      \"t\": 1.7,\n      \"tipo\": \"tecla\",\n      \"tecla\": \"A\",\n      \"vk\": 65,\n      \"estado\": \"cima\"\n    },\n    {\n      \"t\": 2.0,\n      \"tipo\": \"arrasto\",\n      \"mouse\": \"esquerdo\",\n      \"x\": 10,\n      \"y\": 20,\n      \"x2\": 300,\n      \"y2\": 400,\n      \"duracao\": 0.8,\n      \"botao\": \"carta\"\n    },\n    {\n      \"t\": 3.0,\n      \"tipo\": \"clique\",\n      \"mouse\": \"direito\",\n      \"x\": 5,\n      \"y\": 6,\n      \"x2\": 5,\n      \"y2\": 6,\n      \"duracao\": 0.5,\n      \"botao\": null\n    }\n  ]\n}",
+   "fim": 4.0
+  },
+  {
+   "nome": "janela_detectada_no_clique",
+   "caso": {
+    "nome": "janela_detectada_no_clique",
+    "args": {
+     "duracao": 0,
+     "atraso": 0,
+     "teclado": true
+    },
+    "mouse": [
+     {
+      "t0": 1.0,
+      "t1": 1.1,
+      "p0": [
+       300,
+       300
+      ],
+      "p1": [
+       300,
+       300
+      ],
+      "botao": "esquerdo"
+     },
+     {
+      "t0": 2.0,
+      "t1": 2.5,
+      "p0": [
+       200,
+       100
+      ],
+      "p1": [
+       500,
+       400
+      ],
+      "botao": "esquerdo"
+     }
+    ],
+    "teclas": [],
+    "parar_em": 3.0,
+    "sob_ponto": "Jogo X",
+    "ativo": null,
+    "rect": [
+     100,
+     50,
+     800,
+     600
+    ],
+    "identificar": {},
+    "mods": [],
+    "tela": {
+     "largura": 1280,
+     "altura": 720,
+     "dpi": 120
+    }
+   },
+   "log": [
+    "Aviso: sem imagens em '<tmp>/botoes'; os cliques serão gravados sem nome de botão.",
+    "● GRAVANDO. Jogue normalmente. Aperte F9 para parar. (teclas também são gravadas)",
+    "Janela detectada: 'Jogo X' (para outra, use --janela).",
+    "[00:01.000] clique esquerdo em (300,300)",
+    "[00:02.000] arrasto esquerdo (200,100) -> (500,400) em 0.50s",
+    "",
+    "Gravação salva em '<tmp>/g.json': 2 clique(s)/arrasto(s) (2 sem nome de botão) e 0 evento(s) de tecla. Janela: 'Jogo X'.",
+    "",
+    "Conferência: gravação de 00:03.000 | 2 clique(s)/arrasto(s) | 0 tecla(s) apertada(s)"
+   ],
+   "dados": {
+    "versao": 2,
+    "criado": "2026-01-02T03:04:05",
+    "monitor": 1,
+    "janela": {
+     "titulo": "Jogo X",
+     "rect": [
+      100,
+      50,
+      800,
+      600
+     ]
+    },
+    "tela": {
+     "largura": 1280,
+     "altura": 720,
+     "dpi": 120
+    },
+    "duracao_total": 3.0,
+    "cauda": 1.0,
+    "eventos": [
+     {
+      "t": 1.0,
+      "tipo": "clique",
+      "mouse": "esquerdo",
+      "x": 300,
+      "y": 300,
+      "x2": 300,
+      "y2": 300,
+      "duracao": 0.1,
+      "botao": null,
+      "fx": 0.25,
+      "fy": 0.41667,
+      "fx2": 0.25,
+      "fy2": 0.41667
+     },
+     {
+      "t": 2.0,
+      "tipo": "arrasto",
+      "mouse": "esquerdo",
+      "x": 200,
+      "y": 100,
+      "x2": 500,
+      "y2": 400,
+      "duracao": 0.5,
+      "botao": null,
+      "fx": 0.125,
+      "fy": 0.08333,
+      "fx2": 0.5,
+      "fy2": 0.58333
+     }
+    ]
+   },
+   "texto": "{\n  \"versao\": 2,\n  \"criado\": \"2026-01-02T03:04:05\",\n  \"monitor\": 1,\n  \"janela\": {\n    \"titulo\": \"Jogo X\",\n    \"rect\": [\n      100,\n      50,\n      800,\n      600\n    ]\n  },\n  \"tela\": {\n    \"largura\": 1280,\n    \"altura\": 720,\n    \"dpi\": 120\n  },\n  \"duracao_total\": 3.0,\n  \"cauda\": 1.0,\n  \"eventos\": [\n    {\n      \"t\": 1.0,\n      \"tipo\": \"clique\",\n      \"mouse\": \"esquerdo\",\n      \"x\": 300,\n      \"y\": 300,\n      \"x2\": 300,\n      \"y2\": 300,\n      \"duracao\": 0.1,\n      \"botao\": null,\n      \"fx\": 0.25,\n      \"fy\": 0.41667,\n      \"fx2\": 0.25,\n      \"fy2\": 0.41667\n    },\n    {\n      \"t\": 2.0,\n      \"tipo\": \"arrasto\",\n      \"mouse\": \"esquerdo\",\n      \"x\": 200,\n      \"y\": 100,\n      \"x2\": 500,\n      \"y2\": 400,\n      \"duracao\": 0.5,\n      \"botao\": null,\n      \"fx\": 0.125,\n      \"fy\": 0.08333,\n      \"fx2\": 0.5,\n      \"fy2\": 0.58333\n    }\n  ]\n}",
+   "fim": 3.0
+  },
+  {
+   "nome": "sem_teclado_com_duracao",
+   "caso": {
+    "nome": "sem_teclado_com_duracao",
+    "args": {
+     "duracao": 2.5,
+     "atraso": 0,
+     "teclado": false
+    },
+    "mouse": [
+     {
+      "t0": 1.0,
+      "t1": 1.05,
+      "p0": [
+       1,
+       2
+      ],
+      "p1": [
+       1,
+       2
+      ],
+      "botao": "esquerdo"
+     }
+    ],
+    "teclas": [
+     [
+      1.2,
+      "baixo",
+      70
+     ]
+    ],
+    "parar_em": 99.0,
+    "sob_ponto": null,
+    "ativo": null,
+    "rect": null,
+    "identificar": {},
+    "mods": [],
+    "tela": {}
+   },
+   "log": [
+    "Aviso: sem imagens em '<tmp>/botoes'; os cliques serão gravados sem nome de botão.",
+    "● GRAVANDO. Jogue normalmente. Aperte F9 para parar.",
+    "[00:01.000] clique esquerdo em (1,2)",
+    "",
+    "Gravação salva em '<tmp>/g.json': 1 clique(s)/arrasto(s) (1 sem nome de botão) e 0 evento(s) de tecla. Sem janela identificada.",
+    "",
+    "Conferência: gravação de 00:02.500 | 1 clique(s)/arrasto(s) | 0 tecla(s) apertada(s)"
+   ],
+   "dados": {
+    "versao": 2,
+    "criado": "2026-01-02T03:04:05",
+    "monitor": 1,
+    "janela": {
+     "titulo": null,
+     "rect": null
+    },
+    "tela": {},
+    "duracao_total": 2.5,
+    "cauda": 1.5,
+    "eventos": [
+     {
+      "t": 1.0,
+      "tipo": "clique",
+      "mouse": "esquerdo",
+      "x": 1,
+      "y": 2,
+      "x2": 1,
+      "y2": 2,
+      "duracao": 0.05,
+      "botao": null
+     }
+    ]
+   },
+   "texto": "{\n  \"versao\": 2,\n  \"criado\": \"2026-01-02T03:04:05\",\n  \"monitor\": 1,\n  \"janela\": {\n    \"titulo\": null,\n    \"rect\": null\n  },\n  \"tela\": {},\n  \"duracao_total\": 2.5,\n  \"cauda\": 1.5,\n  \"eventos\": [\n    {\n      \"t\": 1.0,\n      \"tipo\": \"clique\",\n      \"mouse\": \"esquerdo\",\n      \"x\": 1,\n      \"y\": 2,\n      \"x2\": 1,\n      \"y2\": 2,\n      \"duracao\": 0.05,\n      \"botao\": null\n    }\n  ]\n}",
+   "fim": 2.5
+  },
+  {
+   "nome": "tecla_define_janela_e_ficou_presa",
+   "caso": {
+    "nome": "tecla_define_janela_e_ficou_presa",
+    "args": {
+     "duracao": 0,
+     "atraso": 0,
+     "janela": null
+    },
+    "mouse": [],
+    "teclas": [
+     [
+      0.5,
+      "baixo",
+      87
+     ],
+     [
+      0.9,
+      "baixo",
+      83
+     ]
+    ],
+    "parar_em": 1.5,
+    "sob_ponto": null,
+    "ativo": "Roblox",
+    "rect": [
+     0,
+     0,
+     1000,
+     500
+    ],
+    "identificar": {},
+    "mods": [],
+    "tela": {
+     "largura": 1000
+    },
+    "premidas_no_fim": [
+     83
+    ]
+   },
+   "log": [
+    "Aviso: sem imagens em '<tmp>/botoes'; os cliques serão gravados sem nome de botão.",
+    "● GRAVANDO. Jogue normalmente. Aperte F9 para parar. (teclas também são gravadas)",
+    "[00:00.500] tecla W ↓",
+    "[00:00.900] tecla S ↓",
+    "",
+    "Gravação salva em '<tmp>/g.json': 0 clique(s)/arrasto(s) (0 sem nome de botão) e 4 evento(s) de tecla. Janela: 'Roblox'.",
+    "",
+    "Conferência: gravação de 00:01.500 | 0 clique(s)/arrasto(s) | 2 tecla(s) apertada(s)",
+    "  W: 1× em 00:00.500",
+    "  S: 1× em 00:00.900"
+   ],
+   "dados": {
+    "versao": 2,
+    "criado": "2026-01-02T03:04:05",
+    "monitor": 1,
+    "janela": {
+     "titulo": "Roblox",
+     "rect": null
+    },
+    "tela": {
+     "largura": 1000
+    },
+    "duracao_total": 1.5,
+    "cauda": 0.0,
+    "eventos": [
+     {
+      "t": 0.5,
+      "tipo": "tecla",
+      "tecla": "W",
+      "vk": 87,
+      "estado": "baixo"
+     },
+     {
+      "t": 0.9,
+      "tipo": "tecla",
+      "tecla": "S",
+      "vk": 83,
+      "estado": "baixo"
+     },
+     {
+      "t": 1.5,
+      "tipo": "tecla",
+      "tecla": "W",
+      "vk": 87,
+      "estado": "cima"
+     },
+     {
+      "t": 1.5,
+      "tipo": "tecla",
+      "tecla": "S",
+      "vk": 83,
+      "estado": "cima"
+     }
+    ]
+   },
+   "texto": "{\n  \"versao\": 2,\n  \"criado\": \"2026-01-02T03:04:05\",\n  \"monitor\": 1,\n  \"janela\": {\n    \"titulo\": \"Roblox\",\n    \"rect\": null\n  },\n  \"tela\": {\n    \"largura\": 1000\n  },\n  \"duracao_total\": 1.5,\n  \"cauda\": 0.0,\n  \"eventos\": [\n    {\n      \"t\": 0.5,\n      \"tipo\": \"tecla\",\n      \"tecla\": \"W\",\n      \"vk\": 87,\n      \"estado\": \"baixo\"\n    },\n    {\n      \"t\": 0.9,\n      \"tipo\": \"tecla\",\n      \"tecla\": \"S\",\n      \"vk\": 83,\n      \"estado\": \"baixo\"\n    },\n    {\n      \"t\": 1.5,\n      \"tipo\": \"tecla\",\n      \"tecla\": \"W\",\n      \"vk\": 87,\n      \"estado\": \"cima\"\n    },\n    {\n      \"t\": 1.5,\n      \"tipo\": \"tecla\",\n      \"tecla\": \"S\",\n      \"vk\": 83,\n      \"estado\": \"cima\"\n    }\n  ]\n}",
+   "fim": 1.5
+  },
+  {
+   "nome": "modificador_do_atalho_filtrado",
+   "caso": {
+    "nome": "modificador_do_atalho_filtrado",
+    "args": {
+     "duracao": 0,
+     "atraso": 0
+    },
+    "mouse": [],
+    "teclas": [
+     [
+      0.5,
+      "baixo",
+      65
+     ],
+     [
+      0.6,
+      "cima",
+      65
+     ],
+     [
+      1.9,
+      "baixo",
+      17
+     ],
+     [
+      1.95,
+      "baixo",
+      120
+     ]
+    ],
+    "parar_em": 2.0,
+    "sob_ponto": null,
+    "ativo": null,
+    "rect": null,
+    "identificar": {},
+    "mods": [
+     17
+    ],
+    "tela": {},
+    "premidas_no_fim": [
+     17,
+     120
+    ]
+   },
+   "log": [
+    "Aviso: sem imagens em '<tmp>/botoes'; os cliques serão gravados sem nome de botão.",
+    "● GRAVANDO. Jogue normalmente. Aperte F9 para parar. (teclas também são gravadas)",
+    "[00:00.500] tecla A ↓",
+    "[00:00.600] tecla A ↑",
+    "[00:01.900] tecla VK_11 ↓",
+    "[00:01.950] tecla F9 ↓",
+    "",
+    "Gravação salva em '<tmp>/g.json': 0 clique(s)/arrasto(s) (0 sem nome de botão) e 4 evento(s) de tecla. Sem janela identificada.",
+    "",
+    "Conferência: gravação de 00:02.000 | 0 clique(s)/arrasto(s) | 2 tecla(s) apertada(s)",
+    "  A: 1× em 00:00.500",
+    "  F9: 1× em 00:01.950"
+   ],
+   "dados": {
+    "versao": 2,
+    "criado": "2026-01-02T03:04:05",
+    "monitor": 1,
+    "janela": {
+     "titulo": null,
+     "rect": null
+    },
+    "tela": {},
+    "duracao_total": 2.0,
+    "cauda": 0.0,
+    "eventos": [
+     {
+      "t": 0.5,
+      "tipo": "tecla",
+      "tecla": "A",
+      "vk": 65,
+      "estado": "baixo"
+     },
+     {
+      "t": 0.6,
+      "tipo": "tecla",
+      "tecla": "A",
+      "vk": 65,
+      "estado": "cima"
+     },
+     {
+      "t": 1.95,
+      "tipo": "tecla",
+      "tecla": "F9",
+      "vk": 120,
+      "estado": "baixo"
+     },
+     {
+      "t": 2.0,
+      "tipo": "tecla",
+      "tecla": "F9",
+      "vk": 120,
+      "estado": "cima"
+     }
+    ]
+   },
+   "texto": "{\n  \"versao\": 2,\n  \"criado\": \"2026-01-02T03:04:05\",\n  \"monitor\": 1,\n  \"janela\": {\n    \"titulo\": null,\n    \"rect\": null\n  },\n  \"tela\": {},\n  \"duracao_total\": 2.0,\n  \"cauda\": 0.0,\n  \"eventos\": [\n    {\n      \"t\": 0.5,\n      \"tipo\": \"tecla\",\n      \"tecla\": \"A\",\n      \"vk\": 65,\n      \"estado\": \"baixo\"\n    },\n    {\n      \"t\": 0.6,\n      \"tipo\": \"tecla\",\n      \"tecla\": \"A\",\n      \"vk\": 65,\n      \"estado\": \"cima\"\n    },\n    {\n      \"t\": 1.95,\n      \"tipo\": \"tecla\",\n      \"tecla\": \"F9\",\n      \"vk\": 120,\n      \"estado\": \"baixo\"\n    },\n    {\n      \"t\": 2.0,\n      \"tipo\": \"tecla\",\n      \"tecla\": \"F9\",\n      \"vk\": 120,\n      \"estado\": \"cima\"\n    }\n  ]\n}",
+   "fim": 2.0
+  },
+  {
+   "nome": "ancora_ausente_e_contagem",
+   "caso": {
+    "nome": "ancora_ausente_e_contagem",
+    "args": {
+     "duracao": 0,
+     "atraso": 2,
+     "ancora": "mapa"
+    },
+    "mouse": [
+     {
+      "t0": 3.0,
+      "t1": 3.9,
+      "p0": [
+       10,
+       10
+      ],
+      "p1": [
+       200,
+       200
+      ],
+      "botao": "esquerdo"
+     }
+    ],
+    "teclas": [],
+    "parar_em": 5.0,
+    "sob_ponto": "Jogo",
+    "ativo": null,
+    "rect": [
+     0,
+     0,
+     400,
+     400
+    ],
+    "identificar": {},
+    "mods": [],
+    "tela": {}
+   },
+   "log": [
+    "Aviso: sem imagens em '<tmp>/botoes'; os cliques serão gravados sem nome de botão.",
+    "Aviso: não há 'mapa.png' em '<tmp>/botoes'; os arrastos não terão âncora.",
+    "Começando em 2...",
+    "Começando em 1...",
+    "● GRAVANDO. Jogue normalmente. Aperte F9 para parar. (teclas também são gravadas)",
+    "Janela detectada: 'Jogo' (para outra, use --janela).",
+    "  Aviso: a âncora 'mapa' não estava visível; este arrasto fica sem âncora.",
+    "[00:01.000] arrasto esquerdo (10,10) -> (200,200) em 0.90s",
+    "",
+    "Gravação salva em '<tmp>/g.json': 1 clique(s)/arrasto(s) (1 sem nome de botão) e 0 evento(s) de tecla. Janela: 'Jogo'.",
+    "",
+    "Conferência: gravação de 00:03.000 | 1 clique(s)/arrasto(s) | 0 tecla(s) apertada(s)"
+   ],
+   "dados": {
+    "versao": 2,
+    "criado": "2026-01-02T03:04:05",
+    "monitor": 1,
+    "janela": {
+     "titulo": "Jogo",
+     "rect": [
+      0,
+      0,
+      400,
+      400
+     ]
+    },
+    "tela": {},
+    "duracao_total": 3.0,
+    "cauda": 2.0,
+    "eventos": [
+     {
+      "t": 1.0,
+      "tipo": "arrasto",
+      "mouse": "esquerdo",
+      "x": 10,
+      "y": 10,
+      "x2": 200,
+      "y2": 200,
+      "duracao": 0.9,
+      "botao": null,
+      "fx": 0.025,
+      "fy": 0.025,
+      "fx2": 0.5,
+      "fy2": 0.5
+     }
+    ]
+   },
+   "texto": "{\n  \"versao\": 2,\n  \"criado\": \"2026-01-02T03:04:05\",\n  \"monitor\": 1,\n  \"janela\": {\n    \"titulo\": \"Jogo\",\n    \"rect\": [\n      0,\n      0,\n      400,\n      400\n    ]\n  },\n  \"tela\": {},\n  \"duracao_total\": 3.0,\n  \"cauda\": 2.0,\n  \"eventos\": [\n    {\n      \"t\": 1.0,\n      \"tipo\": \"arrasto\",\n      \"mouse\": \"esquerdo\",\n      \"x\": 10,\n      \"y\": 10,\n      \"x2\": 200,\n      \"y2\": 200,\n      \"duracao\": 0.9,\n      \"botao\": null,\n      \"fx\": 0.025,\n      \"fy\": 0.025,\n      \"fx2\": 0.5,\n      \"fy2\": 0.5\n    }\n  ]\n}",
+   "fim": 5.0
+  },
+  {
+   "nome": "vazio",
+   "caso": {
+    "nome": "vazio",
+    "args": {
+     "duracao": 0,
+     "atraso": 0
+    },
+    "mouse": [],
+    "teclas": [],
+    "parar_em": 1.0,
+    "sob_ponto": null,
+    "ativo": null,
+    "rect": null,
+    "identificar": {},
+    "mods": [],
+    "tela": {}
+   },
+   "log": [
+    "Aviso: sem imagens em '<tmp>/botoes'; os cliques serão gravados sem nome de botão.",
+    "● GRAVANDO. Jogue normalmente. Aperte F9 para parar. (teclas também são gravadas)",
+    "",
+    "Gravação salva em '<tmp>/g.json': 0 clique(s)/arrasto(s) (0 sem nome de botão) e 0 evento(s) de tecla. Sem janela identificada.",
+    "",
+    "Conferência: gravação de 00:01.000 | 0 clique(s)/arrasto(s) | 0 tecla(s) apertada(s)"
+   ],
+   "dados": {
+    "versao": 2,
+    "criado": "2026-01-02T03:04:05",
+    "monitor": 1,
+    "janela": {
+     "titulo": null,
+     "rect": null
+    },
+    "tela": {},
+    "duracao_total": 1.0,
+    "cauda": 1.0,
+    "eventos": []
+   },
+   "texto": "{\n  \"versao\": 2,\n  \"criado\": \"2026-01-02T03:04:05\",\n  \"monitor\": 1,\n  \"janela\": {\n    \"titulo\": null,\n    \"rect\": null\n  },\n  \"tela\": {},\n  \"duracao_total\": 1.0,\n  \"cauda\": 1.0,\n  \"eventos\": []\n}",
+   "fim": 1.0
+  },
+  {
+   "nome": "janela_pelo_parametro",
+   "caso": {
+    "nome": "janela_pelo_parametro",
+    "args": {
+     "duracao": 0,
+     "atraso": 0,
+     "janela": "Fixa"
+    },
+    "mouse": [
+     {
+      "t0": 0.5,
+      "t1": 0.6,
+      "p0": [
+       50,
+       50
+      ],
+      "p1": [
+       50,
+       52
+      ],
+      "botao": "esquerdo"
+     }
+    ],
+    "teclas": [],
+    "parar_em": 1.0,
+    "sob_ponto": "Outra",
+    "ativo": null,
+    "rect": [
+     10,
+     10,
+     100,
+     200
+    ],
+    "identificar": {
+     "50,50": "b"
+    },
+    "mods": [],
+    "tela": {}
+   },
+   "log": [
+    "Aviso: sem imagens em '<tmp>/botoes'; os cliques serão gravados sem nome de botão.",
+    "● GRAVANDO. Jogue normalmente. Aperte F9 para parar. (teclas também são gravadas)",
+    "[00:00.500] clique esquerdo em (50,50)  [b]",
+    "",
+    "Gravação salva em '<tmp>/g.json': 1 clique(s)/arrasto(s) (0 sem nome de botão) e 0 evento(s) de tecla. Janela: 'Fixa'.",
+    "",
+    "Conferência: gravação de 00:01.000 | 1 clique(s)/arrasto(s) | 0 tecla(s) apertada(s)"
+   ],
+   "dados": {
+    "versao": 2,
+    "criado": "2026-01-02T03:04:05",
+    "monitor": 1,
+    "janela": {
+     "titulo": "Fixa",
+     "rect": [
+      10,
+      10,
+      100,
+      200
+     ]
+    },
+    "tela": {},
+    "duracao_total": 1.0,
+    "cauda": 0.5,
+    "eventos": [
+     {
+      "t": 0.5,
+      "tipo": "clique",
+      "mouse": "esquerdo",
+      "x": 50,
+      "y": 50,
+      "x2": 50,
+      "y2": 52,
+      "duracao": 0.1,
+      "botao": "b",
+      "fx": 0.4,
+      "fy": 0.2,
+      "fx2": 0.4,
+      "fy2": 0.21
+     }
+    ]
+   },
+   "texto": "{\n  \"versao\": 2,\n  \"criado\": \"2026-01-02T03:04:05\",\n  \"monitor\": 1,\n  \"janela\": {\n    \"titulo\": \"Fixa\",\n    \"rect\": [\n      10,\n      10,\n      100,\n      200\n    ]\n  },\n  \"tela\": {},\n  \"duracao_total\": 1.0,\n  \"cauda\": 0.5,\n  \"eventos\": [\n    {\n      \"t\": 0.5,\n      \"tipo\": \"clique\",\n      \"mouse\": \"esquerdo\",\n      \"x\": 50,\n      \"y\": 50,\n      \"x2\": 50,\n      \"y2\": 52,\n      \"duracao\": 0.1,\n      \"botao\": \"b\",\n      \"fx\": 0.4,\n      \"fy\": 0.2,\n      \"fx2\": 0.4,\n      \"fy2\": 0.21\n    }\n  ]\n}",
+   "fim": 1.0
+  }
+ ],
+ "regras": [
+  {
+   "nome": "basico",
+   "janela": "Jogo",
+   "sobrescrever": false,
+   "atual": null,
+   "eventos": [
+    {
+     "t": 1,
+     "tipo": "clique",
+     "botao": "ok",
+     "x": 1,
+     "y": 2
+    },
+    {
+     "t": 2,
+     "tipo": "clique",
+     "botao": "ok",
+     "x": 1,
+     "y": 2
+    },
+    {
+     "t": 3,
+     "tipo": "arrasto",
+     "botao": "carta",
+     "x": 1,
+     "y": 2,
+     "x2": 9,
+     "y2": 9,
+     "fx2": 0.5,
+     "fy2": 0.25
+    },
+    {
+     "t": 4,
+     "tipo": "tecla",
+     "tecla": "a",
+     "vk": 65,
+     "estado": "baixo"
+    },
+    {
+     "t": 5,
+     "tipo": "clique",
+     "botao": null,
+     "x": 1,
+     "y": 2
+    }
+   ],
+   "texto": "{\n  \"ok\": {\n    \"acao\": \"clicar\"\n  },\n  \"carta\": {\n    \"acao\": \"arrastar\",\n    \"destino\": {\n      \"janela\": [\n        0.5,\n        0.25\n      ]\n    },\n    \"vezes\": 1\n  },\n  \"_janela\": \"Jogo\"\n}",
+   "log": [
+    "Regras em '<tmp>/botoes.json': 2 gravada(s) (ok, carta).",
+    "  1 evento(s) sem nome de botão não geraram regra (o clique não foi sobre nenhum PNG da pasta).",
+    "  Destino(s) relativos à janela: rode o programa com --janela \"Jogo\" (ou use \"_janela\" no json)."
+   ]
+  },
+  {
+   "nome": "fixo_e_ancora",
+   "janela": null,
+   "sobrescrever": false,
+   "atual": {
+    "ok": {
+     "acao": "inicio"
+    },
+    "_x": 1
+   },
+   "eventos": [
+    {
+     "t": 1,
+     "tipo": "clique",
+     "botao": "ok",
+     "x": 1,
+     "y": 2
+    },
+    {
+     "t": 2,
+     "tipo": "arrasto",
+     "botao": "a",
+     "x": 1,
+     "y": 2,
+     "x2": 7,
+     "y2": 8
+    },
+    {
+     "t": 3,
+     "tipo": "arrasto",
+     "botao": "b",
+     "x": 1,
+     "y": 2,
+     "x2": 7,
+     "y2": 8,
+     "ancora": {
+      "nome": "mapa",
+      "dx": 3,
+      "dy": -4
+     }
+    }
+   ],
+   "texto": "{\n  \"ok\": {\n    \"acao\": \"inicio\"\n  },\n  \"_x\": 1,\n  \"a\": {\n    \"acao\": \"arrastar\",\n    \"destino\": [\n      7,\n      8\n    ],\n    \"vezes\": 1\n  },\n  \"mapa\": {\n    \"acao\": \"ancora\"\n  },\n  \"b\": {\n    \"acao\": \"arrastar\",\n    \"destino\": {\n      \"ancora\": \"mapa\",\n      \"offset\": [\n        3,\n        -4\n      ]\n    },\n    \"vezes\": 1\n  }\n}",
+   "log": [
+    "Regras em '<tmp>/botoes.json': 3 gravada(s) (a, mapa, b).",
+    "  Já existiam e foram mantidas: ok (use --sobrescrever para trocar).",
+    "  Aviso: há destino(s) em coordenada FIXA de tela (a janela não foi identificada); grave de novo com --janela para o destino acompanhar a janela."
+   ]
+  },
+  {
+   "nome": "sobrescrever",
+   "janela": "J",
+   "sobrescrever": true,
+   "atual": {
+    "ok": {
+     "acao": "inicio"
+    }
+   },
+   "eventos": [
+    {
+     "t": 1,
+     "tipo": "clique",
+     "botao": "ok",
+     "x": 1,
+     "y": 2
+    },
+    {
+     "t": 2,
+     "tipo": "arrasto",
+     "botao": "a",
+     "x": 1,
+     "y": 2,
+     "x2": 7,
+     "y2": 8,
+     "fx2": 0.1,
+     "fy2": 0.2
+    }
+   ],
+   "texto": "{\n  \"ok\": {\n    \"acao\": \"clicar\"\n  },\n  \"a\": {\n    \"acao\": \"arrastar\",\n    \"destino\": {\n      \"janela\": [\n        0.1,\n        0.2\n      ]\n    },\n    \"vezes\": 1\n  },\n  \"_janela\": \"J\"\n}",
+   "log": [
+    "Regras em '<tmp>/botoes.json': 2 gravada(s) (ok, a).",
+    "  Destino(s) relativos à janela: rode o programa com --janela \"J\" (ou use \"_janela\" no json)."
+   ]
+  }
+ ]
+}

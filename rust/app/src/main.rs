@@ -1,0 +1,37 @@
+// Sem janela de console no Windows em modo release.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod comandos;
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .manage(comandos::Estado::novo())
+        .invoke_handler(tauri::generate_handler![
+            comandos::scripts_listar,
+            comandos::jogo_atual,
+            comandos::atalhos,
+            comandos::script_criar,
+            comandos::script_duplicar,
+            comandos::script_renomear,
+            comandos::script_apagar,
+            comandos::script_importar,
+            comandos::rotina_obter,
+            comandos::rotina_salvar,
+            comandos::rotina_simular,
+            comandos::gravar_iniciar,
+            comandos::gravar_parar,
+            comandos::reproduzir,
+            comandos::pausar,
+            comandos::parar,
+            comandos::rotina_iniciar,
+        ])
+        .setup(|app| {
+            use tauri::Manager;
+            let e = app.state::<comandos::Estado>();
+            comandos::vigiar_atalhos(app.handle().clone(), e.ctl.clone());
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("erro ao iniciar o Autoclick");
+}

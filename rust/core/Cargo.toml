@@ -1,0 +1,13 @@
+[package]
+name = "autoclick-core"
+version.workspace = true
+edition.workspace = true
+description = "Núcleo do Autoclick: formatos de arquivo, rotinas, regras e jogos (sem Windows, sem interface)."
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+indexmap = { version = "2", features = ["serde"] }
+regex = "1"
+unicode-normalization = "0.1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }

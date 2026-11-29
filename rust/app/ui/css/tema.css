@@ -1,0 +1,22 @@
+/* Tema: todas as cores e medidas do app ficam aqui, em variáveis. */
+@font-face{font-family:Inter;font-weight:100 900;font-display:swap;
+  src:url("../assets/fontes/inter-latin-wght-normal.woff2") format("woff2");
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Inter;font-weight:100 900;font-display:swap;
+  src:url("../assets/fontes/inter-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+
+:root,:root[data-tema="escuro"]{
+  --bg:#0e1218; --lateral:#0a0d12; --topo:#0c1017; --cartao:#161c26; --borda:#242c3a;
+  --linha:#1d2432; --botao:#232b3a; --texto:#e8ebf2; --suave:#b9c1d1; --mudo:#8e98ab;
+  --acento:#5b8cff; --sobre-acento:#07101f; --gravar:#ff5a5f; --sobre-gravar:#ffffff;
+  --perigo-fundo:#3a2326; --perigo-texto:#ff9a9a; --ok:#3ecf8e; --aviso:#f2b441;
+  --ponto:#7c869a; --campo:#161c26; --sombra:0 10px 30px rgba(0,0,0,.45);
+}
+:root[data-tema="claro"]{
+  --bg:#f1f4f9; --lateral:#ffffff; --topo:#ffffff; --cartao:#ffffff; --borda:#d6dce8;
+  --linha:#e3e8f1; --botao:#e6ebf5; --texto:#1b2130; --suave:#3d465c; --mudo:#667089;
+  --acento:#3b6cf6; --sobre-acento:#ffffff; --gravar:#e5484d; --sobre-gravar:#ffffff;
+  --perigo-fundo:#fde8e9; --perigo-texto:#b3262b; --ok:#12a36b; --aviso:#b97d00;
+  --ponto:#9aa5ba; --campo:#ffffff; --sombra:0 10px 30px rgba(20,30,60,.18);
+}

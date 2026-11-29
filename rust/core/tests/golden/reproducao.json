@@ -1,0 +1,2845 @@
+[
+ {
+  "nome": "simples",
+  "grav": {
+   "versao": 2,
+   "monitor": 1,
+   "janela": {
+    "titulo": null,
+    "rect": null
+   },
+   "duracao_total": 0,
+   "cauda": 0.0,
+   "eventos": [
+    {
+     "t": 1.0,
+     "tipo": "clique",
+     "mouse": "esquerdo",
+     "x": 100,
+     "y": 200,
+     "x2": 100,
+     "y2": 200,
+     "duracao": 0.1,
+     "botao": "ok"
+    },
+    {
+     "t": 1.5,
+     "tipo": "tecla",
+     "tecla": "a",
+     "vk": 65,
+     "estado": "baixo"
+    },
+    {
+     "t": 1.7,
+     "tipo": "tecla",
+     "tecla": "a",
+     "vk": 65,
+     "estado": "cima"
+    },
+    {
+     "t": 2.5,
+     "tipo": "arrasto",
+     "mouse": "esquerdo",
+     "x": 10,
+     "y": 20,
+     "x2": 300,
+     "y2": 400,
+     "duracao": 0.8,
+     "botao": "carta"
+    },
+    {
+     "t": 3.0,
+     "tipo": "clique",
+     "mouse": "direito",
+     "x": 5,
+     "y": 6,
+     "x2": 5,
+     "y2": 6,
+     "duracao": 0.5,
+     "botao": null
+    }
+   ]
+  },
+  "args": {
+   "velocidade": 1.0,
+   "atraso": 0,
+   "loop": null
+  },
+  "mundo": {},
+  "resultado": "ok",
+  "erro": null,
+  "log": [
+   "Aviso: a gravação não tem janela; não dá para conferir se o jogo está ativo (use --janela \"Título\").",
+   "▶ Reproduzindo 5 evento(s) a 1x.",
+   "  1/5 clique em (100,200) [ok]",
+   "  2/5 tecla a ↓",
+   "  3/5 tecla a ↑",
+   "  4/5 arrasto em (10,20) [carta]",
+   "  5/5 clique em (5,6)",
+   "Reprodução concluída."
+  ],
+  "traco": [
+   [
+    0.0,
+    "som",
+    "repro_inicio"
+   ],
+   [
+    1.005,
+    "mover",
+    100,
+    200,
+    0.2,
+    12
+   ],
+   [
+    1.255,
+    "mouse",
+    2
+   ],
+   [
+    1.355,
+    "mouse",
+    4
+   ],
+   [
+    1.505,
+    "tecla",
+    65,
+    true
+   ],
+   [
+    1.705,
+    "tecla",
+    65,
+    false
+   ],
+   [
+    2.505,
+    "mover",
+    10,
+    20,
+    0.2,
+    12
+   ],
+   [
+    2.755,
+    "mouse",
+    2
+   ],
+   [
+    2.835,
+    "mover",
+    300,
+    400,
+    0.8,
+    32
+   ],
+   [
+    3.735,
+    "mouse",
+    4
+   ],
+   [
+    3.735,
+    "mover",
+    5,
+    6,
+    0.2,
+    12
+   ],
+   [
+    3.985,
+    "mouse",
+    8
+   ],
+   [
+    4.285,
+    "mouse",
+    16
+   ],
+   [
+    4.285,
+    "som",
+    "volta"
+   ],
+   [
+    4.285,
+    "som",
+    "repro_fim"
+   ]
+  ],
+  "fim": 4.285
+ },
+ {
+  "nome": "velocidade_2x_sem_teclas",
+  "grav": {
+   "versao": 2,
+   "monitor": 1,
+   "janela": {
+    "titulo": null,
+    "rect": null
+   },
+   "duracao_total": 0,
+   "cauda": 0.0,
+   "eventos": [
+    {
+     "t": 1.0,
+     "tipo": "clique",
+     "mouse": "esquerdo",
+     "x": 100,
+     "y": 200,
+     "x2": 100,
+     "y2": 200,
+     "duracao": 0.1,
+     "botao": "ok"
+    },
+    {
+     "t": 1.5,
+     "tipo": "tecla",
+     "tecla": "a",
+     "vk": 65,
+     "estado": "baixo"
+    },
+    {
+     "t": 1.7,
+     "tipo": "tecla",
+     "tecla": "a",
+     "vk": 65,
+     "estado": "cima"
+    },
+    {
+     "t": 2.5,
+     "tipo": "arrasto",
+     "mouse": "esquerdo",
+     "x": 10,
+     "y": 20,
+     "x2": 300,
+     "y2": 400,
+     "duracao": 0.8,
+     "botao": "carta"
+    },
+    {
+     "t": 3.0,
+     "tipo": "clique",
+     "mouse": "direito",
+     "x": 5,
+     "y": 6,
+     "x2": 5,
+     "y2": 6,
+     "duracao": 0.5,
+     "botao": null
+    }
+   ]
+  },
+  "args": {
+   "velocidade": 2.0,
+   "atraso": 2,
+   "teclas": false
+  },
+  "mundo": {},
+  "resultado": "ok",
+  "erro": null,
+  "log": [
+   "Aviso: a gravação não tem janela; não dá para conferir se o jogo está ativo (use --janela \"Título\").",
+   "Reproduzindo em 2... (F9 ou mouse no canto superior esquerdo para parar)",
+   "Reproduzindo em 1... (F9 ou mouse no canto superior esquerdo para parar)",
+   "▶ Reproduzindo 3 evento(s) a 2x.",
+   "  1/3 clique em (100,200) [ok]",
+   "  2/3 arrasto em (10,20) [carta]",
+   "  3/3 clique em (5,6)",
+   "Reprodução concluída."
+  ],
+  "traco": [
+   [
+    0.0,
+    "som",
+    "tique"
+   ],
+   [
+    1.0,
+    "som",
+    "tique"
+   ],
+   [
+    2.0,
+    "som",
+    "repro_inicio"
+   ],
+   [
+    2.505,
+    "mover",
+    100,
+    200,
+    0.2,
+    12
+   ],
+   [
+    2.755,
+    "mouse",
+    2
+   ],
+   [
+    2.855,
+    "mouse",
+    4
+   ],
+   [
+    3.255,
+    "mover",
+    10,
+    20,
+    0.2,
+    12
+   ],
+   [
+    3.505,
+    "mouse",
+    2
+   ],
+   [
+    3.585,
+    "mover",
+    300,
+    400,
+    0.4,
+    32
+   ],
+   [
+    4.085,
+    "mouse",
+    4
+   ],
+   [
+    4.085,
+    "mover",
+    5,
+    6,
+    0.2,
+    12
+   ],
+   [
+    4.335,
+    "mouse",
+    8
+   ],
+   [
+    4.635,
+    "mouse",
+    16
+   ],
+   [
+    4.635,
+    "som",
+    "volta"
+   ],
+   [
+    4.635,
+    "som",
+    "repro_fim"
+   ]
+  ],
+  "fim": 4.635
+ },
+ {
+  "nome": "loop_3_com_cauda",
+  "grav": {
+   "versao": 2,
+   "monitor": 1,
+   "janela": {
+    "titulo": null,
+    "rect": null
+   },
+   "duracao_total": 0,
+   "cauda": 2.0,
+   "eventos": [
+    {
+     "t": 1.0,
+     "tipo": "clique",
+     "mouse": "esquerdo",
+     "x": 100,
+     "y": 200,
+     "x2": 100,
+     "y2": 200,
+     "duracao": 0.1,
+     "botao": "ok"
+    },
+    {
+     "t": 1.5,
+     "tipo": "tecla",
+     "tecla": "a",
+     "vk": 65,
+     "estado": "baixo"
+    },
+    {
+     "t": 1.7,
+     "tipo": "tecla",
+     "tecla": "a",
+     "vk": 65,
+     "estado": "cima"
+    },
+    {
+     "t": 2.5,
+     "tipo": "arrasto",
+     "mouse": "esquerdo",
+     "x": 10,
+     "y": 20,
+     "x2": 300,
+     "y2": 400,
+     "duracao": 0.8,
+     "botao": "carta"
+    },
+    {
+     "t": 3.0,
+     "tipo": "clique",
+     "mouse": "direito",
+     "x": 5,
+     "y": 6,
+     "x2": 5,
+     "y2": 6,
+     "duracao": 0.5,
+     "botao": null
+    }
+   ]
+  },
+  "args": {
+   "velocidade": 1.0,
+   "atraso": 0,
+   "loop": 3,
+   "pausa_loop": 1.5
+  },
+  "mundo": {},
+  "resultado": "ok",
+  "erro": null,
+  "log": [
+   "Aviso: a gravação não tem janela; não dá para conferir se o jogo está ativo (use --janela \"Título\").",
+   "▶ Reproduzindo 5 evento(s) a 1x, 3 vez(es).",
+   "— Volta 1/3 —",
+   "  1/5 clique em (100,200) [ok]",
+   "  2/5 tecla a ↓",
+   "  3/5 tecla a ↑",
+   "  4/5 arrasto em (10,20) [carta]",
+   "  5/5 clique em (5,6)",
+   "  aguardando o fim da gravação (mais 2 s depois da última ação)",
+   "— Volta 2/3 —",
+   "  1/5 clique em (100,200) [ok]",
+   "  2/5 tecla a ↓",
+   "  3/5 tecla a ↑",
+   "  4/5 arrasto em (10,20) [carta]",
+   "  5/5 clique em (5,6)",
+   "  aguardando o fim da gravação (mais 2 s depois da última ação)",
+   "— Volta 3/3 —",
+   "  1/5 clique em (100,200) [ok]",
+   "  2/5 tecla a ↓",
+   "  3/5 tecla a ↑",
+   "  4/5 arrasto em (10,20) [carta]",
+   "  5/5 clique em (5,6)",
+   "  aguardando o fim da gravação (mais 2 s depois da última ação)",
+   "Reprodução concluída."
+  ],
+  "traco": [
+   [
+    0.0,
+    "som",
+    "repro_inicio"
+   ],
+   [
+    1.005,
+    "mover",
+    100,
+    200,
+    0.2,
+    12
+   ],
+   [
+    1.255,
+    "mouse",
+    2
+   ],
+   [
+    1.355,
+    "mouse",
+    4
+   ],
+   [
+    1.505,
+    "tecla",
+    65,
+    true
+   ],
+   [
+    1.705,
+    "tecla",
+    65,
+    false
+   ],
+   [
+    2.505,
+    "mover",
+    10,
+    20,
+    0.2,
+    12
+   ],
+   [
+    2.755,
+    "mouse",
+    2
+   ],
+   [
+    2.835,
+    "mover",
+    300,
+    400,
+    0.8,
+    32
+   ],
+   [
+    3.735,
+    "mouse",
+    4
+   ],
+   [
+    3.735,
+    "mover",
+    5,
+    6,
+    0.2,
+    12
+   ],
+   [
+    3.985,
+    "mouse",
+    8
+   ],
+   [
+    4.285,
+    "mouse",
+    16
+   ],
+   [
+    5.035,
+    "som",
+    "volta"
+   ],
+   [
+    7.56,
+    "mover",
+    100,
+    200,
+    0.2,
+    12
+   ],
+   [
+    7.81,
+    "mouse",
+    2
+   ],
+   [
+    7.91,
+    "mouse",
+    4
+   ],
+   [
+    8.06,
+    "tecla",
+    65,
+    true
+   ],
+   [
+    8.26,
+    "tecla",
+    65,
+    false
+   ],
+   [
+    9.06,
+    "mover",
+    10,
+    20,
+    0.2,
+    12
+   ],
+   [
+    9.31,
+    "mouse",
+    2
+   ],
+   [
+    9.39,
+    "mover",
+    300,
+    400,
+    0.8,
+    32
+   ],
+   [
+    10.29,
+    "mouse",
+    4
+   ],
+   [
+    10.29,
+    "mover",
+    5,
+    6,
+    0.2,
+    12
+   ],
+   [
+    10.54,
+    "mouse",
+    8
+   ],
+   [
+    10.84,
+    "mouse",
+    16
+   ],
+   [
+    11.59,
+    "som",
+    "volta"
+   ],
+   [
+    14.115,
+    "mover",
+    100,
+    200,
+    0.2,
+    12
+   ],
+   [
+    14.365,
+    "mouse",
+    2
+   ],
+   [
+    14.465,
+    "mouse",
+    4
+   ],
+   [
+    14.615,
+    "tecla",
+    65,
+    true
+   ],
+   [
+    14.815,
+    "tecla",
+    65,
+    false
+   ],
+   [
+    15.615,
+    "mover",
+    10,
+    20,
+    0.2,
+    12
+   ],
+   [
+    15.865,
+    "mouse",
+    2
+   ],
+   [
+    15.945,
+    "mover",
+    300,
+    400,
+    0.8,
+    32
+   ],
+   [
+    16.845,
+    "mouse",
+    4
+   ],
+   [
+    16.845,
+    "mover",
+    5,
+    6,
+    0.2,
+    12
+   ],
+   [
+    17.095,
+    "mouse",
+    8
+   ],
+   [
+    17.395,
+    "mouse",
+    16
+   ],
+   [
+    18.145,
+    "som",
+    "volta"
+   ],
+   [
+    18.145,
+    "som",
+    "repro_fim"
+   ]
+  ],
+  "fim": 18.145
+ },
+ {
+  "nome": "loop_infinito_aborta",
+  "grav": {
+   "versao": 2,
+   "monitor": 1,
+   "janela": {
+    "titulo": null,
+    "rect": null
+   },
+   "duracao_total": 0,
+   "cauda": 1.0,
+   "eventos": [
+    {
+     "t": 1.0,
+     "tipo": "clique",
+     "mouse": "esquerdo",
+     "x": 100,
+     "y": 200,
+     "x2": 100,
+     "y2": 200,
+     "duracao": 0.1,
+     "botao": "ok"
+    },
+    {
+     "t": 1.5,
+     "tipo": "tecla",
+     "tecla": "a",
+     "vk": 65,
+     "estado": "baixo"
+    },
+    {
+     "t": 1.7,
+     "tipo": "tecla",
+     "tecla": "a",
+     "vk": 65,
+     "estado": "cima"
+    },
+    {
+     "t": 2.5,
+     "tipo": "arrasto",
+     "mouse": "esquerdo",
+     "x": 10,
+     "y": 20,
+     "x2": 300,
+     "y2": 400,
+     "duracao": 0.8,
+     "botao": "carta"
+    },
+    {
+     "t": 3.0,
+     "tipo": "clique",
+     "mouse": "direito",
+     "x": 5,
+     "y": 6,
+     "x2": 5,
+     "y2": 6,
+     "duracao": 0.5,
+     "botao": null
+    }
+   ]
+  },
+  "args": {
+   "atraso": 0,
+   "loop": 0,
+   "pausa_loop": 1.0
+  },
+  "mundo": {
+   "abortar_em": 14.2
+  },
+  "resultado": "interrompida",
+  "erro": null,
+  "log": [
+   "Aviso: a gravação não tem janela; não dá para conferir se o jogo está ativo (use --janela \"Título\").",
+   "▶ Reproduzindo 5 evento(s) a 1x em loop (F9 para parar).",
+   "— Volta 1 —",
+   "  1/5 clique em (100,200) [ok]",
+   "  2/5 tecla a ↓",
+   "  3/5 tecla a ↑",
+   "  4/5 arrasto em (10,20) [carta]",
+   "  5/5 clique em (5,6)",
+   "  aguardando o fim da gravação (mais 1 s depois da última ação)",
+   "— Volta 2 —",
+   "  1/5 clique em (100,200) [ok]",
+   "  2/5 tecla a ↓",
+   "  3/5 tecla a ↑",
+   "  4/5 arrasto em (10,20) [carta]",
+   "  5/5 clique em (5,6)",
+   "  aguardando o fim da gravação (mais 1 s depois da última ação)",
+   "— Volta 3 —",
+   "  1/5 clique em (100,200) [ok]",
+   "  2/5 tecla a ↓",
+   "  3/5 tecla a ↑",
+   "  4/5 arrasto em (10,20) [carta]",
+   "Reprodução interrompida."
+  ],
+  "traco": [
+   [
+    0.0,
+    "som",
+    "repro_inicio"
+   ],
+   [
+    1.005,
+    "mover",
+    100,
+    200,
+    0.2,
+    12
+   ],
+   [
+    1.255,
+    "mouse",
+    2
+   ],
+   [
+    1.355,
+    "mouse",
+    4
+   ],
+   [
+    1.505,
+    "tecla",
+    65,
+    true
+   ],
+   [
+    1.705,
+    "tecla",
+    65,
+    false
+   ],
+   [
+    2.505,
+    "mover",
+    10,
+    20,
+    0.2,
+    12
+   ],
+   [
+    2.755,
+    "mouse",
+    2
+   ],
+   [
+    2.835,
+    "mover",
+    300,
+    400,
+    0.8,
+    32
+   ],
+   [
+    3.735,
+    "mouse",
+    4
+   ],
+   [
+    3.735,
+    "mover",
+    5,
+    6,
+    0.2,
+    12
+   ],
+   [
+    3.985,
+    "mouse",
+    8
+   ],
+   [
+    4.285,
+    "mouse",
+    16
+   ],
+   [
+    4.285,
+    "som",
+    "volta"
+   ],
+   [
+    6.31,
+    "mover",
+    100,
+    200,
+    0.2,
+    12
+   ],
+   [
+    6.56,
+    "mouse",
+    2
+   ],
+   [
+    6.66,
+    "mouse",
+    4
+   ],
+   [
+    6.81,
+    "tecla",
+    65,
+    true
+   ],
+   [
+    7.01,
+    "tecla",
+    65,
+    false
+   ],
+   [
+    7.81,
+    "mover",
+    10,
+    20,
+    0.2,
+    12
+   ],
+   [
+    8.06,
+    "mouse",
+    2
+   ],
+   [
+    8.14,
+    "mover",
+    300,
+    400,
+    0.8,
+    32
+   ],
+   [
+    9.04,
+    "mouse",
+    4
+   ],
+   [
+    9.04,
+    "mover",
+    5,
+    6,
+    0.2,
+    12
+   ],
+   [
+    9.29,
+    "mouse",
+    8
+   ],
+   [
+    9.59,
+    "mouse",
+    16
+   ],
+   [
+    9.59,
+    "som",
+    "volta"
+   ],
+   [
+    11.615,
+    "mover",
+    100,
+    200,
+    0.2,
+    12
+   ],
+   [
+    11.865,
+    "mouse",
+    2
+   ],
+   [
+    11.965,
+    "mouse",
+    4
+   ],
+   [
+    12.115,
+    "tecla",
+    65,
+    true
+   ],
+   [
+    12.315,
+    "tecla",
+    65,
+    false
+   ],
+   [
+    13.115,
+    "mover",
+    10,
+    20,
+    0.2,
+    12
+   ],
+   [
+    13.365,
+    "mouse",
+    2
+   ],
+   [
+    13.445,
+    "mover",
+    300,
+    400,
+    0.8,
+    32
+   ],
+   [
+    14.345,
+    "mouse",
+    4
+   ],
+   [
+    14.345,
+    "som",
+    "repro_fim"
+   ]
+  ],
+  "fim": 14.345
+ },
+ {
+  "nome": "aborta_no_meio",
+  "grav": {
+   "versao": 2,
+   "monitor": 1,
+   "janela": {
+    "titulo": null,
+    "rect": null
+   },
+   "duracao_total": 0,
+   "cauda": 0.0,
+   "eventos": [
+    {
+     "t": 1.0,
+     "tipo": "clique",
+     "mouse": "esquerdo",
+     "x": 100,
+     "y": 200,
+     "x2": 100,
+     "y2": 200,
+     "duracao": 0.1,
+     "botao": "ok"
+    },
+    {
+     "t": 1.5,
+     "tipo": "tecla",
+     "tecla": "a",
+     "vk": 65,
+     "estado": "baixo"
+    },
+    {
+     "t": 1.7,
+     "tipo": "tecla",
+     "tecla": "a",
+     "vk": 65,
+     "estado": "cima"
+    },
+    {
+     "t": 2.5,
+     "tipo": "arrasto",
+     "mouse": "esquerdo",
+     "x": 10,
+     "y": 20,
+     "x2": 300,
+     "y2": 400,
+     "duracao": 0.8,
+     "botao": "carta"
+    },
+    {
+     "t": 3.0,
+     "tipo": "clique",
+     "mouse": "direito",
+     "x": 5,
+     "y": 6,
+     "x2": 5,
+     "y2": 6,
+     "duracao": 0.5,
+     "botao": null
+    }
+   ]
+  },
+  "args": {
+   "atraso": 0
+  },
+  "mundo": {
+   "abortar_em": 2.0
+  },
+  "resultado": "interrompida",
+  "erro": null,
+  "log": [
+   "Aviso: a gravação não tem janela; não dá para conferir se o jogo está ativo (use --janela \"Título\").",
+   "▶ Reproduzindo 5 evento(s) a 1x.",
+   "  1/5 clique em (100,200) [ok]",
+   "  2/5 tecla a ↓",
+   "  3/5 tecla a ↑",
+   "Reprodução interrompida."
+  ],
+  "traco": [
+   [
+    0.0,
+    "som",
+    "repro_inicio"
+   ],
+   [
+    1.005,
+    "mover",
+    100,
+    200,
+    0.2,
+    12
+   ],
+   [
+    1.255,
+    "mouse",
+    2
+   ],
+   [
+    1.355,
+    "mouse",
+    4
+   ],
+   [
+    1.505,
+    "tecla",
+    65,
+    true
+   ],
+   [
+    1.705,
+    "tecla",
+    65,
+    false
+   ],
+   [
+    2.005,
+    "som",
+    "repro_fim"
+   ]
+  ],
+  "fim": 2.005
+ },
+ {
+  "nome": "fracao_da_janela",
+  "grav": {
+   "versao": 2,
+   "monitor": 1,
+   "janela": {
+    "titulo": "Jogo",
+    "rect": null
+   },
+   "duracao_total": 0,
+   "cauda": 0.0,
+   "eventos": [
+    {
+     "t": 1.0,
+     "tipo": "clique",
+     "mouse": "esquerdo",
+     "x": 100,
+     "y": 100,
+     "x2": 100,
+     "y2": 100,
+     "duracao": 0.1,
+     "botao": "x",
+     "fx": 0.5,
+     "fy": 0.25,
+     "fx2": 0.5,
+     "fy2": 0.25
+    },
+    {
+     "t": 2.0,
+     "tipo": "arrasto",
+     "mouse": "esquerdo",
+     "x": 1,
+     "y": 1,
+     "x2": 9,
+     "y2": 9,
+     "duracao": 0.3,
+     "botao": null,
+     "fx": 0.1,
+     "fy": 0.1,
+     "fx2": 0.9,
+     "fy2": 0.8
+    }
+   ]
+  },
+  "args": {
+   "atraso": 0,
+   "checar_janela": false
+  },
+  "mundo": {
+   "rect": [
+    100,
+    50,
+    800,
+    600
+   ]
+  },
+  "resultado": "ok",
+  "erro": null,
+  "log": [
+   "▶ Reproduzindo 2 evento(s) a 1x.",
+   "  1/2 clique em (500,200) [x]",
+   "  2/2 arrasto em (180,110)",
+   "Reprodução concluída."
+  ],
+  "traco": [
+   [
+    0.0,
+    "som",
+    "repro_inicio"
+   ],
+   [
+    1.005,
+    "mover",
+    500,
+    200,
+    0.2,
+    12
+   ],
+   [
+    1.255,
+    "mouse",
+    2
+   ],
+   [
+    1.355,
+    "mouse",
+    4
+   ],
+   [
+    2.005,
+    "mover",
+    180,
+    110,
+    0.2,
+    12
+   ],
+   [
+    2.255,
+    "mouse",
+    2
+   ],
+   [
+    2.335,
+    "mover",
+    820,
+    530,
+    0.3,
+    12
+   ],
+   [
+    2.735,
+    "mouse",
+    4
+   ],
+   [
+    2.735,
+    "som",
+    "volta"
+   ],
+   [
+    2.735,
+    "som",
+    "repro_fim"
+   ]
+  ],
+  "fim": 2.735
+ },
+ {
+  "nome": "janela_inativa_espera",
+  "grav": {
+   "versao": 2,
+   "monitor": 1,
+   "janela": {
+    "titulo": "Jogo",
+    "rect": null
+   },
+   "duracao_total": 0,
+   "cauda": 0.0,
+   "eventos": [
+    {
+     "t": 1.0,
+     "tipo": "clique",
+     "mouse": "esquerdo",
+     "x": 100,
+     "y": 200,
+     "x2": 100,
+     "y2": 200,
+     "duracao": 0.1,
+     "botao": "ok"
+    },
+    {
+     "t": 1.5,
+     "tipo": "tecla",
+     "tecla": "a",
+     "vk": 65,
+     "estado": "baixo"
+    }
+   ]
+  },
+  "args": {
+   "atraso": 0
+  },
+  "mundo": {
+   "ativa_em": 4.0,
+   "rect": [
+    0,
+    0,
+    640,
+    480
+   ]
+  },
+  "resultado": "ok",
+  "erro": null,
+  "log": [
+   "Só age com a janela 'Jogo' ativa (--sem-checar-janela desliga).",
+   "▶ Reproduzindo 2 evento(s) a 1x.",
+   "  A janela 'Jogo' não está ativa; aguardando (F9 ou mouse no canto para parar)...",
+   "  Janela ativa de novo; continuando.",
+   "  1/2 clique em (100,200) [ok]",
+   "  2/2 tecla a ↓",
+   "Reprodução concluída."
+  ],
+  "traco": [
+   [
+    0.0,
+    "som",
+    "repro_inicio"
+   ],
+   [
+    1.005,
+    "achar",
+    "Jogo"
+   ],
+   [
+    1.005,
+    "focar"
+   ],
+   [
+    1.305,
+    "achar",
+    "Jogo"
+   ],
+   [
+    1.305,
+    "focar"
+   ],
+   [
+    1.605,
+    "achar",
+    "Jogo"
+   ],
+   [
+    1.605,
+    "focar"
+   ],
+   [
+    1.905,
+    "achar",
+    "Jogo"
+   ],
+   [
+    1.905,
+    "focar"
+   ],
+   [
+    2.205,
+    "achar",
+    "Jogo"
+   ],
+   [
+    2.205,
+    "focar"
+   ],
+   [
+    2.505,
+    "achar",
+    "Jogo"
+   ],
+   [
+    2.505,
+    "focar"
+   ],
+   [
+    2.805,
+    "achar",
+    "Jogo"
+   ],
+   [
+    2.805,
+    "focar"
+   ],
+   [
+    3.105,
+    "achar",
+    "Jogo"
+   ],
+   [
+    3.105,
+    "focar"
+   ],
+   [
+    3.405,
+    "achar",
+    "Jogo"
+   ],
+   [
+    3.405,
+    "focar"
+   ],
+   [
+    3.705,
+    "achar",
+    "Jogo"
+   ],
+   [
+    3.705,
+    "focar"
+   ],
+   [
+    4.005,
+    "achar",
+    "Jogo"
+   ],
+   [
+    4.005,
+    "focar"
+   ],
+   [
+    4.005,
+    "mover",
+    100,
+    200,
+    0.2,
+    12
+   ],
+   [
+    4.255,
+    "mouse",
+    2
+   ],
+   [
+    4.355,
+    "mouse",
+    4
+   ],
+   [
+    4.505,
+    "tecla",
+    65,
+    true
+   ],
+   [
+    4.505,
+    "som",
+    "volta"
+   ],
+   [
+    4.505,
+    "som",
+    "repro_fim"
+   ],
+   [
+    4.505,
+    "tecla",
+    65,
+    false
+   ]
+  ],
+  "fim": 4.505
+ },
+ {
+  "nome": "janela_nunca_ativa",
+  "grav": {
+   "versao": 2,
+   "monitor": 1,
+   "janela": {
+    "titulo": "Jogo",
+    "rect": null
+   },
+   "duracao_total": 0,
+   "cauda": 0.0,
+   "eventos": [
+    {
+     "t": 1.0,
+     "tipo": "clique",
+     "mouse": "esquerdo",
+     "x": 100,
+     "y": 200,
+     "x2": 100,
+     "y2": 200,
+     "duracao": 0.1,
+     "botao": "ok"
+    }
+   ]
+  },
+  "args": {
+   "atraso": 0,
+   "espera_janela": 2.0
+  },
+  "mundo": {
+   "ativa_em": 9999.0,
+   "rect": [
+    0,
+    0,
+    640,
+    480
+   ]
+  },
+  "resultado": "interrompida",
+  "erro": null,
+  "log": [
+   "Só age com a janela 'Jogo' ativa (--sem-checar-janela desliga).",
+   "▶ Reproduzindo 1 evento(s) a 1x.",
+   "  A janela 'Jogo' não está ativa; aguardando (F9 ou mouse no canto para parar)...",
+   "  A janela 'Jogo' não ficou ativa em 2s; parando.",
+   "Reprodução interrompida."
+  ],
+  "traco": [
+   [
+    0.0,
+    "som",
+    "repro_inicio"
+   ],
+   [
+    1.005,
+    "achar",
+    "Jogo"
+   ],
+   [
+    1.005,
+    "focar"
+   ],
+   [
+    1.305,
+    "achar",
+    "Jogo"
+   ],
+   [
+    1.305,
+    "focar"
+   ],
+   [
+    1.605,
+    "achar",
+    "Jogo"
+   ],
+   [
+    1.605,
+    "focar"
+   ],
+   [
+    1.905,
+    "achar",
+    "Jogo"
+   ],
+   [
+    1.905,
+    "focar"
+   ],
+   [
+    2.205,
+    "achar",
+    "Jogo"
+   ],
+   [
+    2.205,
+    "focar"
+   ],
+   [
+    2.505,
+    "achar",
+    "Jogo"
+   ],
+   [
+    2.505,
+    "focar"
+   ],
+   [
+    2.805,
+    "achar",
+    "Jogo"
+   ],
+   [
+    2.805,
+    "focar"
+   ],
+   [
+    3.105,
+    "achar",
+    "Jogo"
+   ],
+   [
+    3.105,
+    "focar"
+   ],
+   [
+    3.105,
+    "som",
+    "repro_fim"
+   ]
+  ],
+  "fim": 3.105
+ },
+ {
+  "nome": "janela_nao_achada_aborta",
+  "grav": {
+   "versao": 2,
+   "monitor": 1,
+   "janela": {
+    "titulo": "Jogo",
+    "rect": null
+   },
+   "duracao_total": 0,
+   "cauda": 0.0,
+   "eventos": [
+    {
+     "t": 1.0,
+     "tipo": "clique",
+     "mouse": "esquerdo",
+     "x": 100,
+     "y": 200,
+     "x2": 100,
+     "y2": 200,
+     "duracao": 0.1,
+     "botao": "ok"
+    }
+   ]
+  },
+  "args": {
+   "atraso": 0
+  },
+  "mundo": {
+   "ativa_em": 9999.0,
+   "achar": false,
+   "abortar_em": 1.0
+  },
+  "resultado": "interrompida",
+  "erro": null,
+  "log": [
+   "Só age com a janela 'Jogo' ativa (--sem-checar-janela desliga).",
+   "▶ Reproduzindo 1 evento(s) a 1x.",
+   "Reprodução interrompida."
+  ],
+  "traco": [
+   [
+    0.0,
+    "som",
+    "repro_inicio"
+   ],
+   [
+    1.005,
+    "som",
+    "repro_fim"
+   ]
+  ],
+  "fim": 1.005
+ },
+ {
+  "nome": "janela_pelo_parametro",
+  "grav": {
+   "versao": 2,
+   "monitor": 1,
+   "janela": {
+    "titulo": null,
+    "rect": null
+   },
+   "duracao_total": 0,
+   "cauda": 0.0,
+   "eventos": [
+    {
+     "t": 1.0,
+     "tipo": "clique",
+     "mouse": "esquerdo",
+     "x": 100,
+     "y": 200,
+     "x2": 100,
+     "y2": 200,
+     "duracao": 0.1,
+     "botao": "ok"
+    }
+   ]
+  },
+  "args": {
+   "atraso": 0,
+   "janela": "Outro"
+  },
+  "mundo": {
+   "rect": [
+    0,
+    0,
+    10,
+    10
+   ]
+  },
+  "resultado": "ok",
+  "erro": null,
+  "log": [
+   "Só age com a janela 'Outro' ativa (--sem-checar-janela desliga).",
+   "▶ Reproduzindo 1 evento(s) a 1x.",
+   "  1/1 clique em (100,200) [ok]",
+   "Reprodução concluída."
+  ],
+  "traco": [
+   [
+    0.0,
+    "som",
+    "repro_inicio"
+   ],
+   [
+    1.005,
+    "mover",
+    100,
+    200,
+    0.2,
+    12
+   ],
+   [
+    1.255,
+    "mouse",
+    2
+   ],
+   [
+    1.355,
+    "mouse",
+    4
+   ],
+   [
+    1.355,
+    "som",
+    "volta"
+   ],
+   [
+    1.355,
+    "som",
+    "repro_fim"
+   ]
+  ],
+  "fim": 1.355
+ },
+ {
+  "nome": "sem_janela_aviso",
+  "grav": {
+   "versao": 2,
+   "monitor": 1,
+   "janela": {
+    "titulo": null,
+    "rect": null
+   },
+   "duracao_total": 0,
+   "cauda": 0.0,
+   "eventos": [
+    {
+     "t": 1.0,
+     "tipo": "clique",
+     "mouse": "esquerdo",
+     "x": 100,
+     "y": 200,
+     "x2": 100,
+     "y2": 200,
+     "duracao": 0.1,
+     "botao": "ok"
+    }
+   ]
+  },
+  "args": {
+   "atraso": 0
+  },
+  "mundo": {},
+  "resultado": "ok",
+  "erro": null,
+  "log": [
+   "Aviso: a gravação não tem janela; não dá para conferir se o jogo está ativo (use --janela \"Título\").",
+   "▶ Reproduzindo 1 evento(s) a 1x.",
+   "  1/1 clique em (100,200) [ok]",
+   "Reprodução concluída."
+  ],
+  "traco": [
+   [
+    0.0,
+    "som",
+    "repro_inicio"
+   ],
+   [
+    1.005,
+    "mover",
+    100,
+    200,
+    0.2,
+    12
+   ],
+   [
+    1.255,
+    "mouse",
+    2
+   ],
+   [
+    1.355,
+    "mouse",
+    4
+   ],
+   [
+    1.355,
+    "som",
+    "volta"
+   ],
+   [
+    1.355,
+    "som",
+    "repro_fim"
+   ]
+  ],
+  "fim": 1.355
+ },
+ {
+  "nome": "marcador_ok",
+  "grav": {
+   "versao": 2,
+   "monitor": 1,
+   "janela": {
+    "titulo": null,
+    "rect": null
+   },
+   "duracao_total": 0,
+   "cauda": 0.0,
+   "eventos": [
+    {
+     "t": 1.0,
+     "tipo": "clique",
+     "mouse": "esquerdo",
+     "x": 1,
+     "y": 1,
+     "x2": 1,
+     "y2": 1,
+     "duracao": 0.1,
+     "botao": null
+    },
+    {
+     "t": 2.0,
+     "tipo": "aguardar",
+     "botao": "npc",
+     "timeout": 20,
+     "ate": "aparecer"
+    },
+    {
+     "t": 3.0,
+     "tipo": "clique",
+     "mouse": "esquerdo",
+     "x": 2,
+     "y": 2,
+     "x2": 2,
+     "y2": 2,
+     "duracao": 0.1,
+     "botao": null
+    }
+   ]
+  },
+  "args": {
+   "atraso": 0
+  },
+  "mundo": {
+   "marcador": {
+    "npc": [
+     [
+      true,
+      4.0
+     ]
+    ]
+   }
+  },
+  "resultado": "ok",
+  "erro": null,
+  "log": [
+   "Aviso: a gravação não tem janela; não dá para conferir se o jogo está ativo (use --janela \"Título\").",
+   "▶ Reproduzindo 3 evento(s) a 1x.",
+   "  1/3 clique em (1,1)",
+   "  2/3 marcador: esperando [npc] aparecer (até 20s)",
+   "  3/3 clique em (2,2)",
+   "Reprodução concluída."
+  ],
+  "traco": [
+   [
+    0.0,
+    "som",
+    "repro_inicio"
+   ],
+   [
+    1.005,
+    "mover",
+    1,
+    1,
+    0.2,
+    12
+   ],
+   [
+    1.255,
+    "mouse",
+    2
+   ],
+   [
+    1.355,
+    "mouse",
+    4
+   ],
+   [
+    2.005,
+    "marcador",
+    "npc",
+    true,
+    4.0
+   ],
+   [
+    7.005,
+    "mover",
+    2,
+    2,
+    0.2,
+    12
+   ],
+   [
+    7.255,
+    "mouse",
+    2
+   ],
+   [
+    7.355,
+    "mouse",
+    4
+   ],
+   [
+    7.355,
+    "som",
+    "volta"
+   ],
+   [
+    7.355,
+    "som",
+    "repro_fim"
+   ]
+  ],
+  "fim": 7.355
+ },
+ {
+  "nome": "marcador_estoura_parar",
+  "grav": {
+   "versao": 2,
+   "monitor": 1,
+   "janela": {
+    "titulo": null,
+    "rect": null
+   },
+   "duracao_total": 0,
+   "cauda": 0.0,
+   "eventos": [
+    {
+     "t": 1.0,
+     "tipo": "aguardar",
+     "botao": "npc",
+     "timeout": 5,
+     "ao_estourar": "parar"
+    },
+    {
+     "t": 2.0,
+     "tipo": "clique",
+     "mouse": "esquerdo",
+     "x": 2,
+     "y": 2,
+     "x2": 2,
+     "y2": 2,
+     "duracao": 0.1,
+     "botao": null
+    }
+   ]
+  },
+  "args": {
+   "atraso": 0
+  },
+  "mundo": {
+   "marcador": {
+    "npc": [
+     [
+      false,
+      5.0
+     ]
+    ]
+   }
+  },
+  "resultado": "falhou",
+  "erro": null,
+  "log": [
+   "Aviso: a gravação não tem janela; não dá para conferir se o jogo está ativo (use --janela \"Título\").",
+   "▶ Reproduzindo 2 evento(s) a 1x.",
+   "  1/2 marcador: esperando [npc] aparecer (até 5s)",
+   "Reprodução interrompida pelo marcador."
+  ],
+  "traco": [
+   [
+    0.0,
+    "som",
+    "repro_inicio"
+   ],
+   [
+    1.005,
+    "marcador",
+    "npc",
+    false,
+    5.0
+   ],
+   [
+    6.005,
+    "alerta",
+    "marcador estourou"
+   ],
+   [
+    6.005,
+    "som",
+    "repro_fim"
+   ]
+  ],
+  "fim": 6.005
+ },
+ {
+  "nome": "marcador_estoura_avisar",
+  "grav": {
+   "versao": 2,
+   "monitor": 1,
+   "janela": {
+    "titulo": null,
+    "rect": null
+   },
+   "duracao_total": 0,
+   "cauda": 0.0,
+   "eventos": [
+    {
+     "t": 1.0,
+     "tipo": "aguardar",
+     "botao": "npc",
+     "timeout": 5,
+     "ate": "sumir"
+    },
+    {
+     "t": 2.0,
+     "tipo": "clique",
+     "mouse": "esquerdo",
+     "x": 2,
+     "y": 2,
+     "x2": 2,
+     "y2": 2,
+     "duracao": 0.1,
+     "botao": null
+    }
+   ]
+  },
+  "args": {
+   "atraso": 0
+  },
+  "mundo": {
+   "marcador": {
+    "npc": [
+     [
+      false,
+      5.0
+     ]
+    ]
+   }
+  },
+  "resultado": "ok",
+  "erro": null,
+  "log": [
+   "Aviso: a gravação não tem janela; não dá para conferir se o jogo está ativo (use --janela \"Título\").",
+   "▶ Reproduzindo 2 evento(s) a 1x.",
+   "  1/2 marcador: esperando [npc] sumir (até 5s)",
+   "  2/2 clique em (2,2)",
+   "Reprodução concluída."
+  ],
+  "traco": [
+   [
+    0.0,
+    "som",
+    "repro_inicio"
+   ],
+   [
+    1.005,
+    "marcador",
+    "npc",
+    false,
+    5.0
+   ],
+   [
+    6.005,
+    "alerta",
+    "marcador estourou"
+   ],
+   [
+    7.005,
+    "mover",
+    2,
+    2,
+    0.2,
+    12
+   ],
+   [
+    7.255,
+    "mouse",
+    2
+   ],
+   [
+    7.355,
+    "mouse",
+    4
+   ],
+   [
+    7.355,
+    "som",
+    "volta"
+   ],
+   [
+    7.355,
+    "som",
+    "repro_fim"
+   ]
+  ],
+  "fim": 7.355
+ },
+ {
+  "nome": "marcador_abortado",
+  "grav": {
+   "versao": 2,
+   "monitor": 1,
+   "janela": {
+    "titulo": null,
+    "rect": null
+   },
+   "duracao_total": 0,
+   "cauda": 0.0,
+   "eventos": [
+    {
+     "t": 1.0,
+     "tipo": "aguardar",
+     "botao": "npc"
+    },
+    {
+     "t": 2.0,
+     "tipo": "clique",
+     "mouse": "esquerdo",
+     "x": 2,
+     "y": 2,
+     "x2": 2,
+     "y2": 2,
+     "duracao": 0.1,
+     "botao": null
+    }
+   ]
+  },
+  "args": {
+   "atraso": 0
+  },
+  "mundo": {
+   "marcador": {
+    "npc": [
+     [
+      null,
+      1.0
+     ]
+    ]
+   }
+  },
+  "resultado": "interrompida",
+  "erro": null,
+  "log": [
+   "Aviso: a gravação não tem janela; não dá para conferir se o jogo está ativo (use --janela \"Título\").",
+   "▶ Reproduzindo 2 evento(s) a 1x.",
+   "  1/2 marcador: esperando [npc] aparecer (até 30s)",
+   "Reprodução interrompida."
+  ],
+  "traco": [
+   [
+    0.0,
+    "som",
+    "repro_inicio"
+   ],
+   [
+    1.005,
+    "marcador",
+    "npc",
+    null,
+    1.0
+   ],
+   [
+    2.005,
+    "som",
+    "repro_fim"
+   ]
+  ],
+  "fim": 2.005
+ },
+ {
+  "nome": "ambiente_diferente",
+  "grav": {
+   "versao": 2,
+   "monitor": 1,
+   "janela": {
+    "titulo": "Jogo",
+    "rect": null
+   },
+   "duracao_total": 0,
+   "cauda": 0.0,
+   "eventos": [
+    {
+     "t": 1.0,
+     "tipo": "clique",
+     "mouse": "esquerdo",
+     "x": 100,
+     "y": 200,
+     "x2": 100,
+     "y2": 200,
+     "duracao": 0.1,
+     "botao": "ok"
+    }
+   ]
+  },
+  "args": {
+   "atraso": 0,
+   "checar_janela": false
+  },
+  "mundo": {
+   "resolucao": [
+    "tela 1280x720 (gravada: 1920x1080)"
+   ]
+  },
+  "resultado": "ok",
+  "erro": null,
+  "log": [
+   "⚠ Ambiente diferente da gravação: tela 1280x720 (gravada: 1920x1080). Pontos por fração da janela se ajustam; coordenadas fixas podem errar (regrave se algo ficar torto).",
+   "▶ Reproduzindo 1 evento(s) a 1x.",
+   "  1/1 clique em (100,200) [ok]",
+   "Reprodução concluída."
+  ],
+  "traco": [
+   [
+    0.0,
+    "som",
+    "repro_inicio"
+   ],
+   [
+    1.005,
+    "mover",
+    100,
+    200,
+    0.2,
+    12
+   ],
+   [
+    1.255,
+    "mouse",
+    2
+   ],
+   [
+    1.355,
+    "mouse",
+    4
+   ],
+   [
+    1.355,
+    "som",
+    "volta"
+   ],
+   [
+    1.355,
+    "som",
+    "repro_fim"
+   ]
+  ],
+  "fim": 1.355
+ },
+ {
+  "nome": "vigia_espera_botao",
+  "grav": {
+   "versao": 2,
+   "monitor": 1,
+   "janela": {
+    "titulo": null,
+    "rect": null
+   },
+   "duracao_total": 0,
+   "cauda": 0.0,
+   "eventos": [
+    {
+     "t": 1.0,
+     "tipo": "clique",
+     "mouse": "esquerdo",
+     "x": 100,
+     "y": 200,
+     "x2": 100,
+     "y2": 200,
+     "duracao": 0.1,
+     "botao": "ok"
+    },
+    {
+     "t": 1.5,
+     "tipo": "tecla",
+     "tecla": "a",
+     "vk": 65,
+     "estado": "baixo"
+    },
+    {
+     "t": 1.7,
+     "tipo": "tecla",
+     "tecla": "a",
+     "vk": 65,
+     "estado": "cima"
+    }
+   ]
+  },
+  "args": {
+   "atraso": 0
+  },
+  "mundo": {
+   "vigia": {
+    "livre_em": [
+     [
+      1.0,
+      1.5
+     ]
+    ]
+   }
+  },
+  "resultado": "ok",
+  "erro": null,
+  "log": [
+   "Aviso: a gravação não tem janela; não dá para conferir se o jogo está ativo (use --janela \"Título\").",
+   "▶ Reproduzindo 3 evento(s) a 1x.",
+   "auto_detect ligado para: x (a reprodução espera enquanto eles estiverem à vista).",
+   "  1/3 clique em (100,200) [ok]",
+   "  2/3 tecla a ↓",
+   "  3/3 tecla a ↑",
+   "auto_detect: 0 clique(s) automático(s) durante a reprodução.",
+   "Reprodução concluída."
+  ],
+  "traco": [
+   [
+    0.0,
+    "som",
+    "repro_inicio"
+   ],
+   [
+    0.0,
+    "vigia_iniciar"
+   ],
+   [
+    2.505,
+    "livre",
+    1.5
+   ],
+   [
+    2.505,
+    "mover",
+    100,
+    200,
+    0.2,
+    12
+   ],
+   [
+    2.755,
+    "mouse",
+    2
+   ],
+   [
+    2.855,
+    "mouse",
+    4
+   ],
+   [
+    3.005,
+    "tecla",
+    65,
+    true
+   ],
+   [
+    3.205,
+    "tecla",
+    65,
+    false
+   ],
+   [
+    3.205,
+    "som",
+    "volta"
+   ],
+   [
+    3.205,
+    "som",
+    "repro_fim"
+   ],
+   [
+    3.205,
+    "vigia_parar"
+   ]
+  ],
+  "fim": 3.205
+ },
+ {
+  "nome": "vigia_reinicio_loop",
+  "grav": {
+   "versao": 2,
+   "monitor": 1,
+   "janela": {
+    "titulo": null,
+    "rect": null
+   },
+   "duracao_total": 0,
+   "cauda": 1.0,
+   "eventos": [
+    {
+     "t": 1.0,
+     "tipo": "clique",
+     "mouse": "esquerdo",
+     "x": 1,
+     "y": 1,
+     "x2": 1,
+     "y2": 1,
+     "duracao": 0.1,
+     "botao": "a"
+    },
+    {
+     "t": 3.0,
+     "tipo": "clique",
+     "mouse": "esquerdo",
+     "x": 2,
+     "y": 2,
+     "x2": 2,
+     "y2": 2,
+     "duracao": 0.1,
+     "botao": "inicio"
+    },
+    {
+     "t": 5.0,
+     "tipo": "clique",
+     "mouse": "esquerdo",
+     "x": 3,
+     "y": 3,
+     "x2": 3,
+     "y2": 3,
+     "duracao": 0.1,
+     "botao": "c"
+    }
+   ]
+  },
+  "args": {
+   "atraso": 0,
+   "loop": 2,
+   "pausa_loop": 0.5
+  },
+  "mundo": {
+   "vigia": {
+    "reinicio": [
+     [
+      2.0,
+      "inicio"
+     ]
+    ]
+   }
+  },
+  "resultado": "ok",
+  "erro": null,
+  "log": [
+   "Aviso: a gravação não tem janela; não dá para conferir se o jogo está ativo (use --janela \"Título\").",
+   "▶ Reproduzindo 3 evento(s) a 1x, 2 vez(es).",
+   "auto_detect ligado para: x (a reprodução espera enquanto eles estiverem à vista).",
+   "— Volta 1/2 —",
+   "  1/3 clique em (1,1) [a]",
+   "  Botão de reinício clicado: recomeçando a gravação do início.",
+   "— Volta 2/2 —",
+   "  1/3 clique em (1,1) [a]",
+   "  2/3 clique em [inicio] pulado: já foi clicado automaticamente",
+   "  3/3 clique em (3,3) [c]",
+   "  aguardando o fim da gravação (mais 1 s depois da última ação)",
+   "auto_detect: 0 clique(s) automático(s) durante a reprodução.",
+   "Reprodução concluída."
+  ],
+  "traco": [
+   [
+    0.0,
+    "som",
+    "repro_inicio"
+   ],
+   [
+    0.0,
+    "vigia_iniciar"
+   ],
+   [
+    1.005,
+    "mover",
+    1,
+    1,
+    0.2,
+    12
+   ],
+   [
+    1.255,
+    "mouse",
+    2
+   ],
+   [
+    1.355,
+    "mouse",
+    4
+   ],
+   [
+    2.005,
+    "reinicio",
+    "inicio"
+   ],
+   [
+    2.005,
+    "som",
+    "volta"
+   ],
+   [
+    3.01,
+    "mover",
+    1,
+    1,
+    0.2,
+    12
+   ],
+   [
+    3.26,
+    "mouse",
+    2
+   ],
+   [
+    3.36,
+    "mouse",
+    4
+   ],
+   [
+    7.01,
+    "mover",
+    3,
+    3,
+    0.2,
+    12
+   ],
+   [
+    7.26,
+    "mouse",
+    2
+   ],
+   [
+    7.36,
+    "mouse",
+    4
+   ],
+   [
+    8.01,
+    "som",
+    "volta"
+   ],
+   [
+    8.01,
+    "som",
+    "repro_fim"
+   ],
+   [
+    8.01,
+    "vigia_parar"
+   ]
+  ],
+  "fim": 8.01
+ },
+ {
+  "nome": "tecla_presa_ao_parar",
+  "grav": {
+   "versao": 2,
+   "monitor": 1,
+   "janela": {
+    "titulo": null,
+    "rect": null
+   },
+   "duracao_total": 0,
+   "cauda": 0.0,
+   "eventos": [
+    {
+     "t": 1.0,
+     "tipo": "tecla",
+     "tecla": "w",
+     "vk": 87,
+     "estado": "baixo"
+    },
+    {
+     "t": 2.0,
+     "tipo": "clique",
+     "mouse": "esquerdo",
+     "x": 1,
+     "y": 1,
+     "x2": 1,
+     "y2": 1,
+     "duracao": 0.1,
+     "botao": null
+    }
+   ]
+  },
+  "args": {
+   "atraso": 0
+  },
+  "mundo": {
+   "abortar_em": 1.5
+  },
+  "resultado": "interrompida",
+  "erro": null,
+  "log": [
+   "Aviso: a gravação não tem janela; não dá para conferir se o jogo está ativo (use --janela \"Título\").",
+   "▶ Reproduzindo 2 evento(s) a 1x.",
+   "  1/2 tecla w ↓",
+   "Reprodução interrompida."
+  ],
+  "traco": [
+   [
+    0.0,
+    "som",
+    "repro_inicio"
+   ],
+   [
+    1.005,
+    "tecla",
+    87,
+    true
+   ],
+   [
+    1.505,
+    "som",
+    "repro_fim"
+   ],
+   [
+    1.505,
+    "tecla",
+    87,
+    false
+   ]
+  ],
+  "fim": 1.505
+ },
+ {
+  "nome": "com_som",
+  "grav": {
+   "versao": 2,
+   "monitor": 1,
+   "janela": {
+    "titulo": null,
+    "rect": null
+   },
+   "duracao_total": 0,
+   "cauda": 0.5,
+   "eventos": [
+    {
+     "t": 1.0,
+     "tipo": "clique",
+     "mouse": "esquerdo",
+     "x": 100,
+     "y": 200,
+     "x2": 100,
+     "y2": 200,
+     "duracao": 0.1,
+     "botao": "ok"
+    }
+   ]
+  },
+  "args": {
+   "atraso": 1,
+   "loop": 2,
+   "som": true
+  },
+  "mundo": {},
+  "resultado": "ok",
+  "erro": null,
+  "log": [
+   "Aviso: a gravação não tem janela; não dá para conferir se o jogo está ativo (use --janela \"Título\").",
+   "Reproduzindo em 1... (F9 ou mouse no canto superior esquerdo para parar)",
+   "▶ Reproduzindo 1 evento(s) a 1x, 2 vez(es).",
+   "— Volta 1/2 —",
+   "  1/1 clique em (100,200) [ok]",
+   "  aguardando o fim da gravação (mais 0 s depois da última ação)",
+   "— Volta 2/2 —",
+   "  1/1 clique em (100,200) [ok]",
+   "  aguardando o fim da gravação (mais 0 s depois da última ação)",
+   "Reprodução concluída."
+  ],
+  "traco": [
+   [
+    0.0,
+    "som",
+    "tique"
+   ],
+   [
+    1.0,
+    "som",
+    "repro_inicio"
+   ],
+   [
+    2.005,
+    "mover",
+    100,
+    200,
+    0.2,
+    12
+   ],
+   [
+    2.255,
+    "mouse",
+    2
+   ],
+   [
+    2.355,
+    "mouse",
+    4
+   ],
+   [
+    2.505,
+    "som",
+    "volta"
+   ],
+   [
+    4.53,
+    "mover",
+    100,
+    200,
+    0.2,
+    12
+   ],
+   [
+    4.78,
+    "mouse",
+    2
+   ],
+   [
+    4.88,
+    "mouse",
+    4
+   ],
+   [
+    5.03,
+    "som",
+    "volta"
+   ],
+   [
+    5.03,
+    "som",
+    "repro_fim"
+   ]
+  ],
+  "fim": 5.03
+ },
+ {
+  "nome": "sem_eventos",
+  "grav": {
+   "versao": 2,
+   "monitor": 1,
+   "janela": {
+    "titulo": null,
+    "rect": null
+   },
+   "duracao_total": 0,
+   "cauda": 0.0,
+   "eventos": []
+  },
+  "args": {
+   "atraso": 0
+  },
+  "mundo": {},
+  "resultado": null,
+  "erro": "A gravação não tem eventos.",
+  "log": [],
+  "traco": [],
+  "fim": 0.0
+ },
+ {
+  "nome": "velocidade_minima",
+  "grav": {
+   "versao": 2,
+   "monitor": 1,
+   "janela": {
+    "titulo": null,
+    "rect": null
+   },
+   "duracao_total": 0,
+   "cauda": 0.0,
+   "eventos": [
+    {
+     "t": 1.0,
+     "tipo": "clique",
+     "mouse": "esquerdo",
+     "x": 100,
+     "y": 200,
+     "x2": 100,
+     "y2": 200,
+     "duracao": 0.1,
+     "botao": "ok"
+    }
+   ]
+  },
+  "args": {
+   "atraso": 0,
+   "velocidade": 0.01
+  },
+  "mundo": {},
+  "resultado": "ok",
+  "erro": null,
+  "log": [
+   "Aviso: a gravação não tem janela; não dá para conferir se o jogo está ativo (use --janela \"Título\").",
+   "▶ Reproduzindo 1 evento(s) a 0.1x.",
+   "  1/1 clique em (100,200) [ok]",
+   "Reprodução concluída."
+  ],
+  "traco": [
+   [
+    0.0,
+    "som",
+    "repro_inicio"
+   ],
+   [
+    10.005,
+    "mover",
+    100,
+    200,
+    0.2,
+    12
+   ],
+   [
+    10.255,
+    "mouse",
+    2
+   ],
+   [
+    10.355,
+    "mouse",
+    4
+   ],
+   [
+    10.355,
+    "som",
+    "volta"
+   ],
+   [
+    10.355,
+    "som",
+    "repro_fim"
+   ]
+  ],
+  "fim": 10.355
+ }
+]

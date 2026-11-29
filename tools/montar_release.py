@@ -127,26 +127,142 @@ def montar_manifesto(info: dict[str, Any], url: str, notas: str, config: dict[st
                                                 "minima": str(config.get("minima", "0") or "0")}}}
 
 
-def pagina_html(versao: str, tamanho: int, sha: str, notas: str, url_download: str, mensagem: str = "") -> str:
+# Aparecer no Google? Hoje NÃO. Quando quiser, troque para True e publique uma nova tag:
+# a tag <meta robots> some da página e o robots.txt deixa de bloquear o endereço.
+INDEXAR = {"principal": False, "download": False}
+
+# Textos nos dois idiomas: (pt-BR, en-US). O idioma é escolhido no navegador (veja _SCRIPT_IDIOMA).
+_TXT = {
+    "titulo": ("Autoclick Inteligente", "Autoclick Inteligente"),
+    "sub": ("Automação de cliques que reconhece botões na tela", "Click automation that recognizes buttons on screen"),
+    "lema": ("Grave uma vez.<br>Deixe o computador repetir.", "Record once.<br>Let your computer repeat it."),
+    "intro": ("O Autoclick Inteligente grava o que você faz na tela e reproduz sozinho, reconhecendo os botões pelo "
+              "desenho, mesmo quando a janela muda de lugar.",
+              "Autoclick Inteligente records what you do on screen and plays it back by itself, recognizing "
+              "buttons by how they look, even when the window moves."),
+    "baixar": ("⬇ Baixar para Windows", "⬇ Download for Windows"),
+    "baixar_curto": ("Baixar", "Download"),
+    "inicio": ("← Início", "← Home"),
+    "f1t": ("Gravar e reproduzir", "Record and replay"),
+    "f1": ("Cliques, arrastos e teclas com o tempo certo. Repita uma vez, várias vezes ou em loop.",
+           "Clicks, drags and keys with the right timing. Replay once, many times or in a loop."),
+    "f2t": ("Rotinas", "Routines"),
+    "f2": ("Junte várias gravações em ordem, com esperas e repetições a cada tantos minutos.",
+           "Chain several recordings in order, with waits and repeats every few minutes."),
+    "f3t": ("Automático", "Automatic"),
+    "f3": ("Fica de olho na tela e clica sozinho nos botões que reconhece, na hora em que aparecem.",
+           "Watches the screen and clicks the buttons it recognizes the moment they show up."),
+    "comecar": ("Como começar", "Getting started"),
+    "p1t": ("Baixe e extraia", "Download and extract"),
+    "p1": ("O arquivo .zip inteiro, numa pasta.", "The whole .zip, into a folder."),
+    "p2t": ("Abra o Autoclick.exe", "Open Autoclick.exe"),
+    "p2": ("Escolha a janela do seu jogo.", "Pick your game window."),
+    "p3t": ("Grave e reproduza", "Record and play"),
+    "p3": ("Aperte Gravar, faça uma vez e aperte F9.", "Press Record, do it once, press F9."),
+    "cta": ("Pronto para testar?", "Ready to try it?"),
+    "cta_p": ("Baixe em segundos. Suas gravações e botões ficam no seu computador.",
+              "Download in seconds. Your recordings and buttons stay on your computer."),
+    "rodape": ("Atualizações assinadas digitalmente.", "Digitally signed updates."),
+    "o1": ("Extraia o <b>.zip</b> inteiro numa pasta (não rode de dentro do zip).",
+           "Extract the whole <b>.zip</b> into a folder (don’t run it from inside the zip)."),
+    "o2": ("Dê dois cliques em <b>Autoclick.exe</b>.", "Double-click <b>Autoclick.exe</b>."),
+    "o3": ("Para atualizar depois: Configurações → Manutenção → Verificar.",
+           "To update later: Settings → Maintenance → Check."),
+    "aviso_win": ("Se o Windows avisar “protegeu seu computador”: clique em <b>Mais informações</b> e depois em "
+                  "<b>Executar assim mesmo</b>.",
+                  "If Windows says it “protected your PC”: click <b>More info</b>, then <b>Run anyway</b>."),
+    "novidades": ("Novidades", "What’s new"),
+    "conferir": ("Conferir o arquivo", "Check the file"),
+    "versao": ("Versão", "Version"),
+}
+
+
+def _t(chave: str) -> str:
+    """O texto nos dois idiomas; o CSS mostra só o do idioma escolhido (sem JavaScript, fica em português)."""
+    pt, en = _TXT[chave]
+    return f'<span class="pt">{pt}</span><span class="en">{en}</span>'
+
+
+# Escolhe o idioma ANTES de desenhar a página (sem piscar): ?lang=en, a última escolha, ou o idioma do navegador.
+_SCRIPT_IDIOMA = (
+    "(function(){var d=document.documentElement,l=null;"
+    "try{l=new URLSearchParams(location.search).get('lang')||localStorage.getItem('ac_lang')}catch(e){}"
+    "if(l!=='pt'&&l!=='en'){l=((navigator.language||'en').toLowerCase().indexOf('pt')===0)?'pt':'en'}"
+    "d.setAttribute('data-l',l);d.lang=l==='pt'?'pt-BR':'en-US';"
+    "window.addEventListener('DOMContentLoaded',function(){"
+    "var b=document.querySelectorAll('[data-set]');for(var i=0;i<b.length;i++){b[i].addEventListener('click',function(){"
+    "var n=this.getAttribute('data-set');d.setAttribute('data-l',n);d.lang=n==='pt'?'pt-BR':'en-US';"
+    "try{localStorage.setItem('ac_lang',n)}catch(e){}})}})})();")
+
+
+def _cabeca(prefixo: str, indexar: bool) -> str:
+    robots = "" if indexar else '<meta name="robots" content="noindex">'
+    return ('<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' + robots +
+            '<title>Autoclick Inteligente</title>'
+            f'<link rel="icon" href="{prefixo}icone.png"><link rel="stylesheet" href="{prefixo}pagina.css">'
+            f'<script>{_SCRIPT_IDIOMA}</script>')
+
+
+def _seletor_idioma() -> str:
+    return ('<span class="idioma"><button type="button" data-set="pt">PT</button>'
+            '<button type="button" data-set="en">EN</button></span>')
+
+
+def pagina_principal(versao: str, tamanho: int, tem_captura: bool = True) -> str:
+    """A página de apresentação (ac.cabro.me/): o que é, três recursos, como começar e o link para /download."""
+    cartoes = "".join(f'<div class="cartao"><i>{ic}</i><h3>{_t(f"f{n}t")}</h3><p>{_t(f"f{n}")}</p></div>'
+                      for n, ic in ((1, "●"), (2, "⛓"), (3, "⚡")))
+    passos = "".join(f'<div><span class="num">{n}</span><p><b>{_t(f"p{n}t")}</b><span>{_t(f"p{n}")}</span></p></div>'
+                     for n in (1, 2, 3))
+    captura = ('<div class="captura"><img src="img/gravar.png" alt=""></div>' if tem_captura else "")
+    info = f"{_t('versao')} {html.escape(versao)} · {tamanho / 1048576:.0f} MB"
+    return ('<!doctype html><html lang="pt-BR"><head>' + _cabeca("", INDEXAR["principal"]) + '</head><body class="home">'
+            '<header class="topo"><img src="icone.png" alt=""><b>Autoclick</b><nav>'
+            f'<a href="download/">{_t("baixar_curto")}</a>{_seletor_idioma()}</nav></header>'
+            f'<section class="heroi"><h1>{_t("lema")}</h1><p>{_t("intro")}</p>'
+            f'<a class="botao" href="download/">{_t("baixar")}</a><p class="dica2">{info}</p></section>'
+            + captura + f'<section class="cartoes">{cartoes}</section>'
+            f'<section class="passos"><h2>{_t("comecar")}</h2><div class="passos-grade">{passos}</div></section>'
+            f'<section class="chamada"><h2>{_t("cta")}</h2><p>{_t("cta_p")}</p>'
+            f'<a class="botao" href="download/">{_t("baixar")}</a></section>'
+            f'<footer class="rodape">{_t("rodape")}</footer></body></html>')
+
+
+def pagina_download(versao: str, tamanho: int, sha: str, notas: str, url_download: str, mensagem: str = "") -> str:
+    """A página de download (ac.cabro.me/download): botão, versão, passos, aviso do Windows, novidades e SHA-256."""
     e = html.escape
     aviso = f'<p class="aviso">{e(mensagem)}</p>' if mensagem else ""
-    notas_html = (f'<details><summary>Novidades</summary><p>{e(notas).replace(chr(10), "<br>")}</p></details>'
+    notas_html = (f'<details><summary>{_t("novidades")}</summary><p>{e(notas).replace(chr(10), "<br>")}</p></details>'
                   if notas else "")
-    return ('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">'
-            '<meta name="viewport" content="width=device-width,initial-scale=1">'
-            '<meta name="robots" content="noindex"><title>Autoclick Inteligente</title>'
-            '<link rel="icon" href="icone.png"><link rel="stylesheet" href="pagina.css"></head><body><main>'
-            '<img src="icone.png" alt=""><h1>Autoclick Inteligente</h1>'
-            '<p class="sub">Automação de cliques que reconhece botões na tela</p>' + aviso +
-            f'<a class="botao" href="{e(url_download)}">⬇ Baixar para Windows</a>'
-            f'<p class="dica">Versão {e(versao)} · {tamanho / 1048576:.0f} MB</p>'
-            '<ol><li>Extraia o <b>.zip</b> inteiro numa pasta (não rode de dentro do zip).</li>'
-            '<li>Dê dois cliques em <b>Autoclick.exe</b>.</li>'
-            '<li>Para atualizar depois: Configurações → Atualizações → Verificar.</li></ol>'
-            '<p class="dica">Se o Windows avisar “protegeu seu computador”: clique em '
-            '<b>Mais informações</b> e depois em <b>Executar assim mesmo</b>.</p>' + notas_html +
-            f'<details><summary>Conferir o arquivo</summary>SHA-256:<br><code>{e(sha)}</code></details>'
+    return ('<!doctype html><html lang="pt-BR"><head>' + _cabeca("../", INDEXAR["download"]) + '</head><body><main>'
+            f'<p class="volta"><a href="../">{_t("inicio")}</a>{_seletor_idioma()}</p>'
+            f'<img src="../icone.png" alt=""><h1>{_t("titulo")}</h1><p class="sub">{_t("sub")}</p>' + aviso +
+            f'<a class="botao" href="{e(url_download)}">{_t("baixar")}</a>'
+            f'<p class="dica">{_t("versao")} {e(versao)} · {tamanho / 1048576:.0f} MB</p>'
+            f'<ol><li>{_t("o1")}</li><li>{_t("o2")}</li><li>{_t("o3")}</li></ol>'
+            f'<p class="dica">{_t("aviso_win")}</p>' + notas_html +
+            f'<details><summary>{_t("conferir")} (SHA-256)</summary><code>{e(sha)}</code></details>'
             '</main></body></html>')
+
+
+def robots_txt() -> str:
+    """Bloqueia no robots.txt só o que não é para indexar (o <meta robots> das páginas segue o mesmo INDEXAR)."""
+    bloqueados = [c for c, ok in (("/", INDEXAR["principal"]), ("/download", INDEXAR["download"])) if not ok]
+    if not bloqueados:
+        return "User-agent: *\nAllow: /\n"
+    if "/" in bloqueados:
+        return "User-agent: *\nDisallow: /\n"
+    return "User-agent: *\n" + "".join(f"Disallow: {c}\n" for c in bloqueados)
+
+
+def capturas_da_versao(pasta: Path, versao: str) -> tuple[list[Path], str]:
+    """PNGs de site/capturas e a versão em que foram tiradas ('' se não houver o registro)."""
+    pngs = sorted(pasta.glob("*.png")) if pasta.is_dir() else []
+    try:
+        feita = str(json.loads((pasta / "capturas.json").read_text(encoding="utf-8")).get("versao", ""))
+    except (OSError, ValueError, AttributeError):
+        feita = ""
+    return pngs, feita
 
 
 def versao_do_manifesto(caminho: Optional[Path]) -> str:
@@ -190,14 +306,27 @@ def montar(tag: str, repo: str, saida: Path, semente_hex: str, dist: Optional[Pa
     site.mkdir(parents=True)
     for nome in ("pagina.css", "icone.png"):
         shutil.copy2(raiz / "site" / nome, site / nome)
+    pngs, feita = capturas_da_versao(raiz / "site" / "capturas", versao)
+    if pngs:
+        (site / "img").mkdir()
+        for png in pngs:
+            shutil.copy2(png, site / "img" / png.name)
+    if feita != versao:
+        print(f"AVISO: as capturas de tela do site são da versão {feita or '?'}, não da {versao}. "
+              "Rode: python tools/capturar_interface.py", file=sys.stderr)
     (site / "manifesto.json").write_text(json.dumps(manifesto, ensure_ascii=False, indent=2), encoding="utf-8")
-    (site / "index.html").write_text(pagina_html(
-        versao, (arq / nome_dl).stat().st_size, sha256_de(arq / nome_dl), notas,
-        url_da_release(repo, tag, nome_dl), str(config.get("mensagem", ""))), encoding="utf-8")
+    tam = (arq / nome_dl).stat().st_size
+    (site / "index.html").write_text(pagina_principal(versao, tam, (site / "img" / "gravar.png").is_file()),
+                                     encoding="utf-8")
+    (site / "download").mkdir()
+    (site / "download" / "index.html").write_text(pagina_download(
+        versao, tam, sha256_de(arq / nome_dl), notas, url_da_release(repo, tag, nome_dl),
+        str(config.get("mensagem", ""))), encoding="utf-8")
+    (site / "robots.txt").write_text(robots_txt(), encoding="utf-8")
     (site / ".nojekyll").write_text("", encoding="utf-8")
     if dominio:
         (site / "CNAME").write_text(dominio.strip() + "\n", encoding="utf-8")
-    return {"versao": versao, "deploy": deploy, "no_ar": no_ar}
+    return {"versao": versao, "deploy": deploy, "no_ar": no_ar, "capturas": feita}
 
 
 def main(argv: Optional[list[str]] = None) -> int:

@@ -44,6 +44,7 @@ class Tema:
         self.f_titulo = (base, 20, "bold")
         self.f_sub = (base, 11)
         self.f_card = (base, 11, "bold")
+        self.f_sub_negrito = (base, 11, "bold")
         self.f_grande = (base, 18, "bold")
         self.f_mono = (mono, 9)
         self.f_botao = (base, 10, "bold")
@@ -122,6 +123,10 @@ class Tema:
         botao("Ghost.TButton", c["hover"], c["text"], c["sel"])
         st.configure("Small.Ghost.TButton", padding=(10, 5), font=self.f_pequena)
         st.configure("Small.Accent.TButton", padding=(10, 5), font=self.f_pequena)
+        st.configure("Small.Danger.TButton", padding=(10, 5), font=self.f_pequena)
+        st.configure("Small.Ok.TButton", padding=(10, 5), font=self.f_pequena)
+        for nome in ("Accent", "Danger", "Ok", "Ghost"):  # botões grandes das ações principais
+            st.configure(f"Big.{nome}.TButton", padding=(24, 12), font=self.f_sub_negrito)
 
         st.configure("Treeview", background=c["field"], fieldbackground=c["field"],
                      foreground=c["text"], rowheight=28, bordercolor=c["border"],

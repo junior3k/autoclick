@@ -1,0 +1,4451 @@
+{
+ "rotina": {
+  "nome_valido": [
+   [
+    "  Plantar Café ",
+    "Plantar_Café"
+   ],
+   [
+    "a/b\\c",
+    "abc"
+   ],
+   [
+    "ação_1-2",
+    "ação_1-2"
+   ],
+   [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "",
+    ""
+   ],
+   [
+    "!!!",
+    ""
+   ],
+   [
+    "Olá  mundo",
+    "Olá__mundo"
+   ]
+  ],
+  "validar": [
+   {
+    "rot": {
+     "itens": []
+    },
+    "scripts": null,
+    "saida": [
+     "A rotina está vazia: adicione ao menos um script."
+    ]
+   },
+   {
+    "rot": {
+     "itens": []
+    },
+    "scripts": [
+     "a",
+     "b",
+     "loja"
+    ],
+    "saida": [
+     "A rotina está vazia: adicione ao menos um script."
+    ]
+   },
+   {
+    "rot": {
+     "itens": [
+      {
+       "tipo": "script",
+       "script": "a",
+       "vezes": 2
+      },
+      {
+       "tipo": "esperar",
+       "segundos": 3
+      }
+     ],
+     "voltas": 2,
+     "pausa_entre_scripts": 0.5,
+     "pausa_volta": 1.0
+    },
+    "scripts": null,
+    "saida": []
+   },
+   {
+    "rot": {
+     "itens": [
+      {
+       "tipo": "script",
+       "script": "a",
+       "vezes": 2
+      },
+      {
+       "tipo": "esperar",
+       "segundos": 3
+      }
+     ],
+     "voltas": 2,
+     "pausa_entre_scripts": 0.5,
+     "pausa_volta": 1.0
+    },
+    "scripts": [
+     "a",
+     "b",
+     "loja"
+    ],
+    "saida": []
+   },
+   {
+    "rot": {
+     "itens": [
+      {
+       "tipo": "script",
+       "script": "a"
+      },
+      {
+       "tipo": "esperar",
+       "segundos": 20,
+       "durante": [
+        "b"
+       ]
+      }
+     ],
+     "intervalos": [
+      {
+       "script": "loja",
+       "a_cada": 10,
+       "ativo": true
+      }
+     ],
+     "voltas": 3
+    },
+    "scripts": null,
+    "saida": []
+   },
+   {
+    "rot": {
+     "itens": [
+      {
+       "tipo": "script",
+       "script": "a"
+      },
+      {
+       "tipo": "esperar",
+       "segundos": 20,
+       "durante": [
+        "b"
+       ]
+      }
+     ],
+     "intervalos": [
+      {
+       "script": "loja",
+       "a_cada": 10,
+       "ativo": true
+      }
+     ],
+     "voltas": 3
+    },
+    "scripts": [
+     "a",
+     "b",
+     "loja"
+    ],
+    "saida": []
+   },
+   {
+    "rot": {
+     "itens": [
+      {
+       "tipo": "esperar_botao",
+       "botao": "npc",
+       "timeout": 30.5,
+       "ao_estourar": "seguir"
+      },
+      {
+       "tipo": "script",
+       "script": "a",
+       "antes_botao": "npc",
+       "antes_timeout": 12
+      }
+     ],
+     "voltas": 1
+    },
+    "scripts": null,
+    "saida": []
+   },
+   {
+    "rot": {
+     "itens": [
+      {
+       "tipo": "esperar_botao",
+       "botao": "npc",
+       "timeout": 30.5,
+       "ao_estourar": "seguir"
+      },
+      {
+       "tipo": "script",
+       "script": "a",
+       "antes_botao": "npc",
+       "antes_timeout": 12
+      }
+     ],
+     "voltas": 1
+    },
+    "scripts": [
+     "a",
+     "b",
+     "loja"
+    ],
+    "saida": []
+   },
+   {
+    "rot": {
+     "itens": [
+      {
+       "tipo": "script",
+       "script": "",
+       "vezes": 0
+      },
+      {
+       "tipo": "esperar",
+       "segundos": 0,
+       "durante": [
+        "x"
+       ]
+      },
+      {
+       "tipo": "esperar_botao"
+      },
+      {
+       "tipo": "foo"
+      }
+     ],
+     "intervalos": [
+      {
+       "script": "z",
+       "a_cada": 0
+      },
+      {
+       "script": "nao",
+       "a_cada": 5,
+       "ativo": true
+      }
+     ]
+    },
+    "scripts": null,
+    "saida": [
+     "Item 1: falta escolher o script.",
+     "Item 1: “vezes” precisa ser 1 ou mais.",
+     "Item 2: o tempo de espera precisa ser maior que zero.",
+     "Item 3: falta o nome do botão a esperar.",
+     "Item 4: tipo desconhecido “foo”.",
+     "Intervalo 1: “a cada” precisa ser maior que zero."
+    ]
+   },
+   {
+    "rot": {
+     "itens": [
+      {
+       "tipo": "script",
+       "script": "",
+       "vezes": 0
+      },
+      {
+       "tipo": "esperar",
+       "segundos": 0,
+       "durante": [
+        "x"
+       ]
+      },
+      {
+       "tipo": "esperar_botao"
+      },
+      {
+       "tipo": "foo"
+      }
+     ],
+     "intervalos": [
+      {
+       "script": "z",
+       "a_cada": 0
+      },
+      {
+       "script": "nao",
+       "a_cada": 5,
+       "ativo": true
+      }
+     ]
+    },
+    "scripts": [
+     "a",
+     "b",
+     "loja"
+    ],
+    "saida": [
+     "Item 1: falta escolher o script.",
+     "Item 1: “vezes” precisa ser 1 ou mais.",
+     "Item 2: o tempo de espera precisa ser maior que zero.",
+     "Item 2: o script “x”, que roda durante a espera, não existe.",
+     "Item 3: falta o nome do botão a esperar.",
+     "Item 4: tipo desconhecido “foo”.",
+     "Intervalo 1: “a cada” precisa ser maior que zero.",
+     "Intervalo 2: o script “nao” não existe."
+    ]
+   },
+   {
+    "rot": {
+     "itens": [
+      {
+       "tipo": "script",
+       "script": "a"
+      }
+     ],
+     "voltas": 0,
+     "pausa_volta": 2,
+     "intervalos": [
+      {
+       "script": "b",
+       "a_cada": 7
+      },
+      {
+       "script": "c",
+       "a_cada": 5,
+       "ativo": false
+      }
+     ]
+    },
+    "scripts": null,
+    "saida": []
+   },
+   {
+    "rot": {
+     "itens": [
+      {
+       "tipo": "script",
+       "script": "a"
+      }
+     ],
+     "voltas": 0,
+     "pausa_volta": 2,
+     "intervalos": [
+      {
+       "script": "b",
+       "a_cada": 7
+      },
+      {
+       "script": "c",
+       "a_cada": 5,
+       "ativo": false
+      }
+     ]
+    },
+    "scripts": [
+     "a",
+     "b",
+     "loja"
+    ],
+    "saida": []
+   },
+   {
+    "rot": {
+     "itens": [
+      5,
+      "x",
+      null
+     ]
+    },
+    "scripts": null,
+    "saida": [
+     "Item 1: formato inválido.",
+     "Item 2: formato inválido.",
+     "Item 3: formato inválido."
+    ]
+   },
+   {
+    "rot": {
+     "itens": [
+      5,
+      "x",
+      null
+     ]
+    },
+    "scripts": [
+     "a",
+     "b",
+     "loja"
+    ],
+    "saida": [
+     "Item 1: formato inválido.",
+     "Item 2: formato inválido.",
+     "Item 3: formato inválido."
+    ]
+   },
+   {
+    "rot": {
+     "itens": 3
+    },
+    "scripts": null,
+    "saida": [
+     "A rotina está vazia: adicione ao menos um script."
+    ]
+   },
+   {
+    "rot": {
+     "itens": 3
+    },
+    "scripts": [
+     "a",
+     "b",
+     "loja"
+    ],
+    "saida": [
+     "A rotina está vazia: adicione ao menos um script."
+    ]
+   }
+  ],
+  "descrever": [
+   {
+    "item": {
+     "tipo": "script",
+     "script": "a",
+     "vezes": 3,
+     "antes_botao": "npc"
+    },
+    "saida": "script a ×3 (antes espera [npc])"
+   },
+   {
+    "item": {
+     "tipo": "script",
+     "script": "b"
+    },
+    "saida": "script b ×1"
+   },
+   {
+    "item": {
+     "tipo": "esperar",
+     "segundos": 20,
+     "durante": [
+      "x",
+      "y"
+     ]
+    },
+    "saida": "esperar 20 s · enquanto espera: x, y"
+   },
+   {
+    "item": {
+     "tipo": "esperar",
+     "segundos": 2.5
+    },
+    "saida": "esperar 2.5 s"
+   },
+   {
+    "item": {
+     "tipo": "esperar_botao",
+     "botao": "n",
+     "ate": "sumir",
+     "timeout": 12.5,
+     "ao_estourar": "seguir"
+    },
+    "saida": "esperar [n] sumir (até 12.5 s; se estourar: seguir)"
+   },
+   {
+    "item": {
+     "tipo": "esperar_botao",
+     "botao": "n"
+    },
+    "saida": "esperar [n] aparecer (até 60 s; se estourar: parar)"
+   },
+   {
+    "item": {
+     "tipo": "?"
+    },
+    "saida": "?"
+   }
+  ],
+  "simular": [
+   {
+    "nome": "vazia",
+    "rot": {
+     "itens": []
+    },
+    "duracoes": {
+     "a": 4.0,
+     "b": 2.5,
+     "loja": 6.0,
+     "plantar": 38.0
+    },
+    "limite": 1800.0,
+    "max_linhas": 60,
+    "saida": [
+     [
+      0.0,
+      "— volta 1 —"
+     ],
+     [
+      1.0,
+      "— volta 2 —"
+     ],
+     [
+      2.0,
+      "— volta 3 —"
+     ],
+     [
+      3.0,
+      "— volta 4 —"
+     ],
+     [
+      4.0,
+      "— volta 5 —"
+     ],
+     [
+      5.0,
+      "— volta 6 —"
+     ],
+     [
+      6.0,
+      "— volta 7 —"
+     ],
+     [
+      7.0,
+      "— volta 8 —"
+     ],
+     [
+      8.0,
+      "— volta 9 —"
+     ],
+     [
+      9.0,
+      "— volta 10 —"
+     ],
+     [
+      10.0,
+      "— volta 11 —"
+     ],
+     [
+      11.0,
+      "— volta 12 —"
+     ],
+     [
+      12.0,
+      "— volta 13 —"
+     ],
+     [
+      13.0,
+      "— volta 14 —"
+     ],
+     [
+      14.0,
+      "— volta 15 —"
+     ],
+     [
+      15.0,
+      "— volta 16 —"
+     ],
+     [
+      16.0,
+      "— volta 17 —"
+     ],
+     [
+      17.0,
+      "— volta 18 —"
+     ],
+     [
+      18.0,
+      "— volta 19 —"
+     ],
+     [
+      19.0,
+      "— volta 20 —"
+     ],
+     [
+      20.0,
+      "— volta 21 —"
+     ],
+     [
+      21.0,
+      "— volta 22 —"
+     ],
+     [
+      22.0,
+      "— volta 23 —"
+     ],
+     [
+      23.0,
+      "— volta 24 —"
+     ],
+     [
+      24.0,
+      "— volta 25 —"
+     ],
+     [
+      25.0,
+      "— volta 26 —"
+     ],
+     [
+      26.0,
+      "— volta 27 —"
+     ],
+     [
+      27.0,
+      "— volta 28 —"
+     ],
+     [
+      28.0,
+      "— volta 29 —"
+     ],
+     [
+      29.0,
+      "— volta 30 —"
+     ],
+     [
+      30.0,
+      "— volta 31 —"
+     ],
+     [
+      31.0,
+      "— volta 32 —"
+     ],
+     [
+      32.0,
+      "— volta 33 —"
+     ],
+     [
+      33.0,
+      "— volta 34 —"
+     ],
+     [
+      34.0,
+      "— volta 35 —"
+     ],
+     [
+      35.0,
+      "— volta 36 —"
+     ],
+     [
+      36.0,
+      "— volta 37 —"
+     ],
+     [
+      37.0,
+      "— volta 38 —"
+     ],
+     [
+      38.0,
+      "— volta 39 —"
+     ],
+     [
+      39.0,
+      "— volta 40 —"
+     ],
+     [
+      40.0,
+      "— volta 41 —"
+     ],
+     [
+      41.0,
+      "— volta 42 —"
+     ],
+     [
+      42.0,
+      "— volta 43 —"
+     ],
+     [
+      43.0,
+      "— volta 44 —"
+     ],
+     [
+      44.0,
+      "— volta 45 —"
+     ],
+     [
+      45.0,
+      "— volta 46 —"
+     ],
+     [
+      46.0,
+      "— volta 47 —"
+     ],
+     [
+      47.0,
+      "— volta 48 —"
+     ],
+     [
+      48.0,
+      "— volta 49 —"
+     ],
+     [
+      49.0,
+      "— volta 50 —"
+     ],
+     [
+      50.0,
+      "— volta 51 —"
+     ],
+     [
+      51.0,
+      "— volta 52 —"
+     ],
+     [
+      52.0,
+      "— volta 53 —"
+     ],
+     [
+      53.0,
+      "— volta 54 —"
+     ],
+     [
+      54.0,
+      "— volta 55 —"
+     ],
+     [
+      55.0,
+      "— volta 56 —"
+     ],
+     [
+      56.0,
+      "— volta 57 —"
+     ],
+     [
+      57.0,
+      "— volta 58 —"
+     ],
+     [
+      58.0,
+      "— volta 59 —"
+     ],
+     [
+      59.0,
+      "— volta 60 —"
+     ],
+     [
+      60.0,
+      "… continua (a prévia mostra só o começo)"
+     ]
+    ]
+   },
+   {
+    "nome": "vazia",
+    "rot": {
+     "itens": []
+    },
+    "duracoes": {
+     "a": 4.0,
+     "b": 2.5,
+     "loja": 6.0,
+     "plantar": 38.0
+    },
+    "limite": 60.0,
+    "max_linhas": 60,
+    "saida": [
+     [
+      0.0,
+      "— volta 1 —"
+     ],
+     [
+      1.0,
+      "— volta 2 —"
+     ],
+     [
+      2.0,
+      "— volta 3 —"
+     ],
+     [
+      3.0,
+      "— volta 4 —"
+     ],
+     [
+      4.0,
+      "— volta 5 —"
+     ],
+     [
+      5.0,
+      "— volta 6 —"
+     ],
+     [
+      6.0,
+      "— volta 7 —"
+     ],
+     [
+      7.0,
+      "— volta 8 —"
+     ],
+     [
+      8.0,
+      "— volta 9 —"
+     ],
+     [
+      9.0,
+      "— volta 10 —"
+     ],
+     [
+      10.0,
+      "— volta 11 —"
+     ],
+     [
+      11.0,
+      "— volta 12 —"
+     ],
+     [
+      12.0,
+      "— volta 13 —"
+     ],
+     [
+      13.0,
+      "— volta 14 —"
+     ],
+     [
+      14.0,
+      "— volta 15 —"
+     ],
+     [
+      15.0,
+      "— volta 16 —"
+     ],
+     [
+      16.0,
+      "— volta 17 —"
+     ],
+     [
+      17.0,
+      "— volta 18 —"
+     ],
+     [
+      18.0,
+      "— volta 19 —"
+     ],
+     [
+      19.0,
+      "— volta 20 —"
+     ],
+     [
+      20.0,
+      "— volta 21 —"
+     ],
+     [
+      21.0,
+      "— volta 22 —"
+     ],
+     [
+      22.0,
+      "— volta 23 —"
+     ],
+     [
+      23.0,
+      "— volta 24 —"
+     ],
+     [
+      24.0,
+      "— volta 25 —"
+     ],
+     [
+      25.0,
+      "— volta 26 —"
+     ],
+     [
+      26.0,
+      "— volta 27 —"
+     ],
+     [
+      27.0,
+      "— volta 28 —"
+     ],
+     [
+      28.0,
+      "— volta 29 —"
+     ],
+     [
+      29.0,
+      "— volta 30 —"
+     ],
+     [
+      30.0,
+      "— volta 31 —"
+     ],
+     [
+      31.0,
+      "— volta 32 —"
+     ],
+     [
+      32.0,
+      "— volta 33 —"
+     ],
+     [
+      33.0,
+      "— volta 34 —"
+     ],
+     [
+      34.0,
+      "— volta 35 —"
+     ],
+     [
+      35.0,
+      "— volta 36 —"
+     ],
+     [
+      36.0,
+      "— volta 37 —"
+     ],
+     [
+      37.0,
+      "— volta 38 —"
+     ],
+     [
+      38.0,
+      "— volta 39 —"
+     ],
+     [
+      39.0,
+      "— volta 40 —"
+     ],
+     [
+      40.0,
+      "— volta 41 —"
+     ],
+     [
+      41.0,
+      "— volta 42 —"
+     ],
+     [
+      42.0,
+      "— volta 43 —"
+     ],
+     [
+      43.0,
+      "— volta 44 —"
+     ],
+     [
+      44.0,
+      "— volta 45 —"
+     ],
+     [
+      45.0,
+      "— volta 46 —"
+     ],
+     [
+      46.0,
+      "— volta 47 —"
+     ],
+     [
+      47.0,
+      "— volta 48 —"
+     ],
+     [
+      48.0,
+      "— volta 49 —"
+     ],
+     [
+      49.0,
+      "— volta 50 —"
+     ],
+     [
+      50.0,
+      "— volta 51 —"
+     ],
+     [
+      51.0,
+      "— volta 52 —"
+     ],
+     [
+      52.0,
+      "— volta 53 —"
+     ],
+     [
+      53.0,
+      "— volta 54 —"
+     ],
+     [
+      54.0,
+      "— volta 55 —"
+     ],
+     [
+      55.0,
+      "— volta 56 —"
+     ],
+     [
+      56.0,
+      "— volta 57 —"
+     ],
+     [
+      57.0,
+      "— volta 58 —"
+     ],
+     [
+      58.0,
+      "— volta 59 —"
+     ],
+     [
+      59.0,
+      "— volta 60 —"
+     ],
+     [
+      60.0,
+      "… continua (a prévia mostra só o começo)"
+     ]
+    ]
+   },
+   {
+    "nome": "vazia",
+    "rot": {
+     "itens": []
+    },
+    "duracoes": {
+     "a": 4.0,
+     "b": 2.5,
+     "loja": 6.0,
+     "plantar": 38.0
+    },
+    "limite": 1800.0,
+    "max_linhas": 8,
+    "saida": [
+     [
+      0.0,
+      "— volta 1 —"
+     ],
+     [
+      1.0,
+      "— volta 2 —"
+     ],
+     [
+      2.0,
+      "— volta 3 —"
+     ],
+     [
+      3.0,
+      "— volta 4 —"
+     ],
+     [
+      4.0,
+      "— volta 5 —"
+     ],
+     [
+      5.0,
+      "— volta 6 —"
+     ],
+     [
+      6.0,
+      "— volta 7 —"
+     ],
+     [
+      7.0,
+      "— volta 8 —"
+     ],
+     [
+      8.0,
+      "… continua (a prévia mostra só o começo)"
+     ]
+    ]
+   },
+   {
+    "nome": "simples",
+    "rot": {
+     "itens": [
+      {
+       "tipo": "script",
+       "script": "a",
+       "vezes": 2
+      },
+      {
+       "tipo": "esperar",
+       "segundos": 3
+      }
+     ],
+     "voltas": 2,
+     "pausa_entre_scripts": 0.5,
+     "pausa_volta": 1.0
+    },
+    "duracoes": {
+     "a": 4.0,
+     "b": 2.5,
+     "loja": 6.0,
+     "plantar": 38.0
+    },
+    "limite": 1800.0,
+    "max_linhas": 60,
+    "saida": [
+     [
+      0.0,
+      "— volta 1 —"
+     ],
+     [
+      0.0,
+      "▶ a (1/2) · dura 4 s"
+     ],
+     [
+      4.5,
+      "▶ a (2/2) · dura 4 s"
+     ],
+     [
+      9.0,
+      "  esperar 3 s"
+     ],
+     [
+      13.0,
+      "— volta 2 —"
+     ],
+     [
+      13.0,
+      "▶ a (1/2) · dura 4 s"
+     ],
+     [
+      17.5,
+      "▶ a (2/2) · dura 4 s"
+     ],
+     [
+      22.0,
+      "  esperar 3 s"
+     ]
+    ]
+   },
+   {
+    "nome": "simples",
+    "rot": {
+     "itens": [
+      {
+       "tipo": "script",
+       "script": "a",
+       "vezes": 2
+      },
+      {
+       "tipo": "esperar",
+       "segundos": 3
+      }
+     ],
+     "voltas": 2,
+     "pausa_entre_scripts": 0.5,
+     "pausa_volta": 1.0
+    },
+    "duracoes": {
+     "a": 4.0,
+     "b": 2.5,
+     "loja": 6.0,
+     "plantar": 38.0
+    },
+    "limite": 60.0,
+    "max_linhas": 60,
+    "saida": [
+     [
+      0.0,
+      "— volta 1 —"
+     ],
+     [
+      0.0,
+      "▶ a (1/2) · dura 4 s"
+     ],
+     [
+      4.5,
+      "▶ a (2/2) · dura 4 s"
+     ],
+     [
+      9.0,
+      "  esperar 3 s"
+     ],
+     [
+      13.0,
+      "— volta 2 —"
+     ],
+     [
+      13.0,
+      "▶ a (1/2) · dura 4 s"
+     ],
+     [
+      17.5,
+      "▶ a (2/2) · dura 4 s"
+     ],
+     [
+      22.0,
+      "  esperar 3 s"
+     ]
+    ]
+   },
+   {
+    "nome": "simples",
+    "rot": {
+     "itens": [
+      {
+       "tipo": "script",
+       "script": "a",
+       "vezes": 2
+      },
+      {
+       "tipo": "esperar",
+       "segundos": 3
+      }
+     ],
+     "voltas": 2,
+     "pausa_entre_scripts": 0.5,
+     "pausa_volta": 1.0
+    },
+    "duracoes": {
+     "a": 4.0,
+     "b": 2.5,
+     "loja": 6.0,
+     "plantar": 38.0
+    },
+    "limite": 1800.0,
+    "max_linhas": 8,
+    "saida": [
+     [
+      0.0,
+      "— volta 1 —"
+     ],
+     [
+      0.0,
+      "▶ a (1/2) · dura 4 s"
+     ],
+     [
+      4.5,
+      "▶ a (2/2) · dura 4 s"
+     ],
+     [
+      9.0,
+      "  esperar 3 s"
+     ],
+     [
+      13.0,
+      "— volta 2 —"
+     ],
+     [
+      13.0,
+      "▶ a (1/2) · dura 4 s"
+     ],
+     [
+      17.5,
+      "▶ a (2/2) · dura 4 s"
+     ],
+     [
+      22.0,
+      "  esperar 3 s"
+     ],
+     [
+      22.0,
+      "… continua (a prévia mostra só o começo)"
+     ]
+    ]
+   },
+   {
+    "nome": "intervalo",
+    "rot": {
+     "itens": [
+      {
+       "tipo": "script",
+       "script": "a"
+      },
+      {
+       "tipo": "esperar",
+       "segundos": 20,
+       "durante": [
+        "b"
+       ]
+      }
+     ],
+     "intervalos": [
+      {
+       "script": "loja",
+       "a_cada": 10,
+       "ativo": true
+      }
+     ],
+     "voltas": 3
+    },
+    "duracoes": {
+     "a": 4.0,
+     "b": 2.5,
+     "loja": 6.0,
+     "plantar": 38.0
+    },
+    "limite": 1800.0,
+    "max_linhas": 60,
+    "saida": [
+     [
+      0.0,
+      "— volta 1 —"
+     ],
+     [
+      0.0,
+      "▶ a · dura 4 s"
+     ],
+     [
+      4.5,
+      "  esperar 20 s"
+     ],
+     [
+      4.5,
+      "▶ b  (durante a espera) · dura 2 s"
+     ],
+     [
+      10.0,
+      "▶ loja  ⏱ intervalo · dura 6 s"
+     ],
+     [
+      20.0,
+      "▶ loja  ⏱ intervalo · dura 6 s"
+     ],
+     [
+      25.5,
+      "— volta 2 —"
+     ],
+     [
+      25.5,
+      "▶ a · dura 4 s"
+     ],
+     [
+      30.0,
+      "▶ loja  ⏱ intervalo · dura 6 s"
+     ],
+     [
+      36.5,
+      "  esperar 20 s"
+     ],
+     [
+      36.5,
+      "▶ b  (durante a espera) · dura 2 s"
+     ],
+     [
+      40.0,
+      "▶ loja  ⏱ intervalo · dura 6 s"
+     ],
+     [
+      50.0,
+      "▶ loja  ⏱ intervalo · dura 6 s"
+     ],
+     [
+      57.5,
+      "— volta 3 —"
+     ],
+     [
+      57.5,
+      "▶ a · dura 4 s"
+     ],
+     [
+      62.0,
+      "▶ loja  ⏱ intervalo · dura 6 s"
+     ],
+     [
+      68.5,
+      "  esperar 20 s"
+     ],
+     [
+      68.5,
+      "▶ b  (durante a espera) · dura 2 s"
+     ],
+     [
+      72.0,
+      "▶ loja  ⏱ intervalo · dura 6 s"
+     ],
+     [
+      82.0,
+      "▶ loja  ⏱ intervalo · dura 6 s"
+     ]
+    ]
+   },
+   {
+    "nome": "intervalo",
+    "rot": {
+     "itens": [
+      {
+       "tipo": "script",
+       "script": "a"
+      },
+      {
+       "tipo": "esperar",
+       "segundos": 20,
+       "durante": [
+        "b"
+       ]
+      }
+     ],
+     "intervalos": [
+      {
+       "script": "loja",
+       "a_cada": 10,
+       "ativo": true
+      }
+     ],
+     "voltas": 3
+    },
+    "duracoes": {
+     "a": 4.0,
+     "b": 2.5,
+     "loja": 6.0,
+     "plantar": 38.0
+    },
+    "limite": 60.0,
+    "max_linhas": 60,
+    "saida": [
+     [
+      0.0,
+      "— volta 1 —"
+     ],
+     [
+      0.0,
+      "▶ a · dura 4 s"
+     ],
+     [
+      4.5,
+      "  esperar 20 s"
+     ],
+     [
+      4.5,
+      "▶ b  (durante a espera) · dura 2 s"
+     ],
+     [
+      10.0,
+      "▶ loja  ⏱ intervalo · dura 6 s"
+     ],
+     [
+      20.0,
+      "▶ loja  ⏱ intervalo · dura 6 s"
+     ],
+     [
+      25.5,
+      "— volta 2 —"
+     ],
+     [
+      25.5,
+      "▶ a · dura 4 s"
+     ],
+     [
+      30.0,
+      "▶ loja  ⏱ intervalo · dura 6 s"
+     ],
+     [
+      36.5,
+      "  esperar 20 s"
+     ],
+     [
+      36.5,
+      "▶ b  (durante a espera) · dura 2 s"
+     ],
+     [
+      40.0,
+      "▶ loja  ⏱ intervalo · dura 6 s"
+     ],
+     [
+      50.0,
+      "▶ loja  ⏱ intervalo · dura 6 s"
+     ],
+     [
+      57.5,
+      "— volta 3 —"
+     ],
+     [
+      57.5,
+      "▶ a · dura 4 s"
+     ],
+     [
+      60.0,
+      "… continua (a prévia mostra só o começo)"
+     ]
+    ]
+   },
+   {
+    "nome": "intervalo",
+    "rot": {
+     "itens": [
+      {
+       "tipo": "script",
+       "script": "a"
+      },
+      {
+       "tipo": "esperar",
+       "segundos": 20,
+       "durante": [
+        "b"
+       ]
+      }
+     ],
+     "intervalos": [
+      {
+       "script": "loja",
+       "a_cada": 10,
+       "ativo": true
+      }
+     ],
+     "voltas": 3
+    },
+    "duracoes": {
+     "a": 4.0,
+     "b": 2.5,
+     "loja": 6.0,
+     "plantar": 38.0
+    },
+    "limite": 1800.0,
+    "max_linhas": 8,
+    "saida": [
+     [
+      0.0,
+      "— volta 1 —"
+     ],
+     [
+      0.0,
+      "▶ a · dura 4 s"
+     ],
+     [
+      4.5,
+      "  esperar 20 s"
+     ],
+     [
+      4.5,
+      "▶ b  (durante a espera) · dura 2 s"
+     ],
+     [
+      10.0,
+      "▶ loja  ⏱ intervalo · dura 6 s"
+     ],
+     [
+      20.0,
+      "▶ loja  ⏱ intervalo · dura 6 s"
+     ],
+     [
+      25.5,
+      "— volta 2 —"
+     ],
+     [
+      25.5,
+      "▶ a · dura 4 s"
+     ],
+     [
+      31.0,
+      "… continua (a prévia mostra só o começo)"
+     ]
+    ]
+   },
+   {
+    "nome": "botao",
+    "rot": {
+     "itens": [
+      {
+       "tipo": "esperar_botao",
+       "botao": "npc",
+       "timeout": 30.5,
+       "ao_estourar": "seguir"
+      },
+      {
+       "tipo": "script",
+       "script": "a",
+       "antes_botao": "npc",
+       "antes_timeout": 12
+      }
+     ],
+     "voltas": 1
+    },
+    "duracoes": {
+     "a": 4.0,
+     "b": 2.5,
+     "loja": 6.0,
+     "plantar": 38.0
+    },
+    "limite": 1800.0,
+    "max_linhas": 60,
+    "saida": [
+     [
+      0.0,
+      "— volta 1 —"
+     ],
+     [
+      0.0,
+      "  espera o botão [npc] (tempo real depende do jogo)"
+     ],
+     [
+      0.0,
+      "▶ a · dura 4 s"
+     ]
+    ]
+   },
+   {
+    "nome": "botao",
+    "rot": {
+     "itens": [
+      {
+       "tipo": "esperar_botao",
+       "botao": "npc",
+       "timeout": 30.5,
+       "ao_estourar": "seguir"
+      },
+      {
+       "tipo": "script",
+       "script": "a",
+       "antes_botao": "npc",
+       "antes_timeout": 12
+      }
+     ],
+     "voltas": 1
+    },
+    "duracoes": {
+     "a": 4.0,
+     "b": 2.5,
+     "loja": 6.0,
+     "plantar": 38.0
+    },
+    "limite": 60.0,
+    "max_linhas": 60,
+    "saida": [
+     [
+      0.0,
+      "— volta 1 —"
+     ],
+     [
+      0.0,
+      "  espera o botão [npc] (tempo real depende do jogo)"
+     ],
+     [
+      0.0,
+      "▶ a · dura 4 s"
+     ]
+    ]
+   },
+   {
+    "nome": "botao",
+    "rot": {
+     "itens": [
+      {
+       "tipo": "esperar_botao",
+       "botao": "npc",
+       "timeout": 30.5,
+       "ao_estourar": "seguir"
+      },
+      {
+       "tipo": "script",
+       "script": "a",
+       "antes_botao": "npc",
+       "antes_timeout": 12
+      }
+     ],
+     "voltas": 1
+    },
+    "duracoes": {
+     "a": 4.0,
+     "b": 2.5,
+     "loja": 6.0,
+     "plantar": 38.0
+    },
+    "limite": 1800.0,
+    "max_linhas": 8,
+    "saida": [
+     [
+      0.0,
+      "— volta 1 —"
+     ],
+     [
+      0.0,
+      "  espera o botão [npc] (tempo real depende do jogo)"
+     ],
+     [
+      0.0,
+      "▶ a · dura 4 s"
+     ]
+    ]
+   },
+   {
+    "nome": "ruim",
+    "rot": {
+     "itens": [
+      {
+       "tipo": "script",
+       "script": "",
+       "vezes": 0
+      },
+      {
+       "tipo": "esperar",
+       "segundos": 0,
+       "durante": [
+        "x"
+       ]
+      },
+      {
+       "tipo": "esperar_botao"
+      },
+      {
+       "tipo": "foo"
+      }
+     ],
+     "intervalos": [
+      {
+       "script": "z",
+       "a_cada": 0
+      },
+      {
+       "script": "nao",
+       "a_cada": 5,
+       "ativo": true
+      }
+     ]
+    },
+    "duracoes": {
+     "a": 4.0,
+     "b": 2.5,
+     "loja": 6.0,
+     "plantar": 38.0
+    },
+    "limite": 1800.0,
+    "max_linhas": 60,
+    "saida": [
+     [
+      0.0,
+      "— volta 1 —"
+     ],
+     [
+      0.0,
+      "▶  · dura 0 s"
+     ],
+     [
+      0.5,
+      "  esperar 0 s"
+     ],
+     [
+      0.5,
+      "▶ x  (durante a espera) · dura 0 s"
+     ],
+     [
+      1.0,
+      "  espera o botão [?] (tempo real depende do jogo)"
+     ],
+     [
+      2.0,
+      "— volta 2 —"
+     ],
+     [
+      2.0,
+      "▶  · dura 0 s"
+     ],
+     [
+      2.5,
+      "  esperar 0 s"
+     ],
+     [
+      2.5,
+      "▶ x  (durante a espera) · dura 0 s"
+     ],
+     [
+      3.0,
+      "  espera o botão [?] (tempo real depende do jogo)"
+     ],
+     [
+      4.0,
+      "— volta 3 —"
+     ],
+     [
+      4.0,
+      "▶  · dura 0 s"
+     ],
+     [
+      4.5,
+      "  esperar 0 s"
+     ],
+     [
+      4.5,
+      "▶ x  (durante a espera) · dura 0 s"
+     ],
+     [
+      5.0,
+      "▶ nao  ⏱ intervalo · dura 0 s"
+     ],
+     [
+      5.5,
+      "  espera o botão [?] (tempo real depende do jogo)"
+     ],
+     [
+      6.5,
+      "— volta 4 —"
+     ],
+     [
+      6.5,
+      "▶  · dura 0 s"
+     ],
+     [
+      7.0,
+      "  esperar 0 s"
+     ],
+     [
+      7.0,
+      "▶ x  (durante a espera) · dura 0 s"
+     ],
+     [
+      7.5,
+      "  espera o botão [?] (tempo real depende do jogo)"
+     ],
+     [
+      8.5,
+      "— volta 5 —"
+     ],
+     [
+      8.5,
+      "▶  · dura 0 s"
+     ],
+     [
+      9.0,
+      "  esperar 0 s"
+     ],
+     [
+      9.0,
+      "▶ x  (durante a espera) · dura 0 s"
+     ],
+     [
+      9.5,
+      "  espera o botão [?] (tempo real depende do jogo)"
+     ],
+     [
+      10.5,
+      "— volta 6 —"
+     ],
+     [
+      10.5,
+      "▶ nao  ⏱ intervalo · dura 0 s"
+     ],
+     [
+      11.0,
+      "▶  · dura 0 s"
+     ],
+     [
+      11.5,
+      "  esperar 0 s"
+     ],
+     [
+      11.5,
+      "▶ x  (durante a espera) · dura 0 s"
+     ],
+     [
+      12.0,
+      "  espera o botão [?] (tempo real depende do jogo)"
+     ],
+     [
+      13.0,
+      "— volta 7 —"
+     ],
+     [
+      13.0,
+      "▶  · dura 0 s"
+     ],
+     [
+      13.5,
+      "  esperar 0 s"
+     ],
+     [
+      13.5,
+      "▶ x  (durante a espera) · dura 0 s"
+     ],
+     [
+      14.0,
+      "  espera o botão [?] (tempo real depende do jogo)"
+     ],
+     [
+      15.0,
+      "— volta 8 —"
+     ],
+     [
+      15.0,
+      "▶  · dura 0 s"
+     ],
+     [
+      15.5,
+      "▶ nao  ⏱ intervalo · dura 0 s"
+     ],
+     [
+      16.0,
+      "  esperar 0 s"
+     ],
+     [
+      16.0,
+      "▶ x  (durante a espera) · dura 0 s"
+     ],
+     [
+      16.5,
+      "  espera o botão [?] (tempo real depende do jogo)"
+     ],
+     [
+      17.5,
+      "— volta 9 —"
+     ],
+     [
+      17.5,
+      "▶  · dura 0 s"
+     ],
+     [
+      18.0,
+      "  esperar 0 s"
+     ],
+     [
+      18.0,
+      "▶ x  (durante a espera) · dura 0 s"
+     ],
+     [
+      18.5,
+      "  espera o botão [?] (tempo real depende do jogo)"
+     ],
+     [
+      19.5,
+      "— volta 10 —"
+     ],
+     [
+      19.5,
+      "▶  · dura 0 s"
+     ],
+     [
+      20.0,
+      "  esperar 0 s"
+     ],
+     [
+      20.0,
+      "▶ x  (durante a espera) · dura 0 s"
+     ],
+     [
+      20.5,
+      "▶ nao  ⏱ intervalo · dura 0 s"
+     ],
+     [
+      21.0,
+      "  espera o botão [?] (tempo real depende do jogo)"
+     ],
+     [
+      22.0,
+      "— volta 11 —"
+     ],
+     [
+      22.0,
+      "▶  · dura 0 s"
+     ],
+     [
+      22.5,
+      "  esperar 0 s"
+     ],
+     [
+      22.5,
+      "▶ x  (durante a espera) · dura 0 s"
+     ],
+     [
+      23.0,
+      "  espera o botão [?] (tempo real depende do jogo)"
+     ],
+     [
+      24.0,
+      "— volta 12 —"
+     ],
+     [
+      25.0,
+      "… continua (a prévia mostra só o começo)"
+     ]
+    ]
+   },
+   {
+    "nome": "ruim",
+    "rot": {
+     "itens": [
+      {
+       "tipo": "script",
+       "script": "",
+       "vezes": 0
+      },
+      {
+       "tipo": "esperar",
+       "segundos": 0,
+       "durante": [
+        "x"
+       ]
+      },
+      {
+       "tipo": "esperar_botao"
+      },
+      {
+       "tipo": "foo"
+      }
+     ],
+     "intervalos": [
+      {
+       "script": "z",
+       "a_cada": 0
+      },
+      {
+       "script": "nao",
+       "a_cada": 5,
+       "ativo": true
+      }
+     ]
+    },
+    "duracoes": {
+     "a": 4.0,
+     "b": 2.5,
+     "loja": 6.0,
+     "plantar": 38.0
+    },
+    "limite": 60.0,
+    "max_linhas": 60,
+    "saida": [
+     [
+      0.0,
+      "— volta 1 —"
+     ],
+     [
+      0.0,
+      "▶  · dura 0 s"
+     ],
+     [
+      0.5,
+      "  esperar 0 s"
+     ],
+     [
+      0.5,
+      "▶ x  (durante a espera) · dura 0 s"
+     ],
+     [
+      1.0,
+      "  espera o botão [?] (tempo real depende do jogo)"
+     ],
+     [
+      2.0,
+      "— volta 2 —"
+     ],
+     [
+      2.0,
+      "▶  · dura 0 s"
+     ],
+     [
+      2.5,
+      "  esperar 0 s"
+     ],
+     [
+      2.5,
+      "▶ x  (durante a espera) · dura 0 s"
+     ],
+     [
+      3.0,
+      "  espera o botão [?] (tempo real depende do jogo)"
+     ],
+     [
+      4.0,
+      "— volta 3 —"
+     ],
+     [
+      4.0,
+      "▶  · dura 0 s"
+     ],
+     [
+      4.5,
+      "  esperar 0 s"
+     ],
+     [
+      4.5,
+      "▶ x  (durante a espera) · dura 0 s"
+     ],
+     [
+      5.0,
+      "▶ nao  ⏱ intervalo · dura 0 s"
+     ],
+     [
+      5.5,
+      "  espera o botão [?] (tempo real depende do jogo)"
+     ],
+     [
+      6.5,
+      "— volta 4 —"
+     ],
+     [
+      6.5,
+      "▶  · dura 0 s"
+     ],
+     [
+      7.0,
+      "  esperar 0 s"
+     ],
+     [
+      7.0,
+      "▶ x  (durante a espera) · dura 0 s"
+     ],
+     [
+      7.5,
+      "  espera o botão [?] (tempo real depende do jogo)"
+     ],
+     [
+      8.5,
+      "— volta 5 —"
+     ],
+     [
+      8.5,
+      "▶  · dura 0 s"
+     ],
+     [
+      9.0,
+      "  esperar 0 s"
+     ],
+     [
+      9.0,
+      "▶ x  (durante a espera) · dura 0 s"
+     ],
+     [
+      9.5,
+      "  espera o botão [?] (tempo real depende do jogo)"
+     ],
+     [
+      10.5,
+      "— volta 6 —"
+     ],
+     [
+      10.5,
+      "▶ nao  ⏱ intervalo · dura 0 s"
+     ],
+     [
+      11.0,
+      "▶  · dura 0 s"
+     ],
+     [
+      11.5,
+      "  esperar 0 s"
+     ],
+     [
+      11.5,
+      "▶ x  (durante a espera) · dura 0 s"
+     ],
+     [
+      12.0,
+      "  espera o botão [?] (tempo real depende do jogo)"
+     ],
+     [
+      13.0,
+      "— volta 7 —"
+     ],
+     [
+      13.0,
+      "▶  · dura 0 s"
+     ],
+     [
+      13.5,
+      "  esperar 0 s"
+     ],
+     [
+      13.5,
+      "▶ x  (durante a espera) · dura 0 s"
+     ],
+     [
+      14.0,
+      "  espera o botão [?] (tempo real depende do jogo)"
+     ],
+     [
+      15.0,
+      "— volta 8 —"
+     ],
+     [
+      15.0,
+      "▶  · dura 0 s"
+     ],
+     [
+      15.5,
+      "▶ nao  ⏱ intervalo · dura 0 s"
+     ],
+     [
+      16.0,
+      "  esperar 0 s"
+     ],
+     [
+      16.0,
+      "▶ x  (durante a espera) · dura 0 s"
+     ],
+     [
+      16.5,
+      "  espera o botão [?] (tempo real depende do jogo)"
+     ],
+     [
+      17.5,
+      "— volta 9 —"
+     ],
+     [
+      17.5,
+      "▶  · dura 0 s"
+     ],
+     [
+      18.0,
+      "  esperar 0 s"
+     ],
+     [
+      18.0,
+      "▶ x  (durante a espera) · dura 0 s"
+     ],
+     [
+      18.5,
+      "  espera o botão [?] (tempo real depende do jogo)"
+     ],
+     [
+      19.5,
+      "— volta 10 —"
+     ],
+     [
+      19.5,
+      "▶  · dura 0 s"
+     ],
+     [
+      20.0,
+      "  esperar 0 s"
+     ],
+     [
+      20.0,
+      "▶ x  (durante a espera) · dura 0 s"
+     ],
+     [
+      20.5,
+      "▶ nao  ⏱ intervalo · dura 0 s"
+     ],
+     [
+      21.0,
+      "  espera o botão [?] (tempo real depende do jogo)"
+     ],
+     [
+      22.0,
+      "— volta 11 —"
+     ],
+     [
+      22.0,
+      "▶  · dura 0 s"
+     ],
+     [
+      22.5,
+      "  esperar 0 s"
+     ],
+     [
+      22.5,
+      "▶ x  (durante a espera) · dura 0 s"
+     ],
+     [
+      23.0,
+      "  espera o botão [?] (tempo real depende do jogo)"
+     ],
+     [
+      24.0,
+      "— volta 12 —"
+     ],
+     [
+      25.0,
+      "… continua (a prévia mostra só o começo)"
+     ]
+    ]
+   },
+   {
+    "nome": "ruim",
+    "rot": {
+     "itens": [
+      {
+       "tipo": "script",
+       "script": "",
+       "vezes": 0
+      },
+      {
+       "tipo": "esperar",
+       "segundos": 0,
+       "durante": [
+        "x"
+       ]
+      },
+      {
+       "tipo": "esperar_botao"
+      },
+      {
+       "tipo": "foo"
+      }
+     ],
+     "intervalos": [
+      {
+       "script": "z",
+       "a_cada": 0
+      },
+      {
+       "script": "nao",
+       "a_cada": 5,
+       "ativo": true
+      }
+     ]
+    },
+    "duracoes": {
+     "a": 4.0,
+     "b": 2.5,
+     "loja": 6.0,
+     "plantar": 38.0
+    },
+    "limite": 1800.0,
+    "max_linhas": 8,
+    "saida": [
+     [
+      0.0,
+      "— volta 1 —"
+     ],
+     [
+      0.0,
+      "▶  · dura 0 s"
+     ],
+     [
+      0.5,
+      "  esperar 0 s"
+     ],
+     [
+      0.5,
+      "▶ x  (durante a espera) · dura 0 s"
+     ],
+     [
+      1.0,
+      "  espera o botão [?] (tempo real depende do jogo)"
+     ],
+     [
+      2.0,
+      "— volta 2 —"
+     ],
+     [
+      2.0,
+      "▶  · dura 0 s"
+     ],
+     [
+      2.5,
+      "  esperar 0 s"
+     ],
+     [
+      3.5,
+      "… continua (a prévia mostra só o começo)"
+     ]
+    ]
+   },
+   {
+    "nome": "infinita",
+    "rot": {
+     "itens": [
+      {
+       "tipo": "script",
+       "script": "a"
+      }
+     ],
+     "voltas": 0,
+     "pausa_volta": 2,
+     "intervalos": [
+      {
+       "script": "b",
+       "a_cada": 7
+      },
+      {
+       "script": "c",
+       "a_cada": 5,
+       "ativo": false
+      }
+     ]
+    },
+    "duracoes": {
+     "a": 4.0,
+     "b": 2.5,
+     "loja": 6.0,
+     "plantar": 38.0
+    },
+    "limite": 1800.0,
+    "max_linhas": 60,
+    "saida": [
+     [
+      0.0,
+      "— volta 1 —"
+     ],
+     [
+      0.0,
+      "▶ a · dura 4 s"
+     ],
+     [
+      6.5,
+      "— volta 2 —"
+     ],
+     [
+      6.5,
+      "▶ a · dura 4 s"
+     ],
+     [
+      13.0,
+      "— volta 3 —"
+     ],
+     [
+      13.0,
+      "▶ b  ⏱ intervalo · dura 2 s"
+     ],
+     [
+      16.0,
+      "▶ a · dura 4 s"
+     ],
+     [
+      22.5,
+      "— volta 4 —"
+     ],
+     [
+      22.5,
+      "▶ b  ⏱ intervalo · dura 2 s"
+     ],
+     [
+      25.5,
+      "▶ a · dura 4 s"
+     ],
+     [
+      32.0,
+      "— volta 5 —"
+     ],
+     [
+      32.0,
+      "▶ b  ⏱ intervalo · dura 2 s"
+     ],
+     [
+      35.0,
+      "▶ a · dura 4 s"
+     ],
+     [
+      41.5,
+      "— volta 6 —"
+     ],
+     [
+      41.5,
+      "▶ b  ⏱ intervalo · dura 2 s"
+     ],
+     [
+      44.5,
+      "▶ a · dura 4 s"
+     ],
+     [
+      51.0,
+      "— volta 7 —"
+     ],
+     [
+      51.0,
+      "▶ b  ⏱ intervalo · dura 2 s"
+     ],
+     [
+      54.0,
+      "▶ a · dura 4 s"
+     ],
+     [
+      60.5,
+      "— volta 8 —"
+     ],
+     [
+      60.5,
+      "▶ b  ⏱ intervalo · dura 2 s"
+     ],
+     [
+      63.5,
+      "▶ a · dura 4 s"
+     ],
+     [
+      70.0,
+      "— volta 9 —"
+     ],
+     [
+      70.0,
+      "▶ b  ⏱ intervalo · dura 2 s"
+     ],
+     [
+      73.0,
+      "▶ a · dura 4 s"
+     ],
+     [
+      79.5,
+      "— volta 10 —"
+     ],
+     [
+      79.5,
+      "▶ b  ⏱ intervalo · dura 2 s"
+     ],
+     [
+      82.5,
+      "▶ a · dura 4 s"
+     ],
+     [
+      89.0,
+      "— volta 11 —"
+     ],
+     [
+      89.0,
+      "▶ b  ⏱ intervalo · dura 2 s"
+     ],
+     [
+      92.0,
+      "▶ a · dura 4 s"
+     ],
+     [
+      98.5,
+      "— volta 12 —"
+     ],
+     [
+      98.5,
+      "▶ b  ⏱ intervalo · dura 2 s"
+     ],
+     [
+      101.5,
+      "▶ a · dura 4 s"
+     ],
+     [
+      108.0,
+      "— volta 13 —"
+     ],
+     [
+      108.0,
+      "▶ b  ⏱ intervalo · dura 2 s"
+     ],
+     [
+      111.0,
+      "▶ a · dura 4 s"
+     ],
+     [
+      117.5,
+      "— volta 14 —"
+     ],
+     [
+      117.5,
+      "▶ b  ⏱ intervalo · dura 2 s"
+     ],
+     [
+      120.5,
+      "▶ a · dura 4 s"
+     ],
+     [
+      127.0,
+      "— volta 15 —"
+     ],
+     [
+      127.0,
+      "▶ b  ⏱ intervalo · dura 2 s"
+     ],
+     [
+      130.0,
+      "▶ a · dura 4 s"
+     ],
+     [
+      136.5,
+      "— volta 16 —"
+     ],
+     [
+      136.5,
+      "▶ b  ⏱ intervalo · dura 2 s"
+     ],
+     [
+      139.5,
+      "▶ a · dura 4 s"
+     ],
+     [
+      146.0,
+      "— volta 17 —"
+     ],
+     [
+      146.0,
+      "▶ b  ⏱ intervalo · dura 2 s"
+     ],
+     [
+      149.0,
+      "▶ a · dura 4 s"
+     ],
+     [
+      155.5,
+      "— volta 18 —"
+     ],
+     [
+      155.5,
+      "▶ b  ⏱ intervalo · dura 2 s"
+     ],
+     [
+      158.5,
+      "▶ a · dura 4 s"
+     ],
+     [
+      165.0,
+      "— volta 19 —"
+     ],
+     [
+      165.0,
+      "▶ b  ⏱ intervalo · dura 2 s"
+     ],
+     [
+      168.0,
+      "▶ a · dura 4 s"
+     ],
+     [
+      174.5,
+      "— volta 20 —"
+     ],
+     [
+      174.5,
+      "▶ b  ⏱ intervalo · dura 2 s"
+     ],
+     [
+      177.5,
+      "▶ a · dura 4 s"
+     ],
+     [
+      184.0,
+      "— volta 21 —"
+     ],
+     [
+      184.0,
+      "▶ b  ⏱ intervalo · dura 2 s"
+     ],
+     [
+      189.0,
+      "… continua (a prévia mostra só o começo)"
+     ]
+    ]
+   },
+   {
+    "nome": "infinita",
+    "rot": {
+     "itens": [
+      {
+       "tipo": "script",
+       "script": "a"
+      }
+     ],
+     "voltas": 0,
+     "pausa_volta": 2,
+     "intervalos": [
+      {
+       "script": "b",
+       "a_cada": 7
+      },
+      {
+       "script": "c",
+       "a_cada": 5,
+       "ativo": false
+      }
+     ]
+    },
+    "duracoes": {
+     "a": 4.0,
+     "b": 2.5,
+     "loja": 6.0,
+     "plantar": 38.0
+    },
+    "limite": 60.0,
+    "max_linhas": 60,
+    "saida": [
+     [
+      0.0,
+      "— volta 1 —"
+     ],
+     [
+      0.0,
+      "▶ a · dura 4 s"
+     ],
+     [
+      6.5,
+      "— volta 2 —"
+     ],
+     [
+      6.5,
+      "▶ a · dura 4 s"
+     ],
+     [
+      13.0,
+      "— volta 3 —"
+     ],
+     [
+      13.0,
+      "▶ b  ⏱ intervalo · dura 2 s"
+     ],
+     [
+      16.0,
+      "▶ a · dura 4 s"
+     ],
+     [
+      22.5,
+      "— volta 4 —"
+     ],
+     [
+      22.5,
+      "▶ b  ⏱ intervalo · dura 2 s"
+     ],
+     [
+      25.5,
+      "▶ a · dura 4 s"
+     ],
+     [
+      32.0,
+      "— volta 5 —"
+     ],
+     [
+      32.0,
+      "▶ b  ⏱ intervalo · dura 2 s"
+     ],
+     [
+      35.0,
+      "▶ a · dura 4 s"
+     ],
+     [
+      41.5,
+      "— volta 6 —"
+     ],
+     [
+      41.5,
+      "▶ b  ⏱ intervalo · dura 2 s"
+     ],
+     [
+      44.5,
+      "▶ a · dura 4 s"
+     ],
+     [
+      51.0,
+      "— volta 7 —"
+     ],
+     [
+      51.0,
+      "▶ b  ⏱ intervalo · dura 2 s"
+     ],
+     [
+      54.0,
+      "▶ a · dura 4 s"
+     ],
+     [
+      60.0,
+      "… continua (a prévia mostra só o começo)"
+     ]
+    ]
+   },
+   {
+    "nome": "infinita",
+    "rot": {
+     "itens": [
+      {
+       "tipo": "script",
+       "script": "a"
+      }
+     ],
+     "voltas": 0,
+     "pausa_volta": 2,
+     "intervalos": [
+      {
+       "script": "b",
+       "a_cada": 7
+      },
+      {
+       "script": "c",
+       "a_cada": 5,
+       "ativo": false
+      }
+     ]
+    },
+    "duracoes": {
+     "a": 4.0,
+     "b": 2.5,
+     "loja": 6.0,
+     "plantar": 38.0
+    },
+    "limite": 1800.0,
+    "max_linhas": 8,
+    "saida": [
+     [
+      0.0,
+      "— volta 1 —"
+     ],
+     [
+      0.0,
+      "▶ a · dura 4 s"
+     ],
+     [
+      6.5,
+      "— volta 2 —"
+     ],
+     [
+      6.5,
+      "▶ a · dura 4 s"
+     ],
+     [
+      13.0,
+      "— volta 3 —"
+     ],
+     [
+      13.0,
+      "▶ b  ⏱ intervalo · dura 2 s"
+     ],
+     [
+      16.0,
+      "▶ a · dura 4 s"
+     ],
+     [
+      22.5,
+      "— volta 4 —"
+     ],
+     [
+      24.5,
+      "… continua (a prévia mostra só o começo)"
+     ]
+    ]
+   }
+  ],
+  "executor": [
+   {
+    "cenario": {
+     "rot": {
+      "itens": [
+       {
+        "tipo": "script",
+        "script": "a",
+        "vezes": 2
+       },
+       {
+        "tipo": "esperar",
+        "segundos": 3
+       }
+      ],
+      "voltas": 2,
+      "pausa_entre_scripts": 0.5,
+      "pausa_volta": 1.0
+     },
+     "duracoes": {
+      "a": 4.0,
+      "b": 2.5,
+      "loja": 6.0,
+      "plantar": 38.0
+     },
+     "resultado": {},
+     "botoes": {},
+     "abortar_em": null
+    },
+    "resultado": "ok",
+    "execucoes": [
+     "a",
+     "a",
+     "a",
+     "a"
+    ],
+    "log": [
+     "— Volta 1/2 da rotina —",
+     "▶ Script a (1/2)",
+     "▶ Script a (2/2)",
+     "  esperando 3 s",
+     "— Volta 2/2 da rotina —",
+     "▶ Script a (1/2)",
+     "▶ Script a (2/2)",
+     "  esperando 3 s"
+    ],
+    "avisos": [],
+    "voltas_ini": [
+     1,
+     2
+    ],
+    "voltas_fim": [
+     1,
+     2
+    ],
+    "fim": 25.0
+   },
+   {
+    "cenario": {
+     "rot": {
+      "itens": [
+       {
+        "tipo": "script",
+        "script": "a"
+       },
+       {
+        "tipo": "esperar",
+        "segundos": 20,
+        "durante": [
+         "b"
+        ]
+       }
+      ],
+      "intervalos": [
+       {
+        "script": "loja",
+        "a_cada": 10,
+        "ativo": true
+       }
+      ],
+      "voltas": 3
+     },
+     "duracoes": {
+      "a": 4.0,
+      "b": 2.5,
+      "loja": 6.0,
+      "plantar": 38.0
+     },
+     "resultado": {},
+     "botoes": {},
+     "abortar_em": null
+    },
+    "resultado": "ok",
+    "execucoes": [
+     "a",
+     "b",
+     "loja",
+     "loja",
+     "a",
+     "loja",
+     "b",
+     "loja",
+     "loja",
+     "a",
+     "loja",
+     "b",
+     "loja",
+     "loja"
+    ],
+    "log": [
+     "— Volta 1/3 da rotina —",
+     "▶ Script a",
+     "  esperando 20 s",
+     "  durante a espera: b",
+     "▶ Script b",
+     "⏱ Intervalo: loja (a cada 10 s)",
+     "▶ Script loja",
+     "⏱ Intervalo: loja (a cada 10 s)",
+     "▶ Script loja",
+     "— Volta 2/3 da rotina —",
+     "▶ Script a",
+     "⏱ Intervalo: loja (a cada 10 s)",
+     "▶ Script loja",
+     "  esperando 20 s",
+     "  durante a espera: b",
+     "▶ Script b",
+     "⏱ Intervalo: loja (a cada 10 s)",
+     "▶ Script loja",
+     "⏱ Intervalo: loja (a cada 10 s)",
+     "▶ Script loja",
+     "— Volta 3/3 da rotina —",
+     "▶ Script a",
+     "⏱ Intervalo: loja (a cada 10 s)",
+     "▶ Script loja",
+     "  esperando 20 s",
+     "  durante a espera: b",
+     "▶ Script b",
+     "⏱ Intervalo: loja (a cada 10 s)",
+     "▶ Script loja",
+     "⏱ Intervalo: loja (a cada 10 s)",
+     "▶ Script loja"
+    ],
+    "avisos": [],
+    "voltas_ini": [
+     1,
+     2,
+     3
+    ],
+    "voltas_fim": [
+     1,
+     2,
+     3
+    ],
+    "fim": 91.10000000000332
+   },
+   {
+    "cenario": {
+     "rot": {
+      "itens": [
+       {
+        "tipo": "esperar_botao",
+        "botao": "npc",
+        "timeout": 30.5,
+        "ao_estourar": "seguir"
+       },
+       {
+        "tipo": "script",
+        "script": "a",
+        "antes_botao": "npc",
+        "antes_timeout": 12
+       }
+      ],
+      "voltas": 1
+     },
+     "duracoes": {
+      "a": 4.0,
+      "b": 2.5,
+      "loja": 6.0,
+      "plantar": 38.0
+     },
+     "resultado": {},
+     "botoes": {
+      "npc": [
+       true,
+       true
+      ]
+     },
+     "abortar_em": null
+    },
+    "resultado": "ok",
+    "execucoes": [
+     "a"
+    ],
+    "log": [
+     "— Volta 1/1 da rotina —",
+     "  aguardando [npc] aparecer (até 30.5 s)…",
+     "  aguardando [npc] aparecer (até 12 s)…",
+     "▶ Script a"
+    ],
+    "avisos": [],
+    "voltas_ini": [
+     1
+    ],
+    "voltas_fim": [
+     1
+    ],
+    "fim": 5.5
+   },
+   {
+    "cenario": {
+     "rot": {
+      "itens": [
+       {
+        "tipo": "esperar_botao",
+        "botao": "npc",
+        "timeout": 30.5,
+        "ao_estourar": "seguir"
+       },
+       {
+        "tipo": "script",
+        "script": "a",
+        "antes_botao": "npc",
+        "antes_timeout": 12
+       }
+      ],
+      "voltas": 1
+     },
+     "duracoes": {
+      "a": 4.0,
+      "b": 2.5,
+      "loja": 6.0,
+      "plantar": 38.0
+     },
+     "resultado": {},
+     "botoes": {
+      "npc": [
+       false
+      ]
+     },
+     "abortar_em": null
+    },
+    "resultado": "falhou",
+    "execucoes": [],
+    "log": [
+     "— Volta 1/1 da rotina —",
+     "  aguardando [npc] aparecer (até 30.5 s)…",
+     "  ⚠ [npc] não ficou disponível em 30.5 s; seguindo mesmo assim.",
+     "  aguardando [npc] aparecer (até 12 s)…",
+     "✖ Rotina parada: botão não apareceu: [npc] em 12 s (antes do script a)"
+    ],
+    "avisos": [
+     [
+      "rotina parou",
+      "botão não apareceu: [npc] em 12 s (antes do script a)"
+     ]
+    ],
+    "voltas_ini": [
+     1
+    ],
+    "voltas_fim": [],
+    "fim": 42.5
+   },
+   {
+    "cenario": {
+     "rot": {
+      "itens": [
+       {
+        "tipo": "esperar_botao",
+        "botao": "npc",
+        "timeout": 30.5,
+        "ao_estourar": "seguir"
+       },
+       {
+        "tipo": "script",
+        "script": "a",
+        "antes_botao": "npc",
+        "antes_timeout": 12
+       }
+      ],
+      "voltas": 1
+     },
+     "duracoes": {
+      "a": 4.0,
+      "b": 2.5,
+      "loja": 6.0,
+      "plantar": 38.0
+     },
+     "resultado": {},
+     "botoes": {
+      "npc": [
+       null
+      ]
+     },
+     "abortar_em": null
+    },
+    "resultado": "interrompida",
+    "execucoes": [],
+    "log": [
+     "— Volta 1/1 da rotina —",
+     "  aguardando [npc] aparecer (até 30.5 s)…"
+    ],
+    "avisos": [],
+    "voltas_ini": [
+     1
+    ],
+    "voltas_fim": [],
+    "fim": 30.5
+   },
+   {
+    "cenario": {
+     "rot": {
+      "itens": [
+       {
+        "tipo": "script",
+        "script": "a",
+        "vezes": 2
+       },
+       {
+        "tipo": "esperar",
+        "segundos": 3
+       }
+      ],
+      "voltas": 2,
+      "pausa_entre_scripts": 0.5,
+      "pausa_volta": 1.0
+     },
+     "duracoes": {
+      "a": 4.0,
+      "b": 2.5,
+      "loja": 6.0,
+      "plantar": 38.0
+     },
+     "resultado": {
+      "a": "falhou"
+     },
+     "botoes": {},
+     "abortar_em": null
+    },
+    "resultado": "falhou",
+    "execucoes": [
+     "a"
+    ],
+    "log": [
+     "— Volta 1/2 da rotina —",
+     "▶ Script a (1/2)",
+     "✖ Rotina parada: script falhou: a"
+    ],
+    "avisos": [
+     [
+      "rotina parou",
+      "script falhou: a"
+     ]
+    ],
+    "voltas_ini": [
+     1
+    ],
+    "voltas_fim": [],
+    "fim": 4.0
+   },
+   {
+    "cenario": {
+     "rot": {
+      "itens": [
+       {
+        "tipo": "script",
+        "script": "a",
+        "vezes": 2
+       },
+       {
+        "tipo": "esperar",
+        "segundos": 3
+       }
+      ],
+      "voltas": 2,
+      "pausa_entre_scripts": 0.5,
+      "pausa_volta": 1.0
+     },
+     "duracoes": {
+      "a": 4.0,
+      "b": 2.5,
+      "loja": 6.0,
+      "plantar": 38.0
+     },
+     "resultado": {
+      "a": "interrompida"
+     },
+     "botoes": {},
+     "abortar_em": null
+    },
+    "resultado": "interrompida",
+    "execucoes": [
+     "a"
+    ],
+    "log": [
+     "— Volta 1/2 da rotina —",
+     "▶ Script a (1/2)"
+    ],
+    "avisos": [],
+    "voltas_ini": [
+     1
+    ],
+    "voltas_fim": [],
+    "fim": 4.0
+   },
+   {
+    "cenario": {
+     "rot": {
+      "itens": [
+       {
+        "tipo": "script",
+        "script": "a"
+       },
+       {
+        "tipo": "esperar",
+        "segundos": 20,
+        "durante": [
+         "b"
+        ]
+       }
+      ],
+      "intervalos": [
+       {
+        "script": "loja",
+        "a_cada": 10,
+        "ativo": true
+       }
+      ],
+      "voltas": 3
+     },
+     "duracoes": {
+      "a": 4.0,
+      "b": 2.5,
+      "loja": 6.0,
+      "plantar": 38.0
+     },
+     "resultado": {},
+     "botoes": {},
+     "abortar_em": 25.0
+    },
+    "resultado": "interrompida",
+    "execucoes": [
+     "a",
+     "b",
+     "loja",
+     "loja"
+    ],
+    "log": [
+     "— Volta 1/3 da rotina —",
+     "▶ Script a",
+     "  esperando 20 s",
+     "  durante a espera: b",
+     "▶ Script b",
+     "⏱ Intervalo: loja (a cada 10 s)",
+     "▶ Script loja",
+     "⏱ Intervalo: loja (a cada 10 s)",
+     "▶ Script loja"
+    ],
+    "avisos": [],
+    "voltas_ini": [
+     1
+    ],
+    "voltas_fim": [],
+    "fim": 26.20000000000141
+   },
+   {
+    "cenario": {
+     "rot": {
+      "itens": [
+       {
+        "tipo": "script",
+        "script": "a"
+       }
+      ],
+      "voltas": 0,
+      "pausa_volta": 2,
+      "intervalos": [
+       {
+        "script": "b",
+        "a_cada": 7
+       },
+       {
+        "script": "c",
+        "a_cada": 5,
+        "ativo": false
+       }
+      ]
+     },
+     "duracoes": {
+      "a": 4.0,
+      "b": 2.5,
+      "loja": 6.0,
+      "plantar": 38.0
+     },
+     "resultado": {},
+     "botoes": {},
+     "abortar_em": 40.0
+    },
+    "resultado": "interrompida",
+    "execucoes": [
+     "a",
+     "a",
+     "b",
+     "a",
+     "b",
+     "a",
+     "b",
+     "a"
+    ],
+    "log": [
+     "— Volta 1 da rotina —",
+     "▶ Script a",
+     "— Volta 2 da rotina —",
+     "▶ Script a",
+     "— Volta 3 da rotina —",
+     "⏱ Intervalo: b (a cada 7 s)",
+     "▶ Script b",
+     "▶ Script a",
+     "— Volta 4 da rotina —",
+     "⏱ Intervalo: b (a cada 7 s)",
+     "▶ Script b",
+     "▶ Script a",
+     "— Volta 5 da rotina —",
+     "⏱ Intervalo: b (a cada 7 s)",
+     "▶ Script b",
+     "▶ Script a"
+    ],
+    "avisos": [],
+    "voltas_ini": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "voltas_fim": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "fim": 40.099999999999454
+   }
+  ],
+  "arquivos": {
+   "texto_salvo": "{\n  \"itens\": [\n    {\n      \"tipo\": \"script\",\n      \"script\": \"plantar\",\n      \"vezes\": 1,\n      \"extra\": {\n        \"a\": [\n          1,\n          2\n        ]\n      }\n    },\n    {\n      \"tipo\": \"esperar\",\n      \"segundos\": 20,\n      \"durante\": [\n        \"plantar\"\n      ]\n    }\n  ],\n  \"intervalos\": [\n    {\n      \"script\": \"plantar\",\n      \"a_cada\": 300,\n      \"ativo\": true\n    }\n  ],\n  \"voltas\": 0,\n  \"campo_novo\": \"ação\"\n}",
+   "rot": {
+    "itens": [
+     {
+      "tipo": "script",
+      "script": "plantar",
+      "vezes": 1,
+      "extra": {
+       "a": [
+        1,
+        2
+       ]
+      }
+     },
+     {
+      "tipo": "esperar",
+      "segundos": 20,
+      "durante": [
+       "plantar"
+      ]
+     }
+    ],
+    "intervalos": [
+     {
+      "script": "plantar",
+      "a_cada": 300,
+      "ativo": true
+     }
+    ],
+    "voltas": 0,
+    "campo_novo": "ação"
+   },
+   "listar": [
+    "colher",
+    "plantar",
+    "principal"
+   ],
+   "usa_plantar": true,
+   "usa_colher": false,
+   "renomear_mudou": true,
+   "depois_renomear": "{\n  \"itens\": [\n    {\n      \"tipo\": \"script\",\n      \"script\": \"plantio\",\n      \"vezes\": 1,\n      \"extra\": {\n        \"a\": [\n          1,\n          2\n        ]\n      }\n    },\n    {\n      \"tipo\": \"esperar\",\n      \"segundos\": 20,\n      \"durante\": [\n        \"plantio\"\n      ]\n    }\n  ],\n  \"intervalos\": [\n    {\n      \"script\": \"plantio\",\n      \"a_cada\": 300,\n      \"ativo\": true\n    }\n  ],\n  \"voltas\": 0,\n  \"pausa_entre_scripts\": 0.5,\n  \"pausa_volta\": 1.0,\n  \"campo_novo\": \"ação\"\n}",
+   "ler_inexistente": {
+    "itens": [],
+    "intervalos": [],
+    "voltas": 0,
+    "pausa_entre_scripts": 0.5,
+    "pausa_volta": 1.0
+   },
+   "ler_ruim": {
+    "itens": [],
+    "intervalos": [],
+    "voltas": 0,
+    "pausa_entre_scripts": 0.5,
+    "pausa_volta": 1.0
+   }
+  }
+ },
+ "regras": {
+  "ok": {
+   "completo": {
+    "entrada": {
+     "_comentario": "ignorado",
+     "btn": {
+      "acao": "arrastar",
+      "destino": [
+       10,
+       20
+      ],
+      "offset": [
+       1,
+       -2
+      ],
+      "intervalo": 3,
+      "vezes": 2,
+      "auto_detect": false,
+      "requer": "a",
+      "ignorar_se": [
+       "b",
+       "c"
+      ],
+      "etapa": "e1"
+     },
+     "j": {
+      "destino": {
+       "janela": [
+        0.5,
+        0.25
+       ]
+      },
+      "acao": "arrastar"
+     },
+     "an": {
+      "destino": {
+       "ancora": "ref",
+       "offset": [
+        3,
+        4
+       ]
+      },
+      "acao": "arrastar"
+     },
+     "esc": {
+      "grupo": "g"
+     },
+     "esc2": {
+      "escolha": "ultimo"
+     },
+     "rec": {
+      "acao": "erro",
+      "ao_ver": "reconectar",
+      "reconectar_com": "ok",
+      "reiniciar_loop": true
+     },
+     "simples": {}
+    },
+    "saida": {
+     "btn": {
+      "acao": "arrastar",
+      "vezes": 2,
+      "intervalo": 3.0,
+      "destino": [
+       10,
+       20
+      ],
+      "destino_janela": null,
+      "destino_ancora": null,
+      "offset": [
+       1,
+       -2
+      ],
+      "confirmar_cinza": true,
+      "queda_saturacao": 0.5,
+      "tentativas": 3,
+      "espera_confirmacao": 0.7,
+      "auto_detect": false,
+      "escolha": null,
+      "grupo": null,
+      "reiniciar_loop": false,
+      "requer": [
+       "a"
+      ],
+      "ignorar_se": [
+       "b",
+       "c"
+      ],
+      "etapa": "e1",
+      "ao_ver": "avisar",
+      "reconectar_com": null
+     },
+     "j": {
+      "acao": "arrastar",
+      "vezes": 1,
+      "intervalo": null,
+      "destino": null,
+      "destino_janela": [
+       0.5,
+       0.25
+      ],
+      "destino_ancora": null,
+      "offset": [
+       0,
+       0
+      ],
+      "confirmar_cinza": true,
+      "queda_saturacao": 0.5,
+      "tentativas": 3,
+      "espera_confirmacao": 0.7,
+      "auto_detect": null,
+      "escolha": null,
+      "grupo": null,
+      "reiniciar_loop": false,
+      "requer": [],
+      "ignorar_se": [],
+      "etapa": null,
+      "ao_ver": "avisar",
+      "reconectar_com": null
+     },
+     "an": {
+      "acao": "arrastar",
+      "vezes": 1,
+      "intervalo": null,
+      "destino": null,
+      "destino_janela": null,
+      "destino_ancora": [
+       "ref",
+       3,
+       4
+      ],
+      "offset": [
+       0,
+       0
+      ],
+      "confirmar_cinza": true,
+      "queda_saturacao": 0.5,
+      "tentativas": 3,
+      "espera_confirmacao": 0.7,
+      "auto_detect": null,
+      "escolha": null,
+      "grupo": null,
+      "reiniciar_loop": false,
+      "requer": [],
+      "ignorar_se": [],
+      "etapa": null,
+      "ao_ver": "avisar",
+      "reconectar_com": null
+     },
+     "esc": {
+      "acao": "clicar",
+      "vezes": 0,
+      "intervalo": null,
+      "destino": null,
+      "destino_janela": null,
+      "destino_ancora": null,
+      "offset": [
+       0,
+       0
+      ],
+      "confirmar_cinza": false,
+      "queda_saturacao": 0.5,
+      "tentativas": 3,
+      "espera_confirmacao": 0.7,
+      "auto_detect": null,
+      "escolha": "primeiro",
+      "grupo": "g",
+      "reiniciar_loop": false,
+      "requer": [],
+      "ignorar_se": [],
+      "etapa": null,
+      "ao_ver": "avisar",
+      "reconectar_com": null
+     },
+     "esc2": {
+      "acao": "clicar",
+      "vezes": 0,
+      "intervalo": null,
+      "destino": null,
+      "destino_janela": null,
+      "destino_ancora": null,
+      "offset": [
+       0,
+       0
+      ],
+      "confirmar_cinza": false,
+      "queda_saturacao": 0.5,
+      "tentativas": 3,
+      "espera_confirmacao": 0.7,
+      "auto_detect": null,
+      "escolha": "ultimo",
+      "grupo": null,
+      "reiniciar_loop": false,
+      "requer": [],
+      "ignorar_se": [],
+      "etapa": null,
+      "ao_ver": "avisar",
+      "reconectar_com": null
+     },
+     "rec": {
+      "acao": "erro",
+      "vezes": 0,
+      "intervalo": null,
+      "destino": null,
+      "destino_janela": null,
+      "destino_ancora": null,
+      "offset": [
+       0,
+       0
+      ],
+      "confirmar_cinza": false,
+      "queda_saturacao": 0.5,
+      "tentativas": 3,
+      "espera_confirmacao": 0.7,
+      "auto_detect": null,
+      "escolha": null,
+      "grupo": null,
+      "reiniciar_loop": true,
+      "requer": [],
+      "ignorar_se": [],
+      "etapa": null,
+      "ao_ver": "reconectar",
+      "reconectar_com": "ok"
+     },
+     "simples": {
+      "acao": "clicar",
+      "vezes": 0,
+      "intervalo": null,
+      "destino": null,
+      "destino_janela": null,
+      "destino_ancora": null,
+      "offset": [
+       0,
+       0
+      ],
+      "confirmar_cinza": false,
+      "queda_saturacao": 0.5,
+      "tentativas": 3,
+      "espera_confirmacao": 0.7,
+      "auto_detect": null,
+      "escolha": null,
+      "grupo": null,
+      "reiniciar_loop": false,
+      "requer": [],
+      "ignorar_se": [],
+      "etapa": null,
+      "ao_ver": "avisar",
+      "reconectar_com": null
+     }
+    }
+   }
+  },
+  "erro": {
+   "json_ruim": {
+    "entrada": "{nao",
+    "mensagem": "<arq>: JSON inválido (Expecting property name enclosed in double quotes: line 1 column 2 (char 1))."
+   },
+   "nao_objeto": {
+    "entrada": "[1]",
+    "mensagem": "<arq>: o arquivo deve ser um objeto JSON: {\"botao\": {...}}."
+   },
+   "regra_nao_objeto": {
+    "entrada": {
+     "a": 1
+    },
+    "mensagem": "<arq>: a regra de 'a' deve ser um objeto."
+   },
+   "acao_invalida": {
+    "entrada": {
+     "a": {
+      "acao": "pular"
+     }
+    },
+    "mensagem": "<arq>: ação inválida em 'a': 'pular' (use: clicar, arrastar, inicio, ancora, marcador, erro)."
+   },
+   "destino_ruim": {
+    "entrada": {
+     "a": {
+      "destino": 5
+     }
+    },
+    "mensagem": "<arq>: 'destino' de 'a' deve ser [x, y], {\"janela\": [fx, fy]} ou {\"ancora\": \"nome_do_png\", \"offset\": [dx, dy]}."
+   },
+   "destino_sem_formato": {
+    "entrada": {
+     "a": {
+      "destino": {
+       "x": 1
+      }
+     }
+    },
+    "mensagem": "<arq>: 'destino' de 'a' deve ser [x, y], {\"janela\": [fx, fy]} ou {\"ancora\": \"nome_do_png\", \"offset\": [dx, dy]}."
+   },
+   "janela_ruim": {
+    "entrada": {
+     "a": {
+      "destino": {
+       "janela": [
+        1
+       ]
+      }
+     }
+    },
+    "mensagem": "<arq>: \"janela\" em destino de 'a' deve ser [fx, fy] (frações de 0 a 1 da janela)."
+   },
+   "janela_fora": {
+    "entrada": {
+     "a": {
+      "destino": {
+       "janela": [
+        2,
+        0.5
+       ]
+      }
+     }
+    },
+    "mensagem": "<arq>: destino.janela de 'a' deve ter valores entre 0 e 1 (fração da largura e da altura da janela)."
+   },
+   "ancora_offset": {
+    "entrada": {
+     "a": {
+      "destino": {
+       "ancora": "r",
+       "offset": 3
+      }
+     }
+    },
+    "mensagem": "<arq>: destino.offset de 'a' deve ser [dx, dy]."
+   },
+   "arrastar_sem": {
+    "entrada": {
+     "a": {
+      "acao": "arrastar"
+     }
+    },
+    "mensagem": "<arq>: 'a' é 'arrastar' mas não tem 'destino'."
+   },
+   "offset_ruim": {
+    "entrada": {
+     "a": {
+      "offset": [
+       1
+      ]
+     }
+    },
+    "mensagem": "<arq>: 'offset' de 'a' deve ser [dx, dy]."
+   },
+   "auto_ruim": {
+    "entrada": {
+     "a": {
+      "auto_detect": "sim"
+     }
+    },
+    "mensagem": "<arq>: 'auto_detect' de 'a' deve ser true ou false."
+   },
+   "escolha_ruim": {
+    "entrada": {
+     "a": {
+      "escolha": "meio"
+     }
+    },
+    "mensagem": "<arq>: 'escolha' de 'a' deve ser uma de: primeiro, ultimo, aleatorio."
+   },
+   "reiniciar_ruim": {
+    "entrada": {
+     "a": {
+      "reiniciar_loop": 1
+     }
+    },
+    "mensagem": "<arq>: 'reiniciar_loop' de 'a' deve ser true ou false."
+   },
+   "requer_ruim": {
+    "entrada": {
+     "a": {
+      "requer": 5
+     }
+    },
+    "mensagem": "<arq>: 'requer' de 'a' deve ser um nome ou uma lista de nomes."
+   },
+   "ao_ver_ruim": {
+    "entrada": {
+     "a": {
+      "ao_ver": "x"
+     }
+    },
+    "mensagem": "<arq>: 'ao_ver' de 'a' deve ser: avisar, parar, reconectar."
+   }
+  },
+  "janela": [
+   {
+    "entrada": {
+     "_janela": "  Roblox  "
+    },
+    "saida": "Roblox"
+   },
+   {
+    "entrada": {},
+    "saida": null
+   },
+   {
+    "entrada": {
+     "_janela": " "
+    },
+    "saida": null
+   }
+  ],
+  "destino": [
+   {
+    "regra": {
+     "acao": "clicar",
+     "vezes": 0,
+     "intervalo": null,
+     "destino": [
+      5,
+      6
+     ],
+     "destino_janela": null,
+     "destino_ancora": null,
+     "offset": [
+      0,
+      0
+     ],
+     "confirmar_cinza": false,
+     "queda_saturacao": 0.5,
+     "tentativas": 3,
+     "espera_confirmacao": 0.7,
+     "auto_detect": null,
+     "escolha": null,
+     "grupo": null,
+     "reiniciar_loop": false,
+     "requer": [],
+     "ignorar_se": [],
+     "etapa": null,
+     "ao_ver": "avisar",
+     "reconectar_com": null
+    },
+    "janela": null,
+    "ancoras": {},
+    "agora": 0.0,
+    "saida": [
+     [
+      5,
+      6
+     ],
+     ""
+    ]
+   },
+   {
+    "regra": {
+     "acao": "clicar",
+     "vezes": 0,
+     "intervalo": null,
+     "destino": null,
+     "destino_janela": [
+      0.5,
+      0.5
+     ],
+     "destino_ancora": null,
+     "offset": [
+      0,
+      0
+     ],
+     "confirmar_cinza": false,
+     "queda_saturacao": 0.5,
+     "tentativas": 3,
+     "espera_confirmacao": 0.7,
+     "auto_detect": null,
+     "escolha": null,
+     "grupo": null,
+     "reiniciar_loop": false,
+     "requer": [],
+     "ignorar_se": [],
+     "etapa": null,
+     "ao_ver": "avisar",
+     "reconectar_com": null
+    },
+    "janela": [
+     100,
+     200,
+     400,
+     300
+    ],
+    "ancoras": {},
+    "agora": 0.0,
+    "saida": [
+     [
+      300,
+      350
+     ],
+     ""
+    ]
+   },
+   {
+    "regra": {
+     "acao": "clicar",
+     "vezes": 0,
+     "intervalo": null,
+     "destino": null,
+     "destino_janela": [
+      0.5,
+      0.5
+     ],
+     "destino_ancora": null,
+     "offset": [
+      0,
+      0
+     ],
+     "confirmar_cinza": false,
+     "queda_saturacao": 0.5,
+     "tentativas": 3,
+     "espera_confirmacao": 0.7,
+     "auto_detect": null,
+     "escolha": null,
+     "grupo": null,
+     "reiniciar_loop": false,
+     "requer": [],
+     "ignorar_se": [],
+     "etapa": null,
+     "ao_ver": "avisar",
+     "reconectar_com": null
+    },
+    "janela": null,
+    "ancoras": {},
+    "agora": 0.0,
+    "saida": [
+     null,
+     "janela do jogo não encontrada"
+    ]
+   },
+   {
+    "regra": {
+     "acao": "clicar",
+     "vezes": 0,
+     "intervalo": null,
+     "destino": null,
+     "destino_janela": null,
+     "destino_ancora": [
+      "r",
+      10,
+      20
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "confirmar_cinza": false,
+     "queda_saturacao": 0.5,
+     "tentativas": 3,
+     "espera_confirmacao": 0.7,
+     "auto_detect": null,
+     "escolha": null,
+     "grupo": null,
+     "reiniciar_loop": false,
+     "requer": [],
+     "ignorar_se": [],
+     "etapa": null,
+     "ao_ver": "avisar",
+     "reconectar_com": null
+    },
+    "janela": null,
+    "ancoras": {
+     "r": [
+      100.0,
+      50.0,
+      2.0,
+      2.0,
+      9.0
+     ]
+    },
+    "agora": 10.0,
+    "saida": [
+     [
+      120,
+      90
+     ],
+     ""
+    ]
+   },
+   {
+    "regra": {
+     "acao": "clicar",
+     "vezes": 0,
+     "intervalo": null,
+     "destino": null,
+     "destino_janela": null,
+     "destino_ancora": [
+      "r",
+      10,
+      20
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "confirmar_cinza": false,
+     "queda_saturacao": 0.5,
+     "tentativas": 3,
+     "espera_confirmacao": 0.7,
+     "auto_detect": null,
+     "escolha": null,
+     "grupo": null,
+     "reiniciar_loop": false,
+     "requer": [],
+     "ignorar_se": [],
+     "etapa": null,
+     "ao_ver": "avisar",
+     "reconectar_com": null
+    },
+    "janela": null,
+    "ancoras": {
+     "r": [
+      100.0,
+      50.0,
+      2.0,
+      2.0,
+      1.0
+     ]
+    },
+    "agora": 10.0,
+    "saida": [
+     null,
+     "a âncora 'r' não está visível"
+    ]
+   },
+   {
+    "regra": {
+     "acao": "clicar",
+     "vezes": 0,
+     "intervalo": null,
+     "destino": null,
+     "destino_janela": null,
+     "destino_ancora": [
+      "r",
+      10,
+      20
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "confirmar_cinza": false,
+     "queda_saturacao": 0.5,
+     "tentativas": 3,
+     "espera_confirmacao": 0.7,
+     "auto_detect": null,
+     "escolha": null,
+     "grupo": null,
+     "reiniciar_loop": false,
+     "requer": [],
+     "ignorar_se": [],
+     "etapa": null,
+     "ao_ver": "avisar",
+     "reconectar_com": null
+    },
+    "janela": null,
+    "ancoras": {},
+    "agora": 10.0,
+    "saida": [
+     null,
+     "a âncora 'r' não está visível"
+    ]
+   },
+   {
+    "regra": {
+     "acao": "clicar",
+     "vezes": 0,
+     "intervalo": null,
+     "destino": null,
+     "destino_janela": null,
+     "destino_ancora": null,
+     "offset": [
+      0,
+      0
+     ],
+     "confirmar_cinza": false,
+     "queda_saturacao": 0.5,
+     "tentativas": 3,
+     "espera_confirmacao": 0.7,
+     "auto_detect": null,
+     "escolha": null,
+     "grupo": null,
+     "reiniciar_loop": false,
+     "requer": [],
+     "ignorar_se": [],
+     "etapa": null,
+     "ao_ver": "avisar",
+     "reconectar_com": null
+    },
+    "janela": null,
+    "ancoras": {},
+    "agora": 0.0,
+    "saida": [
+     null,
+     "regra sem destino"
+    ]
+   }
+  ],
+  "escolhedor": [
+   {
+    "agora": 0.0,
+    "hits": [
+     [
+      "c1",
+      50,
+      5
+     ],
+     [
+      "c2",
+      10,
+      5
+     ],
+     [
+      "livre",
+      0,
+      0
+     ]
+    ],
+    "travar": null,
+    "saida": [
+     "livre",
+     "c2"
+    ]
+   },
+   {
+    "agora": 1.0,
+    "hits": [
+     [
+      "c1",
+      50,
+      5
+     ],
+     [
+      "c2",
+      10,
+      5
+     ]
+    ],
+    "travar": "travar:c2",
+    "saida": [
+     "c2"
+    ]
+   },
+   {
+    "agora": 2.0,
+    "hits": [
+     [
+      "c1",
+      50,
+      5
+     ],
+     [
+      "c2",
+      10,
+      5
+     ]
+    ],
+    "travar": null,
+    "saida": []
+   },
+   {
+    "agora": 3.0,
+    "hits": [],
+    "travar": null,
+    "saida": []
+   },
+   {
+    "agora": 6.0,
+    "hits": [
+     [
+      "c1",
+      50,
+      5
+     ],
+     [
+      "c2",
+      10,
+      5
+     ]
+    ],
+    "travar": null,
+    "saida": []
+   },
+   {
+    "agora": 7.0,
+    "hits": [
+     [
+      "u",
+      1,
+      1
+     ],
+     [
+      "u",
+      9,
+      9
+     ]
+    ],
+    "travar": null,
+    "saida": [
+     "u"
+    ]
+   },
+   {
+    "agora": 20.0,
+    "hits": [
+     [
+      "c1",
+      50,
+      5
+     ],
+     [
+      "c2",
+      10,
+      5
+     ]
+    ],
+    "travar": "travar:c1",
+    "saida": [
+     "c2"
+    ]
+   },
+   {
+    "agora": 29.0,
+    "hits": [
+     [
+      "c1",
+      50,
+      5
+     ],
+     [
+      "c2",
+      10,
+      5
+     ]
+    ],
+    "travar": null,
+    "saida": [
+     "c2"
+    ]
+   }
+  ],
+  "escolhedor_regras": {
+   "c1": {
+    "acao": "clicar",
+    "vezes": 0,
+    "intervalo": null,
+    "destino": null,
+    "destino_janela": null,
+    "destino_ancora": null,
+    "offset": [
+     0,
+     0
+    ],
+    "confirmar_cinza": false,
+    "queda_saturacao": 0.5,
+    "tentativas": 3,
+    "espera_confirmacao": 0.7,
+    "auto_detect": null,
+    "escolha": "primeiro",
+    "grupo": "g",
+    "reiniciar_loop": false,
+    "requer": [],
+    "ignorar_se": [],
+    "etapa": null,
+    "ao_ver": "avisar",
+    "reconectar_com": null
+   },
+   "c2": {
+    "acao": "clicar",
+    "vezes": 0,
+    "intervalo": null,
+    "destino": null,
+    "destino_janela": null,
+    "destino_ancora": null,
+    "offset": [
+     0,
+     0
+    ],
+    "confirmar_cinza": false,
+    "queda_saturacao": 0.5,
+    "tentativas": 3,
+    "espera_confirmacao": 0.7,
+    "auto_detect": null,
+    "escolha": "primeiro",
+    "grupo": "g",
+    "reiniciar_loop": false,
+    "requer": [],
+    "ignorar_se": [],
+    "etapa": null,
+    "ao_ver": "avisar",
+    "reconectar_com": null
+   },
+   "u": {
+    "acao": "clicar",
+    "vezes": 0,
+    "intervalo": null,
+    "destino": null,
+    "destino_janela": null,
+    "destino_ancora": null,
+    "offset": [
+     0,
+     0
+    ],
+    "confirmar_cinza": false,
+    "queda_saturacao": 0.5,
+    "tentativas": 3,
+    "espera_confirmacao": 0.7,
+    "auto_detect": null,
+    "escolha": "ultimo",
+    "grupo": null,
+    "reiniciar_loop": false,
+    "requer": [],
+    "ignorar_se": [],
+    "etapa": null,
+    "ao_ver": "avisar",
+    "reconectar_com": null
+   },
+   "livre": {
+    "acao": "clicar",
+    "vezes": 0,
+    "intervalo": null,
+    "destino": null,
+    "destino_janela": null,
+    "destino_ancora": null,
+    "offset": [
+     0,
+     0
+    ],
+    "confirmar_cinza": false,
+    "queda_saturacao": 0.5,
+    "tentativas": 3,
+    "espera_confirmacao": 0.7,
+    "auto_detect": null,
+    "escolha": null,
+    "grupo": null,
+    "reiniciar_loop": false,
+    "requer": [],
+    "ignorar_se": [],
+    "etapa": null,
+    "ao_ver": "avisar",
+    "reconectar_com": null
+   }
+  }
+ },
+ "jogos": {
+  "slugificar": [
+   [
+    "Caramel Tycoon!",
+    "caramel-tycoon"
+   ],
+   [
+    "  Ação & Reação  ",
+    "acao-reacao"
+   ],
+   [
+    "!!!",
+    "jogo"
+   ],
+   [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "Jogo 2",
+    "jogo-2"
+   ],
+   [
+    "Ünïcode ÇÃO",
+    "unicode-cao"
+   ]
+  ],
+  "ids_no_texto": [
+   [
+    "x PlaceId: 12345 y\nuniverse_id=987654 /games/55555\nplace 77777",
+    [
+     "12345",
+     "987654",
+     "55555",
+     "77777"
+    ]
+   ],
+   [
+    "nada aqui",
+    []
+   ],
+   [
+    "joining game place 4444 e placeId=\"88888\"",
+    [
+     "4444"
+    ]
+   ]
+  ],
+  "estatisticas": [
+   {
+    "jogo": "caramel",
+    "sessoes": 2,
+    "segundos": 4800.0,
+    "voltas": 20,
+    "acoes": 110,
+    "botoes": {
+     "a": 4,
+     "b": 4
+    },
+    "voltas_hora": 15.0,
+    "seg_por_volta": 240.0
+   },
+   {
+    "jogo": "outro",
+    "sessoes": 1,
+    "segundos": 100.0,
+    "voltas": 0,
+    "acoes": 1,
+    "botoes": {},
+    "voltas_hora": 0.0,
+    "seg_por_volta": 0.0
+   },
+   {
+    "jogo": "geral",
+    "sessoes": 1,
+    "segundos": 50.0,
+    "voltas": 1,
+    "acoes": 0,
+    "botoes": {},
+    "voltas_hora": 72.0,
+    "seg_por_volta": 50.0
+   }
+  ],
+  "csv": "jogo;sessoes;tempo_seg;voltas;voltas_por_hora;seg_por_volta;acoes\nCaramel;2;4800;20;15,0;240,0;110\noutro;1;100;0;0,0;0,0;1\ngeral;1;50;1;72,0;50,0;0\n",
+  "criar": {
+   "slug1": "caramel-tycoon",
+   "slug2": "caramel-tycoon-2",
+   "texto": "{\n  \"nome\": \"Caramel Tycoon\",\n  \"ids\": [\n    \"111\",\n    \"222\"\n  ],\n  \"assinatura\": [],\n  \"opcoes\": {\n    \"intervalo\": 2.5,\n    \"modo_auto\": \"varredura\"\n  }\n}",
+   "listar": [
+    [
+     "geral",
+     "Roblox (geral)"
+    ],
+    [
+     "caramel-tycoon",
+     "Caramel Tycoon"
+    ],
+    [
+     "caramel-tycoon-2",
+     "Caramel Tycoon"
+    ],
+    [
+     "abaco",
+     "Ábaco"
+    ]
+   ],
+   "geral_existe": false,
+   "arquivos_geral": {
+    "gravacao": "gravacao.json",
+    "rotina": "rotina.json"
+   },
+   "arquivos_jogo": {
+    "gravacao": "<raiz>/caramel-tycoon/gravacao.json",
+    "pasta": "<raiz>/caramel-tycoon/botoes",
+    "config": "<raiz>/caramel-tycoon/botoes.json",
+    "rotina": "<raiz>/caramel-tycoon/rotina.json"
+   },
+   "nome_de": [
+    "Caramel Tycoon",
+    "Roblox (geral)",
+    "zzz"
+   ],
+   "apagar": [
+    true,
+    false,
+    false
+   ]
+  },
+  "detectar": {
+   "com_id": [
+    null,
+    "77777"
+   ],
+   "ids_recentes": [
+    "77777",
+    "987654"
+   ]
+  }
+ }
+}

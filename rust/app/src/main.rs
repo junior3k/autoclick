@@ -10,6 +10,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             comandos::scripts_listar,
             comandos::jogo_atual,
+            comandos::versao,
             comandos::atalhos,
             comandos::script_criar,
             comandos::script_duplicar,

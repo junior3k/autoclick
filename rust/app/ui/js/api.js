@@ -9,6 +9,7 @@ function viaTauri() {
     mock: false,
     scripts: () => chamar("scripts_listar"),
     jogo: () => chamar("jogo_atual"),
+    versao: () => chamar("versao"),
     atalhos: () => chamar("atalhos"),
     gravar: (nome) => chamar("gravar_iniciar", { nome }),
     gravarParar: () => chamar("gravar_parar"),

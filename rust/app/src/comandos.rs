@@ -87,6 +87,11 @@ pub fn jogo_atual(e: State<Estado>) -> Value {
 }
 
 #[tauri::command]
+pub fn versao() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}
+
+#[tauri::command]
 pub fn atalhos() -> Value {
     json!({"pausar": "F8", "parar": "F9", "gravar": "F10", "reproduzir": "F11"})
 }

@@ -11,6 +11,8 @@ export function criarMock() {
   let timer = null;
   const hora = () => new Date().toTimeString().slice(0, 8);
   const log = (texto) => emitir({ tipo: "log", hora: hora(), texto });
+  let pausadoMock = false;
+  const cfg = { tema: "escuro", coordenadas: "topo" };
   const estado = (e) => emitir({ tipo: "estado", estado: e });
   const unico = (base) => {
     let n = base, i = 2;
@@ -85,8 +87,8 @@ export function criarMock() {
       }, 1200);
       return pronto();
     },
-    pausar() { estado("pausado"); log("⏸ pausado"); return pronto(); },
-    parar() { clearInterval(timer); estado("parado"); log("■ parado"); return pronto(); },
+    pausar() { const p = !pausadoMock; pausadoMock = p; estado(p ? "pausado" : "reproduzindo"); log(p ? "⏸ Pausado." : "▶ Continuando."); return pronto(); },
+    parar() { clearInterval(timer); pausadoMock = false; estado("parado"); log("■ parado"); return pronto(); },
     criar(nome) {
       const n = unico(nome);
       scripts.push({ nome: n, eventos: 0, segundos: 0 });
@@ -117,7 +119,11 @@ export function criarMock() {
     rotinaSalvar(r) { rotina = structuredClone(r); return pronto(problemas(r)); },
     rotinaSimular: (r) => pronto(simular(r)),
     rotinaIniciar() { estado("reproduzindo"); log("▶ rotina iniciada"); return pronto(); },
+    config: () => pronto(structuredClone(cfg)),
+    configDefinir(chave, valor) { cfg[chave] = valor; return pronto(structuredClone(cfg)); },
     aoEvento(cb) {
+      // Prévia no navegador: a posição do ponteiro faz o papel do mouse do sistema.
+      document.addEventListener("mousemove", (e) => cb({ tipo: "mouse", x: e.screenX, y: e.screenY }));
       ouvintes.add(cb);
       return pronto(() => ouvintes.delete(cb));
     },

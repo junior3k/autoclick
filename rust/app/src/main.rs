@@ -25,11 +25,15 @@ fn main() {
             comandos::pausar,
             comandos::parar,
             comandos::rotina_iniciar,
+            comandos::config_obter,
+            comandos::config_definir,
         ])
         .setup(|app| {
             use tauri::Manager;
             let e = app.state::<comandos::Estado>();
+            e.atualizar_coord();
             comandos::vigiar_atalhos(app.handle().clone(), e.ctl.clone());
+            comandos::vigiar_mouse(app.handle().clone(), e.coord.clone());
             Ok(())
         })
         .run(tauri::generate_context!())

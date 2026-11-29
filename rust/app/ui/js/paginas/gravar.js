@@ -3,8 +3,6 @@ import { estado, aoMudar } from "../estado.js";
 import { h, icone, resumo, nomeValido } from "../util.js";
 import { confirmar, pedirNome } from "../dialogos.js";
 
-const NOVO = "__novo__";
-
 export async function montar(raiz) {
   const atalhos = await api.atalhos();
   let scripts = await api.scripts();
@@ -19,7 +17,7 @@ export async function montar(raiz) {
 
   async function gravar() {
     if (estado.atual === "gravando") { await api.gravarParar(); await recarregar(); return; }
-    if (!alvo) return;
+    if (!alvo && !(await novo())) return;
     const s = atual();
     if (s && s.eventos > 0) {
       const ok = await confirmar(`Substituir a gravação de “${alvo}”?`,
@@ -64,7 +62,6 @@ export async function montar(raiz) {
   }
 
   const itensMenu = (s) => [
-    ["Usar para gravar", () => { alvo = s.nome; desenhar(); }],
     ["Duplicar", async () => { alvo = (await api.duplicar(s.nome)) ?? alvo; await recarregar(); }],
     ["Renomear", () => renomear(s.nome)],
     ["Apagar", () => apagar(s.nome), true],
@@ -72,12 +69,16 @@ export async function montar(raiz) {
 
   function linha(s) {
     const aberto = menuAberto === s.nome;
-    return h("div", { class: "linha" + (s.nome === alvo ? " atual" : "") },
+    const escolhido = s.nome === alvo;
+    return h("div", { class: "linha" + (escolhido ? " atual" : ""), role: "radio", "aria-checked": escolhido, tabindex: 0,
+      onclick: () => { if (parado() && !escolhido) { alvo = s.nome; desenhar(); } },
+      onkeydown: (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); if (parado()) { alvo = s.nome; desenhar(); } } } },
+      h("span", { class: "marca-radio" }),
       h("b", {}, s.nome),
       h("span", { class: "mudo" }, resumo(s)),
       h("span", { class: "grupo" },
-        h("button", { class: "btn", onclick: () => alert_editar(s.nome) }, "Editar"),
-        h("button", { class: "btn", "aria-label": `Mais ações de ${s.nome}`, "aria-expanded": aberto,
+        h("button", { class: "btn", onclick: (e) => { e.stopPropagation(); alert_editar(s.nome); } }, "Editar"),
+        h("button", { class: "btn", "aria-label": `Mais ações de ${s.nome}`, "aria-expanded": aberto, disabled: !parado(),
           onclick: (e) => { e.stopPropagation(); menuAberto = aberto ? null : s.nome; desenhar(); } }, icone("mais"))),
       aberto && h("div", { class: "menu", role: "menu", onclick: (e) => e.stopPropagation() },
         itensMenu(s).map(([t, f, risco]) =>
@@ -92,36 +93,38 @@ export async function montar(raiz) {
   function desenhar() {
     if (!alvo && scripts.length) alvo = scripts[0].nome;
     const gravando = estado.atual === "gravando";
+    const s = atual();
+    const nome = alvo ? `“${alvo}”` : "";
+    const gravado = !!s && s.eventos > 0;
+    const quanto = modo === "loop" ? "sem parar, até você apertar" : modo === "n" ? `${voltas} ${voltas === 1 ? "vez" : "vezes"}` : "uma vez";
     const pg = h("div", { class: "pg" },
-      h("div", { class: "cab" },
-        h("h1", {}, "Gravar"),
-        h("div", { class: "dir" },
-          h("select", { class: "sel", "aria-label": "Repetição", disabled: !parado(),
-            onchange: (e) => { modo = e.target.value; desenhar(); } },
-            [["uma", "Uma vez"], ["n", "Repetir N vezes"], ["loop", "Em loop"]]
-              .map(([v, t]) => h("option", { value: v, selected: v === modo }, t))),
-          modo === "n" && h("input", { class: "campo", type: "number", min: 1, max: 9999, value: voltas, "aria-label": "Número de voltas",
-            disabled: !parado(), oninput: (e) => { voltas = Math.max(1, parseInt(e.target.value) || 1); } }),
-          h("button", { class: "btn pri grande", disabled: !alvo || !(parado() || estado.atual === "reproduzindo" || estado.atual === "pausado"),
-            onclick: () => (parado() ? api.reproduzir(alvo, modo, voltas) : api.parar()) },
-            icone(parado() ? "play" : "parar"), parado() ? "Reproduzir" : "Parar"))),
-      h("div", { class: "cartao" },
-        h("button", { class: "btn rec grande", disabled: !alvo || (!gravando && !parado()), onclick: gravar },
-          icone(gravando ? "parar" : "ponto"), gravando ? "Terminar" : "Gravar"),
+      h("h1", {}, "Gravar"),
+      h("section", { class: "cartao acao" },
+        h("button", { class: "btn rec grande botao-acao", disabled: !(parado() || gravando), onclick: gravar },
+          icone(gravando ? "parar" : "ponto"), gravando ? "Gravando…" : "Gravar"),
         h("div", { class: "ajuda" },
-          h("b", {}, alvo ? `Gravando em: ${alvo}` : "Crie um script para gravar"),
-          h("div", { class: "mudo" }, `Aperte ${atalhos.parar} para terminar. Já tem gravação neste nome? Pedimos confirmação antes de substituir.`)),
-        // Sem scripts a lista só teria "+ Novo script…" (escolher o que já está escolhido não dispara nada): vira botão.
-        scripts.length
-          ? h("select", { class: "sel", "aria-label": "Script", disabled: !parado(),
-              onchange: async (e) => { if (e.target.value === NOVO) { if (!(await novo())) desenhar(); } else { alvo = e.target.value; desenhar(); } } },
-              scripts.map((s) => h("option", { value: s.nome, selected: s.nome === alvo }, s.nome)),
-              h("option", { value: NOVO }, "+ Novo script…"))
-          : h("button", { class: "btn", disabled: !parado(), onclick: () => novo() }, "+ Novo script…")),
+          h("b", {}, alvo ? `Gravar em ${nome}` : "Gravar um script novo"),
+          h("div", { class: "mudo" }, gravando
+            ? `Faça o que quer gravar e aperte ${atalhos.parar} para terminar.`
+            : alvo ? (gravado ? `Substitui a gravação atual; guardamos uma cópia antes. ${atalhos.parar} termina.` : `Contagem de 3 segundos, depois ${atalhos.parar} termina.`)
+                   : "Vamos pedir um nome e começar a gravar."))),
+      h("section", { class: "cartao acao" },
+        h("button", { class: "btn pri grande botao-acao", disabled: !(parado() && gravado), onclick: () => api.reproduzir(alvo, modo, voltas) },
+          icone("play"), "Reproduzir"),
+        h("div", { class: "ajuda" },
+          h("b", {}, alvo ? `Reproduzir ${nome}` : "Reproduzir"),
+          h("div", { class: "mudo" }, gravado ? `Toca ${quanto}. ${atalhos.parar} para tudo, ${atalhos.pausar} pausa.` : "Grave este script primeiro.")),
+        h("div", { class: "seg", role: "group", "aria-label": "Repetição" },
+          [["uma", "1 vez"], ["n", "N vezes"], ["loop", "Loop"]].map(([v, t]) =>
+            h("button", { class: v === modo ? "on" : "", "aria-pressed": v === modo, disabled: !parado(), onclick: () => { modo = v; desenhar(); } }, t)),
+          modo === "n" && h("input", { class: "campo", type: "number", min: 1, max: 9999, value: voltas, "aria-label": "Número de voltas",
+            disabled: !parado(), oninput: (e) => { voltas = Math.max(1, parseInt(e.target.value) || 1); } }))),
       h("div", { class: "mudo titulo-lista" }, "Seus scripts"),
-      h("div", { class: "lista" },
+      h("div", { class: "lista", role: "radiogroup", "aria-label": "Script" },
         scripts.length ? scripts.map(linha) : h("div", { class: "vazio" }, "Nenhum script ainda. Grave o primeiro ou importe um arquivo."),
-        h("button", { class: "importar", onclick: async () => { alvo = (await api.importar()) ?? alvo; await recarregar(); } }, "+ Importar arquivo .json")));
+        h("div", { class: "novos" },
+          h("button", { class: "importar", disabled: !parado(), onclick: () => novo() }, "+ Novo script"),
+          h("button", { class: "importar", disabled: !parado(), onclick: async () => { alvo = (await api.importar()) ?? alvo; await recarregar(); } }, "+ Importar arquivo .json"))));
     raiz.replaceChildren(pg);
   }
 

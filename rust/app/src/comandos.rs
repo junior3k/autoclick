@@ -4,13 +4,14 @@
 use autoclick_core::gravacao::{gravar, Params};
 use autoclick_core::reproducao::{reproduzir as reproduzir_dados, Opcoes};
 use autoclick_core::rotina_exec::{executar_arquivo, Opcoes as OpcoesRotina};
-use autoclick_core::{jogos, py, rotina, scripts};
+use autoclick_core::{config_gui, jogos, py, rotina, scripts};
 use autoclick_win::controle::{Controle, Fase};
 use autoclick_win::mundo::{salvar_gravacao, Config, Sistema};
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_dialog::DialogExt;
@@ -22,12 +23,23 @@ pub struct Estado {
     /// Scripts criados na tela que ainda não têm gravação (aparecem na lista com 0 eventos).
     pendentes: Mutex<Vec<String>>,
     pub ctl: Arc<Controle>,
+    /// A interface quer receber a posição do mouse (configuração "coordenadas" diferente de "oculto").
+    pub coord: Arc<AtomicBool>,
 }
 
 impl Estado {
     pub fn novo() -> Self {
         let base = std::env::current_exe().ok().and_then(|p| p.parent().map(PathBuf::from)).unwrap_or_default();
-        Estado { base, slug: Mutex::new(jogos::slug_ativo()), pendentes: Mutex::new(vec![]), ctl: Arc::new(Controle::default()) }
+        Estado { base, slug: Mutex::new(jogos::slug_ativo()), pendentes: Mutex::new(vec![]), ctl: Arc::new(Controle::default()), coord: Arc::new(AtomicBool::new(false)) }
+    }
+
+    fn config_json(&self) -> PathBuf {
+        self.base.join("autoclick_gui.json")
+    }
+
+    pub fn atualizar_coord(&self) {
+        let cfg = config_gui::ler(&self.config_json());
+        self.coord.store(config_gui::texto(&cfg, "coordenadas", "topo") != "oculto", Ordering::Relaxed);
     }
 
     fn raiz(&self) -> PathBuf {
@@ -289,6 +301,38 @@ pub fn vigiar_atalhos(app: AppHandle, ctl: Arc<Controle>) {
             }
             (f8, f9) = (a8, a9);
             std::thread::sleep(std::time::Duration::from_millis(25));
+        }
+    });
+}
+
+#[tauri::command]
+pub fn config_obter(e: State<Estado>) -> Value {
+    e.atualizar_coord();
+    Value::Object(config_gui::ler(&e.config_json()))
+}
+
+#[tauri::command]
+pub fn config_definir(e: State<Estado>, chave: String, valor: Value) -> Result<Value, String> {
+    let cfg = config_gui::definir(&e.config_json(), &chave, valor)?;
+    e.atualizar_coord();
+    Ok(Value::Object(cfg))
+}
+
+/// Manda a posição do mouse para a interface (~15 vezes por segundo, só quando muda e só se estiver ligado).
+pub fn vigiar_mouse(app: AppHandle, ligado: Arc<AtomicBool>) {
+    std::thread::spawn(move || {
+        let mut ultimo = (i64::MIN, i64::MIN);
+        loop {
+            if ligado.load(Ordering::Relaxed) {
+                let p = autoclick_win::sistema::posicao();
+                if p != ultimo {
+                    ultimo = p;
+                    let _ = app.emit("motor", json!({"tipo": "mouse", "x": p.0, "y": p.1}));
+                }
+                std::thread::sleep(std::time::Duration::from_millis(66));
+            } else {
+                std::thread::sleep(std::time::Duration::from_millis(250));
+            }
         }
     });
 }

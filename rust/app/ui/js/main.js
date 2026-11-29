@@ -1,5 +1,6 @@
 import { api } from "./api.js";
 import { estado, aoMudar, aplicar } from "./estado.js";
+import { aplicarConfig, ligarMouse } from "./config.js";
 import { h } from "./util.js";
 
 const PAGINAS = {
@@ -8,16 +9,17 @@ const PAGINAS = {
   automatico: { titulo: "Automático" },
   botoes: { titulo: "Botões" },
   historico: { titulo: "Histórico" },
-  config: { titulo: "Configurações" },
+  config: { titulo: "Configurações", modulo: () => import("./paginas/config.js") },
   ajuda: { titulo: "Ajuda" },
 };
 const NOMES_ESTADO = { parado: "Parado", gravando: "Gravando", reproduzindo: "Reproduzindo", pausado: "Pausado" };
 
 const q = (s) => document.querySelector(s);
-const tema = new URLSearchParams(location.search).get("tema");
-if (tema === "claro" || tema === "escuro") document.documentElement.dataset.tema = tema;
+
+let atalhosTopo = { pausar: "F8", parar: "F9" };
 
 function topo(atalhos) {
+  atalhosTopo = atalhos;
   const jogo = q("#jogo");
   api.jogo().then((j) => { jogo.replaceChildren(h("option", {}, `Jogo: ${j.nome}`)); });
   q("#pausar").textContent = `Pausar · ${atalhos.pausar}`;
@@ -30,8 +32,10 @@ function pintarEstado() {
   const e = q("#estado");
   e.dataset.e = estado.atual;
   q("#estado-texto").textContent = NOMES_ESTADO[estado.atual] ?? estado.atual;
-  q("#pausar").disabled = estado.atual !== "reproduzindo";
-  q("#parar").disabled = estado.atual === "parado";
+  const pausado = estado.atual === "pausado";
+  q("#pausar").hidden = estado.atual !== "reproduzindo" && !pausado;
+  q("#parar").hidden = estado.atual === "parado";
+  q("#pausar").textContent = `${pausado ? "Continuar" : "Pausar"} · ${atalhosTopo.pausar}`;
 }
 
 function pintarConsole() {
@@ -65,6 +69,8 @@ function logLocal(texto) {
 async function iniciar() {
   const atalhos = await api.atalhos();
   topo(atalhos);
+  ligarMouse();
+  aplicarConfig(await api.config());
   aoMudar(() => { pintarEstado(); pintarConsole(); });
   await api.aoEvento(aplicar);
   document.addEventListener("ac:log", (e) => logLocal(e.detail));

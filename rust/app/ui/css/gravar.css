@@ -6,7 +6,6 @@
 .cartao{background:var(--cartao);border:1px solid var(--borda);padding:16px 18px;display:flex;align-items:center;gap:16px}
 .cartao b{display:block;margin-bottom:2px}
 .cartao .ajuda{max-width:430px;line-height:1.45}
-.cartao .sel{margin-left:auto}
 .cartao.aviso{border-color:var(--aviso)}
 .titulo-lista{margin-top:4px}
 .lista{display:flex;flex-direction:column;gap:16px}
@@ -20,3 +19,20 @@
 .importar{display:flex;align-items:center;padding:11px 14px;background:var(--cartao);border:1px dashed var(--borda);color:var(--mudo);width:100%;text-align:left}
 .importar:hover,.importar.sobre{border-color:var(--acento);color:var(--texto)}
 .vazio{padding:18px 14px;border:1px dashed var(--borda);color:var(--mudo)}
+
+/* Duas ações lado a lado na mesma grade: botão de largura fixa + explicação (+ opções à direita) */
+.cartao.acao{display:grid;grid-template-columns:150px 1fr auto;align-items:center;gap:18px}
+.botao-acao{width:150px;display:flex;align-items:center;justify-content:center}
+.cartao .ajuda{max-width:none}
+.seg{display:flex;align-items:center;gap:0;border:1px solid var(--borda);background:var(--campo)}
+.seg button{background:transparent;color:var(--suave);padding:8px 14px;font-size:12px;border-right:1px solid var(--borda)}
+.seg button:last-of-type{border-right:0}
+.seg button.on{background:var(--acento);color:var(--sobre-acento);font-weight:600}
+.seg .campo{width:64px;border:0;border-left:1px solid var(--borda);padding:8px 8px}
+.linha{cursor:pointer}
+.linha:hover{border-color:var(--suave)}
+.marca-radio{width:14px;height:14px;border:1.5px solid var(--mudo);border-radius:50%;flex:none}
+.linha.atual .marca-radio{border-color:var(--acento);background:radial-gradient(circle,var(--acento) 0 3.5px,transparent 4px)}
+.novos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.lista{gap:10px}
+.cartao.acao-config{justify-content:space-between;gap:24px}

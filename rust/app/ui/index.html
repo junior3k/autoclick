@@ -14,20 +14,25 @@
 <div class="app">
   <nav class="lateral" aria-label="Menu">
     <div class="marca"><span class="logo">A</span>Autoclick</div>
-    <button class="nav" data-p="gravar"><i></i>Gravar</button>
-    <button class="nav" data-p="rotinas"><i></i>Rotinas</button>
-    <button class="nav" data-p="automatico"><i></i>Automático</button>
-    <button class="nav" data-p="botoes"><i></i>Botões</button>
-    <button class="nav" data-p="historico"><i></i>Histórico</button>
+    <button class="nav" data-p="gravar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.4" fill="currentColor" stroke="none"/></svg>Gravar</button>
+    <button class="nav" data-p="rotinas"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3l3 3-3 3"/><path d="M20 6H9a5 5 0 0 0-5 5v.5"/><path d="M7 21l-3-3 3-3"/><path d="M4 18h11a5 5 0 0 0 5-5v-.5"/></svg>Rotinas</button>
+    <button class="nav" data-p="automatico"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2.5L5 13.5h6.2L10.5 21.5 19 10.5h-6.3z"/></svg>Automático</button>
+    <button class="nav" data-p="botoes"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 3.5l13 6-5.6 2-2.1 5.7z"/><path d="M14.5 15l4.5 4.5"/></svg>Botões</button>
+    <button class="nav" data-p="historico"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Histórico</button>
     <div class="rodape-menu">
-      <button class="nav" data-p="config"><i></i>Configurações</button>
-      <button class="nav" data-p="ajuda"><i></i>Ajuda</button>
+      <button class="nav" data-p="config"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Configurações</button>
+      <button class="nav" data-p="ajuda"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>Ajuda</button>
     </div>
   </nav>
   <div class="principal">
     <header class="topo">
       <select class="sel jogo" id="jogo" aria-label="Jogo"></select>
       <span class="estado" id="estado" data-e="parado"><span class="ponto"></span><span id="estado-texto">Parado</span></span>
+      <div class="coord" id="coord" hidden title="Posição do mouse na tela agora">
+        <span class="rot">Mouse</span>
+        <span class="par"><i>X</i><b id="cx">–</b></span>
+        <span class="par"><i>Y</i><b id="cy">–</b></span>
+      </div>
       <div class="acoes">
         <button class="btn" id="pausar">Pausar</button>
         <button class="btn perigo" id="parar">Parar</button>

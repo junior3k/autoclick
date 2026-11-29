@@ -5,6 +5,7 @@
 //! Nada toca no mouse, na tela ou na janela: isso fica nos outros crates.
 
 pub mod jogos;
+pub mod config_gui;
 pub mod gravacao;
 pub mod py;
 pub mod regras;

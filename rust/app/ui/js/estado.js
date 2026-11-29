@@ -5,7 +5,12 @@ export const estado = { atual: "parado", log: [] };
 export function aoMudar(f) { ouvintes.add(f); return () => ouvintes.delete(f); }
 export function avisar() { ouvintes.forEach((f) => f(estado)); }
 
+const ouvintesMouse = new Set();
+export function aoMouse(f) { ouvintesMouse.add(f); return () => ouvintesMouse.delete(f); }
+
 export function aplicar(ev) {
+  // O mouse chega ~15 vezes por segundo: só atualiza os números, sem redesenhar páginas.
+  if (ev.tipo === "mouse") { ouvintesMouse.forEach((f) => f(ev.x, ev.y)); return; }
   if (ev.tipo === "estado") estado.atual = ev.estado;
   if (ev.tipo === "log") {
     estado.log.push({ hora: ev.hora, texto: ev.texto });

@@ -24,6 +24,8 @@ function viaTauri() {
     rotinaSalvar: (rot) => chamar("rotina_salvar", { rot }),
     rotinaSimular: (rot) => chamar("rotina_simular", { rot }),
     rotinaIniciar: () => chamar("rotina_iniciar"),
+    config: () => chamar("config_obter"),
+    configDefinir: (chave, valor) => chamar("config_definir", { chave, valor }),
     aoEvento: (cb) => t.event.listen("motor", (e) => cb(e.payload)),
   };
 }

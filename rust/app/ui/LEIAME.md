@@ -44,3 +44,10 @@ Comandos novos (uma rotina por jogo, `rotina.json`):
 F8 (pausa) e F9 (parar) valem em qualquer janela. A **visão não está nesta versão**: marcadores e esperas de botão
 são ignorados com um aviso, e os cliques são gravados sem nome de botão. Entra numa versão futura.
 O casco só compila no Windows (CI: `.github/workflows/rust.yml`); no Linux use `cargo test` (core e win).
+
+## Configurações e coordenadas do mouse (parte 6)
+
+- `config_obter` → conteúdo de `autoclick_gui.json` (campos desconhecidos preservados)
+- `config_definir(chave, valor)` → grava e devolve o arquivo; só aceita `tema` (`escuro`|`claro`) e `coordenadas` (`topo`|`rodape`|`oculto`)
+- evento `motor` `{tipo:"mouse", x, y}` ~15×/s, só quando a posição muda e `coordenadas` ≠ `oculto`
+- O Python ignora a chave `coordenadas` e a apaga ao salvar o arquivo dele (convivência durante a migração).

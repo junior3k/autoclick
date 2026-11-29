@@ -6,4 +6,4 @@ default-members = ["core", "win"]
 
 [workspace.package]
 edition = "2021"
-version = "0.1.3"
+version = "0.1.4"

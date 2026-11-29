@@ -1,0 +1,52 @@
+# Publica uma versão do Autoclick em Rust como Release no GitHub (pré-lançamento, sem tocar no site).
+#
+#   (CHANGELOG.md com a seção "## 0.16.0")  ->  git tag v0.16.0 && git push origin v0.16.0
+#
+# A tag precisa ser igual à versão em rust/app/Cargo.toml. As tags até v0.15.x são do Python (publicar.yml).
+name: publicar-rust
+on:
+  push:
+    tags: ["v0.1[6-9].*", "v0.[2-9][0-9].*", "v[1-9].*"]
+permissions:
+  contents: write
+concurrency:
+  group: publicar-rust
+  cancel-in-progress: false
+env:
+  PYTHONUTF8: "1"
+jobs:
+  publicar:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Confere a tag e a chave
+        env:
+          AC_CHAVE_PRIVADA: ${{ secrets.AC_CHAVE_PRIVADA }}
+        run: |
+          python tools/montar_release_rust.py --tag "$GITHUB_REF_NAME" --so-conferir-tag
+          if [ -z "$AC_CHAVE_PRIVADA" ]; then echo "::error::falta o segredo AC_CHAVE_PRIVADA (Settings > Secrets and variables > Actions)"; exit 1; fi
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: Testes
+        working-directory: rust
+        run: cargo test --workspace
+      - name: Constrói o .exe
+        working-directory: rust
+        run: cargo build -p autoclick-app --release
+      - name: Monta os arquivos da Release
+        id: montar
+        env:
+          AC_CHAVE_PRIVADA: ${{ secrets.AC_CHAVE_PRIVADA }}
+        run: python tools/montar_release_rust.py --tag "$GITHUB_REF_NAME" --exe rust/target/release/autoclick-app.exe --saida _release_rust
+      - name: Cria a Release (pré-lançamento)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" _release_rust/Autoclick-*.zip _release_rust/*.assinatura.json _release_rust/SHA256SUMS.txt --prerelease --title "Autoclick ${{ steps.montar.outputs.versao }} (Rust)" --notes-file _release_rust/notas.md

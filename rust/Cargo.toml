@@ -6,4 +6,13 @@ default-members = ["core", "win"]
 
 [workspace.package]
 edition = "2021"
-version = "0.1.4"
+version = "0.17.0"
+
+# Executável menor: otimiza por tamanho, une o código (LTO), remove símbolos e
+# usa abort em pânico (sem tabelas de desenrolar a pilha).
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

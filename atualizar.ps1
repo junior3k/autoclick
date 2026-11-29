@@ -94,10 +94,17 @@ function Test-Protegido([string]$rel) {
 }
 
 function Get-VersaoDoProjeto([string]$pasta) {
-    $m = Select-String -LiteralPath (Join-Path $pasta 'pyproject.toml') -Pattern '^\s*version\s*=\s*"([^"]+)"' |
-        Select-Object -First 1
-    if ($m) { return $m.Matches[0].Groups[1].Value }
-    return '?'
+    # A versão do projeto é a MAIOR entre o Python (pyproject.toml) e o Rust (rust/app/Cargo.toml):
+    # as duas seguem a mesma linha de números e a tag v<versão> vale para a que estiver à frente.
+    $achadas = @()
+    foreach ($rel in @('pyproject.toml', 'rust\app\Cargo.toml')) {
+        $arq = Join-Path $pasta $rel
+        if (-not (Test-Path -LiteralPath $arq)) { continue }
+        $m = Select-String -LiteralPath $arq -Pattern '^\s*version\s*=\s*"([^"]+)"' | Select-Object -First 1
+        if ($m) { $achadas += $m.Matches[0].Groups[1].Value }
+    }
+    if (-not $achadas) { return '?' }
+    return ($achadas | Sort-Object { [version]$_ } -Descending | Select-Object -First 1)
 }
 
 # ---------------------------------------------------------------- extrai para uma pasta temporária
@@ -209,5 +216,3 @@ try {
 finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
-
-Read-Host "Pressione Enter para sair"

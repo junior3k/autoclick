@@ -2,6 +2,17 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.17.0
+- Configurações de verdade: janela do jogo, conferir a janela antes de clicar, contagem antes de gravar, gravar o teclado, velocidade e pausa entre voltas. Cada opção salva na hora e é usada ao gravar, reproduzir e nas rotinas (mesmo arquivo autoclick_gui.json da versão Python).
+
+## 0.16.0
+- Primeira versão do Autoclick reescrita em Rust (janela em Tauri, um único .exe). Pré-lançamento: ainda sem a detecção de botões na tela (visão), sem bandeja e sem atualização automática.
+- Gravar e reproduzir scripts, com F9 para parar e F8 para pausar/continuar em qualquer janela.
+- Rotinas: monte a sequência de scripts e esperas, veja "O que vai acontecer" e inicie.
+- Página Gravar simplificada: Gravar e Reproduzir em cartões, lista de scripts que também escolhe o script, parar/pausar só na barra de cima.
+- Posição do mouse em tempo real, no topo ou no rodapé (ou oculta), em Configurações; tema escuro e claro.
+- Ícones novos e a versão visível no canto da barra lateral.
+
 ## 0.7.0
 - Atalho global F11 para reproduzir a gravação (e para parar), configurável em Configurações → Atalhos.
 - Som suave ao concluir cada volta do loop; liga/desliga na barra de mensagens a qualquer momento, mesmo durante a execução.

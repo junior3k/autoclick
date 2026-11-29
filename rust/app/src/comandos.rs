@@ -177,8 +177,28 @@ fn sistema(app: &AppHandle, ctl: &Arc<Controle>, cfg: Config) -> Sistema {
     Sistema::novo(ctl.clone(), cfg, Box::new(move |t| avisar(&a, t)))
 }
 
-fn config_padrao(e: &Estado) -> Config {
-    Config { pasta: e.base.join("botoes").display().to_string(), checar_janela: true, ..Config::default() }
+/// Ajustes lidos do `autoclick_gui.json` na hora de iniciar (valem a partir da próxima função iniciada).
+struct Ajustes {
+    cfg: Config,
+    atraso: f64,
+    pausa_loop: f64,
+}
+
+fn ajustes(e: &Estado) -> Ajustes {
+    let c = config_gui::ler(&e.config_json());
+    let janela = config_gui::livre(&c, "janela").trim().to_string();
+    Ajustes {
+        cfg: Config {
+            velocidade: config_gui::numero(&c, "velocidade", 1.0),
+            checar_janela: config_gui::booleano(&c, "checar_janela", true),
+            teclas: config_gui::booleano(&c, "teclado", true),
+            janela: (!janela.is_empty()).then_some(janela),
+            pasta: e.base.join("botoes").display().to_string(),
+            ..Config::default()
+        },
+        atraso: config_gui::numero(&c, "atraso", 3.0),
+        pausa_loop: config_gui::numero(&c, "pausa_loop", 1.0),
+    }
 }
 
 /// Roda `tarefa` numa thread, avisando a tela quando começa e quando termina.
@@ -203,13 +223,13 @@ pub fn gravar_iniciar(app: AppHandle, e: State<Estado>, nome: String) -> Result<
     if let Some(pai) = destino.parent() {
         std::fs::create_dir_all(pai).map_err(|x| x.to_string())?;
     }
-    let cfg = config_padrao(&e);
+    let Ajustes { cfg, atraso, .. } = ajustes(&e);
     let n_pngs = std::fs::read_dir(&cfg.pasta).map_or(0, |d| d.flatten().filter(|f| f.path().extension().is_some_and(|x| x == "png")).count());
     let ctl = e.ctl.clone();
     let app2 = app.clone();
     em_segundo_plano(&app, &ctl.clone(), Fase::Gravando, move || {
         scripts::copia_de_seguranca(&destino);
-        let p = Params { arquivo: destino.display().to_string(), pasta: cfg.pasta.clone(), n_pngs, atraso: 3.0, ..Params::default() };
+        let p = Params { arquivo: destino.display().to_string(), pasta: cfg.pasta.clone(), n_pngs, atraso, janela: cfg.janela.clone(), teclado: cfg.teclas, ..Params::default() };
         let mut sis = sistema(&app2, &ctl, cfg);
         let dados = gravar(&p, &mut sis);
         match salvar_gravacao(&destino, dados) {
@@ -235,15 +255,15 @@ pub fn reproduzir(app: AppHandle, e: State<Estado>, nome: String, modo: String, 
         "n" => Some(voltas.max(1)),
         _ => None,
     };
-    let cfg = config_padrao(&e);
+    let Ajustes { cfg, atraso, pausa_loop } = ajustes(&e);
     let ctl = e.ctl.clone();
     let app2 = app.clone();
     em_segundo_plano(&app, &ctl.clone(), Fase::Reproduzindo, move || {
         let op = Opcoes {
             velocidade: cfg.velocidade,
-            atraso: 3.0,
+            atraso,
             loop_,
-            pausa_loop: 1.0,
+            pausa_loop,
             janela: cfg.janela.clone(),
             checar_janela: cfg.checar_janela,
             espera_janela: cfg.espera_janela,
@@ -277,11 +297,11 @@ pub fn parar(e: State<Estado>) {
 #[tauri::command]
 pub fn rotina_iniciar(app: AppHandle, e: State<Estado>) -> Result<(), String> {
     let arq = e.rotina_json();
-    let cfg = config_padrao(&e);
+    let Ajustes { cfg, atraso, .. } = ajustes(&e);
     let ctl = e.ctl.clone();
     let app2 = app.clone();
     em_segundo_plano(&app, &ctl.clone(), Fase::Reproduzindo, move || {
-        let op = OpcoesRotina { atraso: 3.0, janela: cfg.janela.clone(), checar_janela: cfg.checar_janela, espera_janela: cfg.espera_janela };
+        let op = OpcoesRotina { atraso, janela: cfg.janela.clone(), checar_janela: cfg.checar_janela, espera_janela: cfg.espera_janela };
         let mut sis = sistema(&app2, &ctl, cfg);
         if let Err(x) = executar_arquivo(&arq, &op, &mut sis) {
             avisar(&app2, &format!("✖ {x}"));

@@ -12,7 +12,7 @@ export function criarMock() {
   const hora = () => new Date().toTimeString().slice(0, 8);
   const log = (texto) => emitir({ tipo: "log", hora: hora(), texto });
   let pausadoMock = false;
-  const cfg = { tema: "escuro", coordenadas: "topo" };
+  const cfg = { tema: "escuro", coordenadas: "topo", janela: "", checar_janela: true, teclado: true, atraso: 3, velocidade: 1.0, pausa_loop: 1.0 };
   const estado = (e) => emitir({ tipo: "estado", estado: e });
   const unico = (base) => {
     let n = base, i = 2;
@@ -56,7 +56,7 @@ export function criarMock() {
     mock: true,
     scripts: () => pronto(scripts.map((s) => ({ ...s }))),
     jogo: () => pronto({ nome: "Caramel" }),
-    versao: () => pronto("0.1.4 (prévia)"),
+    versao: () => pronto("0.16.0 (prévia)"),
     atalhos: () => pronto({ pausar: "F8", parar: "F9", gravar: "F10", reproduzir: "F11" }),
     gravar(nome) {
       estado("gravando");

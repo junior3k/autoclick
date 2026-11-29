@@ -8,7 +8,8 @@
 name: publicar
 on:
   push:
-    tags: ["v*"]
+    # Linha do Python: até a 0.15.x. A partir da 0.16.0 quem publica é o Rust (publicar-rust.yml).
+    tags: ["v0.[0-9].*", "v0.1[0-5].*"]
   workflow_dispatch:
     inputs:
       tag:

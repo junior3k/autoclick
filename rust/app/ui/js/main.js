@@ -82,3 +82,15 @@ async function iniciar() {
   document.documentElement.dataset.pronto = "1";
 }
 iniciar();
+
+// É um aplicativo, não uma página: sem o menu do navegador (Voltar, Atualizar, Imprimir…) nem seus atalhos.
+// Campos de texto mantêm o menu para copiar e colar.
+document.addEventListener("contextmenu", (e) => {
+  if (!e.target.closest("input, textarea, [contenteditable]")) e.preventDefault();
+});
+document.addEventListener("keydown", (e) => {
+  const ctrl = e.ctrlKey || e.metaKey;
+  if (e.key === "F5" || (ctrl && ["r", "p", "s", "u", "f", "g"].includes(e.key.toLowerCase())) || (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight"))) {
+    e.preventDefault();
+  }
+});

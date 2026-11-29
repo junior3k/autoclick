@@ -3,7 +3,6 @@
 
 use crate::teclas::estendida;
 use crate::trajeto::{absoluta, pontos_suaves};
-use std::ffi::c_void;
 use std::time::Duration;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
 use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
@@ -23,6 +22,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 
 pub type Regiao = (i64, i64, i64, i64);
+/// Identificador de janela (o número do HWND); evita expor ponteiros crus na interface pública.
+pub type Janela = isize;
 
 // --------------------------------------------------------------------------- //
 // Cursor e tela
@@ -164,7 +165,8 @@ pub fn titulo_ativo() -> Option<String> {
 }
 
 /// Área CLIENTE (sem bordas) em coordenadas de tela; `None` se minimizada ou sem tamanho.
-pub fn retangulo_janela(h: HWND) -> Option<Regiao> {
+pub fn retangulo_janela(janela: Janela) -> Option<Regiao> {
+    let h = janela as HWND;
     unsafe {
         if IsIconic(h) != 0 {
             return None;
@@ -199,20 +201,20 @@ unsafe extern "system" fn ao_enumerar(h: HWND, lp: LPARAM) -> i32 {
         return 1;
     }
     let prio = if t == b.alvo { 0 } else if t.starts_with(&b.alvo) { 1 } else { 2 };
-    let area = retangulo_janela(h).map_or(0, |r| r.2 * r.3);
+    let area = retangulo_janela(h as Janela).map_or(0, |r| r.2 * r.3);
     b.achados.push((prio, -area, h as isize));
     1
 }
 
 /// Janela visível cujo título contém `titulo` (sem diferenciar maiúsculas). Prefere igual >
 /// começa com > contém, e a maior. Ignora o próprio console.
-pub fn achar_janela(titulo: &str) -> Option<HWND> {
+pub fn achar_janela(titulo: &str) -> Option<Janela> {
     if titulo.is_empty() {
         return None;
     }
     let mut b = Busca { alvo: titulo.to_lowercase(), console: unsafe { GetConsoleWindow() }, achados: vec![] };
     unsafe { EnumWindows(Some(ao_enumerar), &mut b as *mut Busca as LPARAM) };
-    b.achados.into_iter().min().map(|(_, _, h)| h as *mut c_void)
+    b.achados.into_iter().min().map(|(_, _, h)| h)
 }
 
 pub fn rect_da_janela(titulo: &str) -> Option<Regiao> {
@@ -225,7 +227,8 @@ pub fn janela_ativa(titulo: &str) -> bool {
 }
 
 /// Traz a janela para o primeiro plano; `true` se ficou em foco.
-pub fn focar(h: HWND) -> bool {
+pub fn focar(janela: Janela) -> bool {
+    let h = janela as HWND;
     unsafe {
         let atual = GetForegroundWindow();
         if atual == h {
@@ -250,7 +253,7 @@ pub fn focar(h: HWND) -> bool {
 /// Traz para frente a janela que está sob o ponto.
 pub fn focar_sob_ponto(x: i64, y: i64) -> bool {
     let h = unsafe { WindowFromPoint(POINT { x: x as i32, y: y as i32 }) };
-    !h.is_null() && focar(raiz(h))
+    !h.is_null() && focar(raiz(h) as Janela)
 }
 
 // --------------------------------------------------------------------------- //

@@ -210,6 +210,4 @@ finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-Write-Output "Script finalizado. Fechando em 5 segundos..."
-Start-Sleep -Seconds 5
 Read-Host "Pressione Enter para sair"

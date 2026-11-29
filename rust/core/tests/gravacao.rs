@@ -174,7 +174,7 @@ fn gerar_regras_igual_ao_python() {
         }
         let eventos = c["eventos"].as_array().unwrap();
         let linhas = gerar_regras(eventos, &arq, c["sobrescrever"].as_bool().unwrap(), c["janela"].as_str()).unwrap();
-        let linhas: Vec<String> = linhas.join("\n").replace(&d.display().to_string(), "<tmp>").lines().map(String::from).collect();
+        let linhas: Vec<String> = linhas.join("\n").replace(&d.display().to_string(), "<tmp>").replace('\\', "/").lines().map(String::from).collect();
         let esp: Vec<&str> = c["log"].as_array().unwrap().iter().map(|s| s.as_str().unwrap()).collect();
         assert_eq!(linhas, esp, "{nome}: mensagens");
         assert_eq!(fs::read_to_string(&arq).unwrap(), c["texto"].as_str().unwrap(), "{nome}: arquivo");

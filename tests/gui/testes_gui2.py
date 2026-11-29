@@ -42,7 +42,9 @@ h = DA.agregar_historico([{"fim": "2026-11-22T10:00:00", "total_acoes": 5, "part
 check("histórico agregado", h["acoes"] == 8 and h["partidas"] == 2 and h["falhas"] == 2 and h["por_dia"][-1] == ("11/22", 5) and h["por_dia"][-3] == ("11/20", 3), str(h))
 check("duração formatada", DA.formatar_duracao(59) == "59s" and DA.formatar_duracao(125) == "2m05s" and DA.formatar_duracao(3700) == "1h01m")
 check("comando pytesseract", DA.comando_instalar_pytesseract()[0] in ("uv", sys.executable) or "python" in DA.comando_instalar_pytesseract()[0])
-check("winget só no Windows", DA.comando_instalar_tesseract() is None)
+import shutil as _sh
+_esperado_winget = sys.platform == "win32" and bool(_sh.which("winget"))
+check("winget só no Windows (e se existir)", (DA.comando_instalar_tesseract() is not None) == _esperado_winget)
 
 print("2) Janela: páginas, histórico, ajuda")
 g = Geral(tema="escuro"); app = App(g, os.getcwd()); r = app.raiz

@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - name: Dependências
-        run: pip install mss numpy opencv-python-headless pyright
+        run: pip install mss numpy opencv-python-headless pillow pyright
       - name: Tipos (pyright)
         run: pyright --pythonplatform Windows autoclick tools
       - name: Núcleo

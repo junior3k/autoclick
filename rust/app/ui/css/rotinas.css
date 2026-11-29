@@ -12,5 +12,6 @@ tr.sel-linha td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
 .chip{display:flex;align-items:center;gap:5px;color:var(--suave)}
 .btn.leve{background:transparent}
 .grupo-btn{display:flex;gap:12px}
-.previa{line-height:1.7;color:var(--suave);max-height:220px;overflow:auto;font-variant-numeric:tabular-nums}
+.previa{line-height:1.7;color:var(--suave);max-height:260px;overflow:auto;font-variant-numeric:tabular-nums}
+.resumo-previa{margin-top:6px;padding-top:8px;border-top:1px solid var(--linha);color:var(--mudo)}
 .alerta{color:var(--aviso)}

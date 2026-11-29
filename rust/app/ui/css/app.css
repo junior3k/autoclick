@@ -1,5 +1,5 @@
 /* Estrutura geral: menu lateral, barra superior, página e console. */
-*{box-sizing:border-box}
+*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:var(--botao) transparent}
 html,body{height:100%;margin:0}
 body{font-family:Inter,"Segoe UI",system-ui,sans-serif;font-size:13px;background:var(--bg);color:var(--texto);overflow:hidden}
 button,input,select{font:inherit;color:inherit}
@@ -33,7 +33,6 @@ svg.i{width:1em;height:1em;fill:currentColor;vertical-align:-.12em;flex:none}
 .coord{display:flex;align-items:center;gap:10px;padding:4px 12px;background:var(--campo);border:1px solid var(--borda);font-size:12px;white-space:nowrap}
 .topo .coord{margin-left:auto}
 .console-barra .coord{margin-left:auto;margin-right:16px;padding:0 10px;background:transparent}
-.console-barra .coord b{color:var(--texto)}
 .coord .rot{color:var(--mudo)}
 .coord .par{display:flex;gap:5px;align-items:baseline}
 .coord i{font-style:normal;color:var(--mudo);font-size:11px}

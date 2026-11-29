@@ -56,7 +56,7 @@ export function criarMock() {
     mock: true,
     scripts: () => pronto(scripts.map((s) => ({ ...s }))),
     jogo: () => pronto({ nome: "Caramel" }),
-    versao: () => pronto("0.1.0 (prévia)"),
+    versao: () => pronto("0.1.3 (prévia)"),
     atalhos: () => pronto({ pausar: "F8", parar: "F9", gravar: "F10", reproduzir: "F11" }),
     gravar(nome) {
       estado("gravando");

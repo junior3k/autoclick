@@ -4,6 +4,17 @@ import { h, icone, tempo } from "../util.js";
 
 const mm = (t) => `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 
+// Mostra só a primeira volta e resume as outras ("repete a cada 12 s, sem parar"): a lista inteira só repete o mesmo.
+function resumirPrevia(linhas, voltas) {
+  const marcas = linhas.map(([, x], i) => (x.startsWith("— volta") ? i : -1)).filter((i) => i >= 0);
+  if (marcas.length < 2) return { linhas, resumo: null };
+  const periodo = Math.round(linhas[marcas[1]][0] - linhas[marcas[0]][0]);
+  const resumo = voltas === 0
+    ? `Depois repete a cada ${tempo(periodo)}, sem parar.`
+    : `Repete ${voltas} ${voltas === 1 ? "vez" : "vezes"} no total, a cada ${tempo(periodo)}.`;
+  return { linhas: linhas.slice(0, marcas[1]), resumo };
+}
+
 export async function montar(raiz) {
   let rot = await api.rotina();
   const scripts = (await api.scripts()).map((s) => s.nome);
@@ -104,9 +115,12 @@ export async function montar(raiz) {
         h("button", { class: "btn", "aria-label": "Mover para baixo", disabled: !parado() || sel < 0 || sel >= rot.itens.length - 1, onclick: () => mover(1) }, "↓")),
       h("div", { class: "cartao col" },
         h("b", {}, "O que vai acontecer"),
-        previa.length
-          ? h("div", { class: "previa" }, previa.map(([t, x]) => h("div", {}, h("span", { class: "mudo" }, mm(t)), " ", x)))
-          : h("div", { class: "mudo" }, "Nada a mostrar ainda.")),
+        previa.length ? (() => {
+          const { linhas, resumo } = resumirPrevia(previa, voltas);
+          return h("div", { class: "previa" },
+            linhas.map(([t, x]) => h("div", {}, h("span", { class: "mudo" }, mm(t)), " ", x)),
+            resumo && h("div", { class: "resumo-previa" }, resumo));
+        })() : h("div", { class: "mudo" }, "Nada a mostrar ainda.")),
       problemas.map((p) => h("div", { class: "alerta" }, "⚠ ", p)));
     raiz.replaceChildren(pg);
   }

@@ -172,11 +172,11 @@ def rodar(caso: dict[str, Any]) -> dict[str, Any]:
                         super().__init__()
                         self.premidas = {}
 
-                    def varrer(self, ag):
-                        r = super().varrer(ag)
+                    def varrer(self, agora):
+                        r = super().varrer(agora)
                         if parar():
                             for vk in caso["premidas_no_fim"]:
-                                self.premidas.setdefault(vk, ag)
+                                self.premidas.setdefault(vk, agora)
                         return r
                 G.MonitorTeclado = Mon2
             with contextlib.redirect_stdout(saida):

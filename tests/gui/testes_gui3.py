@@ -118,8 +118,9 @@ os.makedirs("logs", exist_ok=True); open("logs/autoclick.log", "w").write("linha
 destino = f"{tmp}/meu_relatorio.zip"; FD.asksaveasfilename = lambda *a, **k: destino
 ctl.salvar_relatorio()
 check("relatório salvo", os.path.isfile(destino) and "salvo" in ctl.lbl.cget("text"), ctl.lbl.cget("text"))
-import zipfile; z = zipfile.ZipFile(destino)
-check("relatório com log e sem segredos", "autoclick.log" in z.namelist() and "webhook" not in z.read("config.json").decode())
+import zipfile
+with zipfile.ZipFile(destino) as z:  # fechar antes de apagar: o Windows não apaga arquivo aberto
+    check("relatório com log e sem segredos", "autoclick.log" in z.namelist() and "webhook" not in z.read("config.json").decode())
 FD.asksaveasfilename = lambda *a, **k: ""; os.remove(destino); ctl.salvar_relatorio()
 check("cancelar não cria arquivo", not os.path.exists(destino))
 check("não há mais botão de enviar", not hasattr(ctl, "enviar_relatorio"))

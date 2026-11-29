@@ -5,6 +5,7 @@ edition = "2021"
 
 [dependencies]
 autoclick-core = { path = "../core" }
+serde_json = { version = "1", features = ["preserve_order"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = [

@@ -113,6 +113,7 @@ name = "autoclick-win"
 version = "1.0.0"
 dependencies = [
  "autoclick-core",
+ "serde_json",
  "windows-sys 0.59.0",
 ]
 

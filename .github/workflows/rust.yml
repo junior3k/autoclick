@@ -24,7 +24,12 @@ jobs:
       - run: cargo test --workspace
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo build -p autoclick-app --release
+      - id: v
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path app/Cargo.toml -Pattern '^version = "(.*)"').Matches[0].Groups[1].Value
+          "versao=$v" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@v4
         with:
-          name: autoclick-rust-exe
+          name: autoclick-rust-${{ steps.v.outputs.versao }}
           path: rust/target/release/autoclick-app.exe

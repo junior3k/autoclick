@@ -70,6 +70,7 @@ async function iniciar() {
   const atalhos = await api.atalhos();
   topo(atalhos);
   ligarMouse();
+  api.versao().then((v) => { q("#versao").textContent = `v${v}`; });
   aplicarConfig(await api.config());
   aoMudar(() => { pintarEstado(); pintarConsole(); });
   await api.aoEvento(aplicar);

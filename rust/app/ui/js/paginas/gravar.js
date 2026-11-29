@@ -90,6 +90,7 @@ export async function montar(raiz) {
   }
 
   function desenhar() {
+    if (!alvo && scripts.length) alvo = scripts[0].nome;
     const gravando = estado.atual === "gravando";
     const pg = h("div", { class: "pg" },
       h("div", { class: "cab" },
@@ -110,10 +111,13 @@ export async function montar(raiz) {
         h("div", { class: "ajuda" },
           h("b", {}, alvo ? `Gravando em: ${alvo}` : "Crie um script para gravar"),
           h("div", { class: "mudo" }, `Aperte ${atalhos.parar} para terminar. Já tem gravação neste nome? Pedimos confirmação antes de substituir.`)),
-        h("select", { class: "sel", "aria-label": "Script", disabled: !parado(),
-          onchange: async (e) => { if (e.target.value === NOVO) { if (!(await novo())) desenhar(); } else { alvo = e.target.value; desenhar(); } } },
-          scripts.map((s) => h("option", { value: s.nome, selected: s.nome === alvo }, s.nome)),
-          h("option", { value: NOVO }, "+ Novo script…"))),
+        // Sem scripts a lista só teria "+ Novo script…" (escolher o que já está escolhido não dispara nada): vira botão.
+        scripts.length
+          ? h("select", { class: "sel", "aria-label": "Script", disabled: !parado(),
+              onchange: async (e) => { if (e.target.value === NOVO) { if (!(await novo())) desenhar(); } else { alvo = e.target.value; desenhar(); } } },
+              scripts.map((s) => h("option", { value: s.nome, selected: s.nome === alvo }, s.nome)),
+              h("option", { value: NOVO }, "+ Novo script…"))
+          : h("button", { class: "btn", disabled: !parado(), onclick: () => novo() }, "+ Novo script…")),
       h("div", { class: "mudo titulo-lista" }, "Seus scripts"),
       h("div", { class: "lista" },
         scripts.length ? scripts.map(linha) : h("div", { class: "vazio" }, "Nenhum script ainda. Grave o primeiro ou importe um arquivo."),

@@ -5,7 +5,7 @@ use autoclick_core::gravacao::{gravar, Params};
 use autoclick_core::reproducao::{reproduzir as reproduzir_dados, Opcoes};
 use autoclick_core::rotina_exec::{executar_arquivo, Opcoes as OpcoesRotina};
 use autoclick_core::som::Som;
-use autoclick_core::{config_gui, jogos, py, rotina, scripts};
+use autoclick_core::{config_gui, historico, jogos, pastas, py, rotina, scripts};
 use autoclick_win::controle::{Controle, Fase};
 use autoclick_win::mundo::{salvar_gravacao, Config, Sistema};
 use serde::Serialize;
@@ -16,6 +16,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
+
+/// Para onde e como gravar a sessão no histórico quando a função terminar.
+pub struct Registro {
+    arq: PathBuf,
+    modo: &'static str,
+    jogo: String,
+}
 
 pub struct Estado {
     /// Pasta onde ficam `jogos/`, `rotina.json` e `gravacoes/` do jogo "geral".
@@ -33,23 +40,29 @@ pub struct Estado {
 impl Estado {
     pub fn novo() -> Self {
         let base = std::env::current_exe().ok().and_then(|p| p.parent().map(PathBuf::from)).unwrap_or_default();
+        pastas::migrar(&base); // arquivos soltos da raiz → config/ e jogos/geral/
         Estado { base, slug: Mutex::new(jogos::slug_ativo()), pendentes: Mutex::new(vec![]), ctl: Arc::new(Controle::default()), coord: Arc::new(AtomicBool::new(false)), selecao: Mutex::new((String::new(), "uma".into(), 1)) }
     }
 
     fn config_json(&self) -> PathBuf {
-        self.base.join("autoclick_gui.json")
+        pastas::config_json(&self.base)
     }
 
     pub fn atualizar_coord(&self) {
         let cfg = config_gui::ler(&self.config_json());
-        self.coord.store(config_gui::texto(&cfg, "coordenadas", "topo") != "oculto", Ordering::Relaxed);
+        self.coord.store(config_gui::texto(&cfg, "coordenadas", "rodape") != "oculto", Ordering::Relaxed);
     }
 
     /// Passa as teclas de atalho escolhidas (ou F8/F9) para o vigia e para o gravador.
     pub fn atualizar_atalhos(&self) {
-        use autoclick_win::teclas::vk_de_f;
+        use autoclick_win::teclas::vk_de_nome;
         let cfg = config_gui::ler(&self.config_json());
-        self.ctl.definir_atalhos(config_gui::ATALHOS.map(|(q, _, padrao, _)| vk_de_f(config_gui::atalho(&cfg, q)).or_else(|| vk_de_f(padrao)).unwrap_or(0)));
+        self.ctl.definir_atalhos(config_gui::ATALHOS.map(|(q, _, padrao, _)| vk_de_nome(config_gui::atalho(&cfg, q)).or_else(|| vk_de_nome(padrao)).unwrap_or(0)));
+    }
+
+    fn registro(&self, modo: &'static str) -> Registro {
+        let jogo = self.slug.lock().map(|s| s.clone()).unwrap_or_default();
+        Registro { arq: historico::arquivo(&self.base), modo, jogo: if jogo.is_empty() { jogos::GERAL.into() } else { jogo } }
     }
 
     fn raiz(&self) -> PathBuf {
@@ -59,7 +72,7 @@ impl Estado {
     fn rotina_json(&self) -> PathBuf {
         let slug = self.slug.lock().map(|s| s.clone()).unwrap_or_default();
         if slug.is_empty() || slug == jogos::GERAL {
-            self.base.join("rotina.json")
+            pastas::rotina_geral(&self.base)
         } else {
             jogos::pasta_do(&slug, &self.raiz()).join("rotina.json")
         }
@@ -214,14 +227,30 @@ fn ajustes(e: &Estado) -> Ajustes {
 }
 
 /// Roda `tarefa` numa thread, avisando a tela quando começa e quando termina.
-fn em_segundo_plano(app: &AppHandle, ctl: &Arc<Controle>, fase: Fase, tarefa: impl FnOnce() + Send + 'static) -> Result<(), String> {
+/// Roda a função em outra thread e, ao terminar, registra a sessão no histórico. A tarefa devolve
+/// `Ok(Some(n))` com o nº de ações (gravação), `Ok(None)` para usar os cliques contados, ou `Err(motivo)`.
+fn em_segundo_plano(app: &AppHandle, ctl: &Arc<Controle>, fase: Fase, reg: Registro, tarefa: impl FnOnce() -> Result<Option<i64>, String> + Send + 'static) -> Result<(), String> {
     if !ctl.comecar(fase) {
         return Err("Já há uma gravação ou reprodução em andamento.".into());
     }
     emitir_estado(app, ctl);
     let (app, ctl) = (app.clone(), ctl.clone());
     std::thread::spawn(move || {
-        tarefa();
+        let t0 = std::time::Instant::now();
+        let r = tarefa();
+        let motivo = match &r {
+            Err(x) => format!("erro: {x}"),
+            Ok(_) if ctl.parar_pedido() => "parado".to_string(),
+            Ok(_) => "concluído".to_string(),
+        };
+        let acoes = match r {
+            Ok(Some(n)) => n,
+            _ => ctl.acoes(),
+        };
+        let s = historico::Sessao { modo: reg.modo, motivo: &motivo, jogo: &reg.jogo, segundos: t0.elapsed().as_secs_f64(), acoes };
+        if let Err(x) = historico::registrar(&reg.arq, &s) {
+            avisar(&app, &format!("⚠ Não consegui gravar o histórico: {x}"));
+        }
         ctl.terminar();
         emitir_estado(&app, &ctl);
     });
@@ -239,14 +268,19 @@ pub fn gravar_iniciar(app: AppHandle, e: State<Estado>, nome: String) -> Result<
     let n_pngs = std::fs::read_dir(&cfg.pasta).map_or(0, |d| d.flatten().filter(|f| f.path().extension().is_some_and(|x| x == "png")).count());
     let ctl = e.ctl.clone();
     let app2 = app.clone();
-    em_segundo_plano(&app, &ctl.clone(), Fase::Gravando, move || {
+    let reg = e.registro("gravar");
+    em_segundo_plano(&app, &ctl.clone(), Fase::Gravando, reg, move || {
         scripts::copia_de_seguranca(&destino);
         let p = Params { arquivo: destino.display().to_string(), pasta: cfg.pasta.clone(), n_pngs, atraso, janela: cfg.janela.clone(), teclado: cfg.teclas, ..Params::default() };
         let mut sis = sistema(&app2, &ctl, cfg);
         let dados = gravar(&p, &mut sis);
+        let n = dados.get("eventos").and_then(Value::as_array).map_or(0, |v| v.iter().filter(|ev| ev.get("tipo").and_then(Value::as_str) != Some("tecla")).count() as i64);
         match salvar_gravacao(&destino, dados) {
-            Ok(()) => {}
-            Err(x) => avisar(&app2, &format!("✖ Não consegui salvar a gravação: {x}")),
+            Ok(()) => Ok(Some(n)),
+            Err(x) => {
+                avisar(&app2, &format!("✖ Não consegui salvar a gravação: {x}"));
+                Err(format!("não salvou: {x}"))
+            }
         }
     })
 }
@@ -267,6 +301,19 @@ pub fn som_ouvir(e: State<Estado>, evento: String) -> Result<(), String> {
 pub async fn som_escolher_arquivo(app: AppHandle) -> Result<Option<String>, String> {
     let Some(f) = app.dialog().file().add_filter("Som (.wav)", &["wav"]).blocking_pick_file() else { return Ok(None) };
     Ok(f.into_path().ok().map(|p| p.display().to_string()))
+}
+
+/// Botão "Mudar" de um atalho: espera a próxima tecla apertada e devolve o nome dela
+/// (nada se apertou Esc ou demorou). Enquanto espera, os atalhos globais ficam parados.
+#[tauri::command]
+pub async fn atalho_capturar(e: State<'_, Estado>) -> Result<Option<String>, String> {
+    let ctl = e.ctl.clone();
+    ctl.capturando.store(true, Ordering::Relaxed);
+    let r = tauri::async_runtime::spawn_blocking(|| autoclick_win::sistema::capturar_tecla(10)).await.map_err(|x| x.to_string());
+    // Folga: a tecla escolhida ainda está apertada e não pode disparar o atalho recém-criado.
+    let _ = tauri::async_runtime::spawn_blocking(|| std::thread::sleep(std::time::Duration::from_millis(250))).await;
+    ctl.capturando.store(false, Ordering::Relaxed);
+    r
 }
 
 /// A página Gravar avisa o que está marcado, para F10 (gravar) e F11 (reproduzir) agirem nisso.
@@ -296,7 +343,8 @@ pub fn reproduzir(app: AppHandle, e: State<Estado>, nome: String, modo: String, 
     let Ajustes { cfg, atraso, pausa_loop } = ajustes(&e);
     let ctl = e.ctl.clone();
     let app2 = app.clone();
-    em_segundo_plano(&app, &ctl.clone(), Fase::Reproduzindo, move || {
+    let reg = e.registro("reproduzir");
+    em_segundo_plano(&app, &ctl.clone(), Fase::Reproduzindo, reg, move || {
         let op = Opcoes {
             velocidade: cfg.velocidade,
             atraso,
@@ -312,8 +360,13 @@ pub fn reproduzir(app: AppHandle, e: State<Estado>, nome: String, modo: String, 
             nome_parar: cfg.nome_parar.clone(),
         };
         let mut sis = sistema(&app2, &ctl, cfg);
-        if let Err(x) = reproduzir_dados(&dados, &op, &mut sis) {
-            avisar(&app2, &format!("✖ {x}"));
+        match reproduzir_dados(&dados, &op, &mut sis) {
+            Ok(rotina::Resultado::Falhou) => Err("falhou".into()),
+            Ok(_) => Ok(None),
+            Err(x) => {
+                avisar(&app2, &format!("✖ {x}"));
+                Err(x)
+            }
         }
     })
 }
@@ -338,13 +391,48 @@ pub fn rotina_iniciar(app: AppHandle, e: State<Estado>) -> Result<(), String> {
     let Ajustes { cfg, atraso, .. } = ajustes(&e);
     let ctl = e.ctl.clone();
     let app2 = app.clone();
-    em_segundo_plano(&app, &ctl.clone(), Fase::Reproduzindo, move || {
+    let reg = e.registro("rotina");
+    em_segundo_plano(&app, &ctl.clone(), Fase::Reproduzindo, reg, move || {
         let op = OpcoesRotina { atraso, janela: cfg.janela.clone(), checar_janela: cfg.checar_janela, espera_janela: cfg.espera_janela };
         let mut sis = sistema(&app2, &ctl, cfg);
-        if let Err(x) = executar_arquivo(&arq, &op, &mut sis) {
-            avisar(&app2, &format!("✖ {x}"));
+        match executar_arquivo(&arq, &op, &mut sis) {
+            Ok(rotina::Resultado::Falhou) => Err("falhou".into()),
+            Ok(_) => Ok(None),
+            Err(x) => {
+                avisar(&app2, &format!("✖ {x}"));
+                Err(x)
+            }
         }
     })
+}
+
+/// Página Histórico: sessões (as mais novas primeiro) e os totais dos últimos 7 dias.
+#[tauri::command]
+pub fn historico_obter(e: State<Estado>) -> Value {
+    let todas = historico::ler(&historico::arquivo(&e.base));
+    let a = historico::agregar(&todas, 7, None);
+    let recentes: Vec<Value> = todas.iter().rev().take(200).map(|s| Value::Object(s.clone())).collect();
+    json!({
+        "totais": {"sessoes": a.sessoes, "acoes": a.acoes, "partidas": a.partidas, "falhas": a.falhas, "segundos": a.segundos},
+        "por_dia": a.por_dia,
+        "sessoes": recentes,
+    })
+}
+
+/// Exporta todas as sessões em CSV (devolve o caminho, ou nada se cancelou).
+#[tauri::command]
+pub async fn historico_exportar(app: AppHandle, e: State<'_, Estado>) -> Result<Option<String>, String> {
+    let Some(f) = app.dialog().file().add_filter("Planilha (.csv)", &["csv"]).set_file_name("historico.csv").blocking_save_file() else { return Ok(None) };
+    let caminho = f.into_path().map_err(|x| x.to_string())?;
+    let texto = historico::csv(&historico::ler(&historico::arquivo(&e.base)));
+    // BOM para o Excel reconhecer os acentos.
+    std::fs::write(&caminho, format!("\u{feff}{texto}")).map_err(|x| x.to_string())?;
+    Ok(Some(caminho.display().to_string()))
+}
+
+#[tauri::command]
+pub fn historico_limpar(e: State<Estado>) -> Result<(), String> {
+    historico::limpar(&historico::arquivo(&e.base)).map_err(|x| x.to_string())
 }
 
 /// Teclas globais em qualquer janela (consulta o estado das teclas): parar, pausar/continuar e,
@@ -355,6 +443,10 @@ pub fn vigiar_atalhos(app: AppHandle, ctl: Arc<Controle>) {
         let mut antes = [false; 4];
         loop {
             let vks = ctl.atalhos();
+            if ctl.capturando.load(Ordering::Relaxed) {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                continue;
+            }
             let agora: [bool; 4] = std::array::from_fn(|i| tecla_pressionada(vks[i]));
             let novo = |i: usize| agora[i] && !antes[i];
             if novo(1) {

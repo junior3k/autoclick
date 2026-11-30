@@ -4,6 +4,7 @@
 //! (`rotina.json`, `botoes.json`, `jogo.json`...) e se comporta do mesmo jeito.
 //! Nada toca no mouse, na tela ou na janela: isso fica nos outros crates.
 
+pub mod historico;
 pub mod jogos;
 pub mod config_gui;
 pub mod gravacao;
@@ -11,6 +12,7 @@ pub mod py;
 pub mod regras;
 pub mod reproducao;
 pub mod rotina_exec;
+pub mod pastas;
 pub mod scripts;
 pub mod som;
 pub mod rotina;

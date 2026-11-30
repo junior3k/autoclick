@@ -44,7 +44,8 @@ fn atalhos_validos_e_sem_repeticao() {
     let arq = d.join("autoclick_gui.json");
     assert_eq!(atalho(&ler(&arq), "pausar"), "F8");
     assert_eq!(atalho(&ler(&arq), "parar"), "F9");
-    assert!(definir(&arq, "atalho_parar", json!("F13")).is_err());
+    assert!(definir(&arq, "atalho_parar", json!("")).is_err());
+    assert!(definir(&arq, "atalho_parar", json!(5)).is_err());
     assert!(definir(&arq, "atalho_parar", json!("F8")).is_err(), "F8 já é Pausar");
     let c = definir(&arq, "atalho_parar", json!("F6")).unwrap();
     assert_eq!(atalho(&c, "parar"), "F6");

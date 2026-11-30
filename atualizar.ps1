@@ -213,6 +213,15 @@ try {
     Write-Host '  git push origin main'
     Write-Host "  (quando o CI ficar verde)  git tag v$vNova ; git push origin v$vNova"
 }
+catch {
+    # Mostra o erro aqui para a janela não fechar antes de você lê-lo.
+    Write-Host ''
+    Write-Host ("ERRO: {0}" -f $_.Exception.Message) -ForegroundColor Red
+    if ($_.InvocationInfo.PositionMessage) { Write-Host $_.InvocationInfo.PositionMessage -ForegroundColor DarkRed }
+}
 finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    # Vale também para erro e para -Simular (return): a janela só fecha quando você mandar.
+    Write-Host ''
+    Read-Host "Pressione Enter para sair"
 }

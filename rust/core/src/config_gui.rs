@@ -12,10 +12,9 @@ enum Tipo {
     Inteiro(i64, i64),
     Real(f64, f64),
     Texto(usize),
+    /// Nome de tecla ("F8", "A", "Espaço"…): texto não vazio. Quem sabe se a tecla existe é o `win`.
+    Tecla,
 }
-
-/// Teclas que podem ser atalho global (F1 a F12).
-pub const TECLAS_F: [&str; 12] = ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"];
 
 /// Os quatro atalhos globais: (nome, chave no arquivo, padrão, como aparece nas mensagens).
 pub const ATALHOS: [(&str, &str, &str, &str); 4] = [
@@ -35,7 +34,7 @@ fn tipo_de(chave: &str) -> Option<Tipo> {
     Some(match chave {
         "tema" => Tipo::Opcoes(&["escuro", "claro"]),
         "coordenadas" => Tipo::Opcoes(&["topo", "rodape", "oculto"]),
-        "atalho_pausar" | "atalho_parar" | "atalho_gravar" | "atalho_reproduzir" => Tipo::Opcoes(&TECLAS_F),
+        "atalho_pausar" | "atalho_parar" | "atalho_gravar" | "atalho_reproduzir" => Tipo::Tecla,
         "janela" => Tipo::Texto(200),
         "som_volta" | "som_gravacao" | "som_reproducao" | "som_contagem" => Tipo::Bool,
         "som_tipo" => Tipo::Opcoes(&["sino", "gota", "marimba", "discreto", "arquivo"]),
@@ -56,6 +55,7 @@ fn valido(chave: &str, valor: &Value) -> bool {
         Some(Tipo::Inteiro(a, b)) => valor.as_i64().is_some_and(|n| (a..=b).contains(&n)),
         Some(Tipo::Real(a, b)) => valor.as_f64().is_some_and(|n| n.is_finite() && n >= a && n <= b),
         Some(Tipo::Texto(max)) => valor.as_str().is_some_and(|t| t.chars().count() <= max),
+        Some(Tipo::Tecla) => valor.as_str().is_some_and(|t| !t.trim().is_empty() && t.chars().count() <= 20),
         None => false,
     }
 }

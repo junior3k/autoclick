@@ -2,6 +2,17 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.21.0
+- Página Histórico: totais (sessões, ações, partidas, tempo ativo, falhas), gráfico de ações dos últimos 7 dias e a lista das sessões, com Atualizar, Exportar CSV e Limpar histórico.
+- Cada gravação, reprodução e rotina agora é registrada em `historico/sessoes.jsonl` (mesmo arquivo e campos do Python; o histórico antigo continua aparecendo). Partidas ficam em 0 até a visão voltar.
+
+## 0.20.0
+- Configurações no layout do canvas: abas Geral, Gravação, Atalhos, Avisos e sons, Jogos e Manutenção. Dois botões no canto alternam entre as abas (padrão) e a lista de uma coluna; o app lembra a escolha.
+- Atalhos: botão "Mudar" (aperte qualquer tecla; Esc cancela) e "Padrão", como no Python. Enquanto escolhe, os atalhos globais ficam parados.
+- Chaves de liga/desliga menores e arredondadas.
+- A janela abre no tamanho mínimo (960x640) e as coordenadas do mouse ficam no rodapé por padrão.
+- Arquivos organizados: `config/autoclick_gui.json` e `jogos/geral/` (rotina.json e gravacoes/). Os arquivos soltos de versões antigas são movidos sozinhos na primeira abertura, sem sobrescrever nada.
+
 ## 0.19.0
 - Atalhos globais de Gravar (F10) e Reproduzir (F11): agem no script marcado na página Gravar, no modo escolhido lá; apertar de novo termina. Todas as quatro teclas (Gravar, Reproduzir, Pausar, Parar) são configuráveis e não podem repetir.
 - Sons como no Python: avisos de gravação, reprodução/rotinas, fim de volta e contagem; estilos Sino, Gota, Marimba, Discreto ou seu próprio arquivo .wav; volume e botões "Ouvir" em Configurações.

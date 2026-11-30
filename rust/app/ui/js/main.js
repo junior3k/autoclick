@@ -1,3 +1,4 @@
+import { mostrarNovidades } from "./novidades.js";
 import { api } from "./api.js";
 import { estado, aoMudar, aplicar } from "./estado.js";
 import { aplicarConfig, ligarMouse } from "./config.js";
@@ -10,7 +11,7 @@ const PAGINAS = {
   botoes: { titulo: "Botões" },
   historico: { titulo: "Histórico", modulo: () => import("./paginas/historico.js") },
   config: { titulo: "Configurações", modulo: () => import("./paginas/config.js") },
-  ajuda: { titulo: "Ajuda" },
+  ajuda: { titulo: "Ajuda", modulo: () => import("./paginas/ajuda.js") },
 };
 const NOMES_ESTADO = { parado: "Parado", gravando: "Gravando", reproduzindo: "Reproduzindo", pausado: "Pausado" };
 
@@ -89,6 +90,13 @@ async function iniciar() {
   pintarEstado(); pintarConsole();
   await ir(location.hash.slice(1) || "gravar");
   document.documentElement.dataset.pronto = "1";
+  // Avisa a versão antiga (se foi ela que nos abriu) e mostra "O que mudou" uma única vez.
+  api.pronto().catch(() => {});
+  api.novidades().then((n) => { if (n) mostrarNovidades(n); }).catch(() => {});
+  // Procura atualização em segundo plano; só avisa no console, nunca instala sozinho.
+  if ((await api.config()).atualizar_ao_abrir !== false) {
+    api.atualizacaoVerificar().then((o) => { if (o.nova) logLocal(`⬆ Versão ${o.versao} disponível (Configurações › Manutenção).`); }).catch(() => {});
+  }
 }
 iniciar();
 

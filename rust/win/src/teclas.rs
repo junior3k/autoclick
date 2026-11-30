@@ -37,6 +37,62 @@ pub fn vk_de_nome(nome: &str) -> Option<i64> {
     (0x08..=0xFEi64).find(|&vk| !proibida_como_atalho(vk) && !nome_tecla(vk).starts_with("VK_") && nome_tecla(vk) == n)
 }
 
+pub const MOD_CTRL: i64 = 1 << 16;
+pub const MOD_ALT: i64 = 1 << 17;
+pub const MOD_SHIFT: i64 = 1 << 18;
+
+/// Atalho empacotado num número: tecla nos 16 bits de baixo, modificadores acima.
+pub fn vk_de(atalho: i64) -> i64 {
+    atalho & 0xFFFF
+}
+
+/// Atalho em texto ("Ctrl+Shift+G", "F9") para o número empacotado. `None` se a tecla final não existe.
+pub fn empacotar_texto(texto: &str) -> Option<i64> {
+    let c = autoclick_core::atalho::ler(texto)?;
+    let vk = vk_de_nome(&c.tecla)?;
+    Some(vk | if c.ctrl { MOD_CTRL } else { 0 } | if c.alt { MOD_ALT } else { 0 } | if c.shift { MOD_SHIFT } else { 0 })
+}
+
+/// Texto do atalho a partir das teclas apertadas agora: `mods` são (ctrl, alt, shift); `vk` pode ser 0 (ainda falta a final).
+pub fn texto_do_atalho(ctrl: bool, alt: bool, shift: bool, vk: i64) -> String {
+    let mut partes: Vec<String> = Vec::new();
+    for (liga, nome) in [(ctrl, "Ctrl"), (alt, "Alt"), (shift, "Shift")] {
+        if liga {
+            partes.push(nome.into());
+        }
+    }
+    if vk != 0 {
+        partes.push(nome_tecla(vk));
+    }
+    partes.join("+")
+}
+
+/// O atalho está sendo apertado? A tecla final apertada e os modificadores exatamente os pedidos
+/// (F9 sozinho não dispara com Ctrl segurado). `estado(vk)` diz se uma tecla está apertada.
+pub fn atalho_apertado(atalho: i64, estado: &dyn Fn(i64) -> bool) -> bool {
+    estado(vk_de(atalho))
+        && estado(0x11) == (atalho & MOD_CTRL != 0)
+        && estado(0x12) == (atalho & MOD_ALT != 0)
+        && estado(0x10) == (atalho & MOD_SHIFT != 0)
+}
+
+/// Teclas Ctrl/Alt/Shift (esquerda e direita) que os atalhos escolhidos usam: não são ação do jogo ao gravar.
+pub fn modificadores_dos_atalhos(atalhos: &[i64]) -> std::collections::BTreeSet<i64> {
+    let mut m = std::collections::BTreeSet::new();
+    for &a in atalhos {
+        if a & MOD_CTRL != 0 {
+            m.extend([0xA2, 0xA3]);
+        }
+        if a & MOD_ALT != 0 {
+            m.extend([0xA4, 0xA5]);
+        }
+        if a & MOD_SHIFT != 0 {
+            m.extend([0xA0, 0xA1]);
+        }
+    }
+    m
+}
+
 /// Teclas que a captura de atalho vigia (as que têm nome e podem ser atalho).
 pub fn vks_capturaveis() -> Vec<i64> {
     (0x08..=0xFEi64).filter(|&vk| !proibida_como_atalho(vk) && !nome_tecla(vk).starts_with("VK_")).collect()
@@ -147,5 +203,22 @@ mod testes_atalhos {
             assert_eq!(vk_de_nome(&nome_tecla(vk)).map(nome_tecla), Some(nome_tecla(vk)));
         }
         assert!(!vks_teclado_sem(&[0x74]).contains(&0x74) && vks_teclado().contains(&0x74));
+    }
+
+    #[test]
+    fn combinacoes() {
+        let a = empacotar_texto("Ctrl+Shift+G").unwrap();
+        assert_eq!(vk_de(a), 0x47);
+        assert_eq!(a & (MOD_CTRL | MOD_ALT | MOD_SHIFT), MOD_CTRL | MOD_SHIFT);
+        assert_eq!(empacotar_texto("F9"), Some(0x78));
+        assert_eq!(empacotar_texto("Ctrl+Bobagem"), None);
+        assert_eq!(texto_do_atalho(true, false, true, 0x47), "Ctrl+Shift+G");
+        assert_eq!(texto_do_atalho(true, true, false, 0), "Ctrl+Alt");
+        let aperta = |v: &'static [i64]| move |vk: i64| v.contains(&vk);
+        assert!(atalho_apertado(a, &aperta(&[0x47, 0x11, 0x10])));
+        assert!(!atalho_apertado(a, &aperta(&[0x47, 0x11])), "falta Shift");
+        assert!(!atalho_apertado(0x78, &aperta(&[0x78, 0x11])), "F9 puro não vale com Ctrl");
+        assert!(atalho_apertado(0x78, &aperta(&[0x78])));
+        assert_eq!(modificadores_dos_atalhos(&[a, 0x78]).len(), 4);
     }
 }

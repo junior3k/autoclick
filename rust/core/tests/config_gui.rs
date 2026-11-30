@@ -47,6 +47,12 @@ fn atalhos_validos_e_sem_repeticao() {
     assert!(definir(&arq, "atalho_parar", json!("")).is_err());
     assert!(definir(&arq, "atalho_parar", json!(5)).is_err());
     assert!(definir(&arq, "atalho_parar", json!("F8")).is_err(), "F8 já é Pausar");
+    assert!(definir(&arq, "atalho_parar", json!("Ctrl")).is_err(), "só modificador");
+    assert!(definir(&arq, "atalho_parar", json!("ctrl+c")).unwrap_err().contains("reservado"));
+    let c = definir(&arq, "atalho_parar", json!("shift+ctrl+g")).unwrap();
+    assert_eq!(atalho(&c, "parar"), "Ctrl+Shift+G");
+    assert!(definir(&arq, "atalho_pausar", json!("Ctrl+Shift+G")).is_err(), "igual ao Parar");
+    definir(&arq, "atalho_parar", json!("F9")).unwrap();
     let c = definir(&arq, "atalho_parar", json!("F6")).unwrap();
     assert_eq!(atalho(&c, "parar"), "F6");
     let c = definir(&arq, "atalho_pausar", json!("F9")).unwrap();

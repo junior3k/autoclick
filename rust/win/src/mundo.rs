@@ -63,7 +63,7 @@ pub struct Sistema {
 impl Sistema {
     pub fn novo(ctl: Arc<Controle>, cfg: Config, saida: Box<dyn FnMut(&str) + Send>) -> Self {
         inicio();
-        let vks = vks_teclado_sem(&ctl.atalhos());
+        let vks = vks_teclado_sem(&ctl.atalhos().map(crate::teclas::vk_de));
         Sistema { ctl, saida, cfg, premidas: HashSet::new(), vks }
     }
 
@@ -225,7 +225,7 @@ impl Entrada for Sistema {
         None
     }
     fn modificadores_de_parar(&mut self) -> BTreeSet<i64> {
-        BTreeSet::new() // F9 sozinho
+        crate::teclas::modificadores_dos_atalhos(&self.ctl.atalhos())
     }
     fn tela(&mut self) -> Value {
         let (l, a) = s::tamanho_tela();

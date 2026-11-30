@@ -123,11 +123,19 @@ export function criarMock() {
     config: () => pronto(structuredClone(cfg)),
     // No navegador (sem o app) a captura espera uma tecla do próprio teclado.
     atalhoCapturar() {
-      return new Promise((res) => addEventListener("keydown", function f(e) {
-        e.preventDefault(); removeEventListener("keydown", f);
-        const n = e.key === "Escape" ? null : e.key === " " ? "Espaço" : e.key.length === 1 ? e.key.toUpperCase() : e.key;
-        res(n);
-      }));
+      const mods = (e) => [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift"].filter(Boolean);
+      return new Promise((res) => {
+        const solta = (fn) => { removeEventListener("keydown", fn); };
+        const f = (e) => {
+          e.preventDefault();
+          if (e.key === "Escape") { solta(f); return res(null); }
+          if (["Control", "Alt", "Shift"].includes(e.key)) { ouvintes.forEach((cb) => cb({ tipo: "atalho", texto: mods(e).join("+") })); return; }
+          solta(f);
+          const n = e.key === " " ? "Espaço" : e.key.length === 1 ? e.key.toUpperCase() : e.key;
+          res([...mods(e), n].join("+"));
+        };
+        addEventListener("keydown", f);
+      });
     },
     historico() {
       const d = (n, h, m) => { const t = new Date(Date.now() - n * 86400000); t.setHours(h, m, 0, 0); return t.toISOString().slice(0, 19); };
@@ -141,6 +149,16 @@ export function criarMock() {
     historicoExportar() { return pronto("C:\\historico.csv"); },
     historicoLimpar() { return pronto(null); },
     selecao() { return pronto(null); },
+    atualizacaoInfo() { return pronto({ versao: "0.23.0", servidor: true, chave: true, reverter: true, oferta: null }); },
+    atualizacaoVerificar() {
+      return new Promise((ok) => setTimeout(() => ok({ nova: true, obrigatoria: false, versao: "0.23.0", versao_atual: "0.22.0", canal: "estavel", notas: "- Página Ajuda\n- Ícone na bandeja", tamanho: 4800000, mensagem: "" }), 600));
+    },
+    atualizacaoInstalar() {
+      return new Promise((ok) => { let f = 0; const t = setInterval(() => { f += 480000; emitir({ tipo: "atualizacao", feito: f, total: 4800000 }); if (f >= 4800000) { clearInterval(t); ok(null); } }, 120); });
+    },
+    atualizacaoReverter() { return pronto(null); },
+    pronto() { return pronto(null); },
+    novidades() { return pronto(location.search.includes("novidades") ? { versao: "0.23.0", notas: "- Atualização do programa dentro dele\n- Botão Voltar à versão anterior" } : null); },
     somOuvir(evento) { console.log("som:", evento); return pronto(null); },
     somArquivo() { return pronto("C:\\Sons\\meu_aviso.wav"); },
     configDefinir(chave, valor) {

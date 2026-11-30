@@ -1,3 +1,4 @@
+import { linhasDeNotas } from "../novidades.js";
 import { api } from "../api.js";
 import { aplicarConfig, configAtual } from "../config.js";
 import { h } from "../util.js";
@@ -97,26 +98,46 @@ function texto(titulo, ajuda, chave, atual, dica) {
   return linha(titulo, ajuda, campo, erro);
 }
 
-// Atalho: a tecla aparece num quadrinho; "Mudar" espera você apertar a nova (Esc cancela) e "Padrão" volta ao original.
+// Atalho: as teclas aparecem como teclas de teclado ("Ctrl + Shift + G"). "Mudar" espera você segurar
+// Ctrl/Alt/Shift e apertar a tecla final (ou só uma tecla); Esc cancela. "Padrão" volta ao original.
+function teclas(texto, ao_vivo = false) {
+  const partes = String(texto || "").split(/\+(?=.)/).filter(Boolean);
+  const caps = h("span", { class: "caps" });
+  partes.forEach((p, i) => {
+    if (i) caps.append(h("span", { class: "mais" }, "+"));
+    caps.append(h("kbd", { class: ao_vivo ? "k seg" : "k" }, p));
+  });
+  if (ao_vivo) {
+    if (partes.length) caps.append(h("span", { class: "mais" }, "+"));
+    caps.append(h("kbd", { class: "k vaz" }, "?"));
+  }
+  return caps;
+}
+
 function atalho(titulo, ajuda, chave, atual, padrao) {
   const erro = h("div", { class: "erro-campo" });
-  const tecla = h("span", { class: "tecla" }, atual);
+  const caps = h("span", {}, teclas(atual));
+  const aviso = h("div", { class: "aguarda", hidden: true }, h("i"), "Segure Ctrl, Alt ou Shift e aperte a tecla final. Uma tecla sozinha também vale. Esc cancela.");
   const mudar = h("button", { class: "btn" }, "Mudar");
   const volta = h("button", { class: "btn leve" }, "Padrão");
+  const mostrar = (t, vivo) => caps.replaceChildren(teclas(t, vivo));
   const aplicar = async (nome) => {
-    if (await gravar(chave, nome, erro)) { atual = nome; }
-    tecla.textContent = atual;
+    erro.textContent = "";
+    if (await gravar(chave, nome, erro)) atual = nome;
+    mostrar(atual, false);
   };
   mudar.onclick = async () => {
-    tecla.textContent = "Aperte a tecla… (Esc cancela)"; tecla.classList.add("esperando"); mudar.disabled = volta.disabled = true;
+    erro.textContent = ""; mostrar("", true); aviso.hidden = false; mudar.disabled = volta.disabled = true;
+    const solta = await api.aoEvento((e) => { if (e.tipo === "atalho") mostrar(e.texto, true); });
     try {
       const nome = await api.atalhoCapturar();
-      if (nome) await aplicar(nome); else tecla.textContent = atual;
-    } catch (e) { erro.textContent = String(e?.message ?? e); tecla.textContent = atual; }
-    tecla.classList.remove("esperando"); mudar.disabled = volta.disabled = false;
+      if (nome) await aplicar(nome); else mostrar(atual, false);
+    } catch (e) { erro.textContent = String(e?.message ?? e); mostrar(atual, false); }
+    if (typeof solta === "function") solta();
+    aviso.hidden = true; mudar.disabled = volta.disabled = false;
   };
   volta.onclick = () => aplicar(padrao);
-  return linha(titulo, ajuda, h("div", { class: "unid" }, tecla, mudar, volta), erro);
+  return linha(titulo, ajuda, h("div", {}, h("div", { class: "unid" }, caps, mudar, volta), aviso), erro);
 }
 
 // Interruptor de um grupo de som, com botões "Ouvir".
@@ -146,6 +167,54 @@ function grupo(titulo, sub, ...itens) {
   return h("section", { class: "cx" }, h("h3", {}, titulo), sub && h("p", { class: "sub" }, sub), ...itens);
 }
 
+// Cartão "Atualização": versão atual, procurar, instalar (com barra de progresso) e voltar à anterior.
+function cartaoAtualizacao() {
+  const res = h("div", { class: "res" });
+  const notas = h("ul", { class: "notas" });
+  const prog = h("div", { class: "barra-prog", hidden: true }, h("i"));
+  const ver = h("div", { class: "ver" }, "Versão …");
+  const bVer = h("button", { class: "btn" }, "Procurar atualização");
+  const bIns = h("button", { class: "btn", hidden: true }, "Instalar");
+  const bVol = h("button", { class: "btn leve", hidden: true }, "Voltar à versão anterior");
+  const msg = (t, tipo = "") => { res.textContent = t; res.className = `res ${tipo}`; };
+  const ocupado = (sim) => { bVer.disabled = bIns.disabled = bVol.disabled = sim; };
+  const oferta = (o) => {
+    notas.replaceChildren(...linhasDeNotas(o.notas).map((t) => h("li", {}, t)));
+    bIns.hidden = !o.nova;
+    bIns.textContent = `Instalar a versão ${o.versao}`;
+    msg(o.nova ? `Há uma versão nova: ${o.versao}${o.obrigatoria ? " (obrigatória)" : ""}.` : "Você já está na versão mais recente.", o.nova ? "" : "ok");
+    if (o.mensagem) msg(`${res.textContent} ${o.mensagem}`);
+  };
+  const carregar = async () => {
+    try {
+      const i = await api.atualizacaoInfo();
+      ver.textContent = `Versão instalada: ${i.versao}`;
+      bVol.hidden = !i.reverter;
+      if (!i.servidor || !i.chave) { bVer.disabled = true; msg("Esta cópia foi compilada sem o endereço do site ou sem a chave do administrador: atualização desativada.", "erro"); }
+      else if (i.oferta) oferta(i.oferta);
+    } catch (e) { msg(String(e), "erro"); }
+  };
+  api.aoEvento((e) => {
+    if (e.tipo !== "atualizacao" || !prog.isConnected) return;
+    prog.hidden = false;
+    prog.firstChild.style.width = `${e.total ? Math.min(100, Math.round((e.feito / e.total) * 100)) : 0}%`;
+  });
+  bVer.onclick = async () => {
+    ocupado(true); msg("Procurando…");
+    try { oferta(await api.atualizacaoVerificar()); } catch (e) { msg(String(e), "erro"); }
+    ocupado(false);
+  };
+  const executar = (fazer, texto) => async () => {
+    ocupado(true); msg(texto);
+    try { await fazer(); msg("Reiniciando…", "ok"); } catch (e) { msg(String(e), "erro"); prog.hidden = true; }
+    ocupado(false);
+  };
+  bIns.onclick = executar(() => api.atualizacaoInstalar(), "Baixando e conferindo…");
+  bVol.onclick = executar(() => api.atualizacaoReverter(), "Voltando à versão anterior…");
+  carregar();
+  return h("div", { class: "atu" }, ver, h("div", { class: "linha-atu" }, bVer, bIns, bVol), prog, res, notas);
+}
+
 function conteudo(c) {
   const nu = (k, p) => (typeof c[k] === "number" ? c[k] : p);
   const bo = (k, p) => (typeof c[k] === "boolean" ? c[k] : p);
@@ -169,7 +238,7 @@ function conteudo(c) {
         numero("Pausa entre voltas", "Espera entre uma volta e outra no modo repetir.", "pausa_loop", nu("pausa_loop", 1), { min: 0, max: 3600, passo: 0.5, unidade: "s" })),
     ],
     atalhos: [
-      grupo("Atalhos de teclado", "Funcionam mesmo com o jogo em primeiro plano. Clique em Mudar e aperte a tecla que quiser.",
+      grupo("Atalhos de teclado", "Funcionam mesmo com o jogo em primeiro plano. Clique em Mudar e aperte a tecla (ou Ctrl/Alt/Shift + tecla) que quiser.",
         atalho("Pausar / continuar", "Pausa a reprodução e continua de onde parou.", "atalho_pausar", tx("atalho_pausar", "F8"), "F8"),
         atalho("Parar", "Para a gravação ou a reprodução.", "atalho_parar", tx("atalho_parar", "F9"), "F9"),
         atalho("Iniciar / parar gravação", "Age no script marcado na página Gravar; apertar de novo termina.", "atalho_gravar", tx("atalho_gravar", "F10"), "F10"),
@@ -188,7 +257,9 @@ function conteudo(c) {
         somArquivo(typeof c.som_arquivo === "string" ? c.som_arquivo : "")),
     ],
     jogos: [grupo("Jogos", "Perfis por jogo e detecção automática.", h("p", { class: "mudo" }, "Chega numa próxima versão."))],
-    manutencao: [grupo("Manutenção", "Atualização, diagnóstico e pastas.", h("p", { class: "mudo" }, "Chega numa próxima versão."))],
+    manutencao: [grupo("Atualização", "O programa confere a assinatura do administrador antes de instalar.",
+      interruptor("Procurar atualização ao abrir", "Só avisa; nunca instala sozinho.", "atualizar_ao_abrir", bo("atualizar_ao_abrir", true)),
+      cartaoAtualizacao())],
   };
   return A;
 }
@@ -205,7 +276,7 @@ function desenhar() {
   const topo = h("div", { class: "cfg-topo" }, h("h1", {}, "Configurações"), seletorLayout());
   if (layout === "lista") {
     // tudo numa coluna só, na ordem das abas
-    raiz.replaceChildren(h("div", { class: "pg" }, topo, ...ABAS.filter(([k]) => k !== "jogos" && k !== "manutencao").flatMap(([k]) => A[k]).flat()));
+    raiz.replaceChildren(h("div", { class: "pg" }, topo, ...ABAS.filter(([k]) => k !== "jogos").flatMap(([k]) => A[k]).flat()));
     return;
   }
   raiz.replaceChildren(h("div", { class: "pg" }, topo,

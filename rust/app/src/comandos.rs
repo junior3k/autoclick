@@ -26,7 +26,7 @@ pub struct Registro {
 
 pub struct Estado {
     /// Pasta onde ficam `jogos/`, `rotina.json` e `gravacoes/` do jogo "geral".
-    base: PathBuf,
+    pub base: PathBuf,
     slug: Mutex<String>,
     /// Scripts criados na tela que ainda não têm gravação (aparecem na lista com 0 eventos).
     pendentes: Mutex<Vec<String>>,
@@ -44,7 +44,7 @@ impl Estado {
         Estado { base, slug: Mutex::new(jogos::slug_ativo()), pendentes: Mutex::new(vec![]), ctl: Arc::new(Controle::default()), coord: Arc::new(AtomicBool::new(false)), selecao: Mutex::new((String::new(), "uma".into(), 1)) }
     }
 
-    fn config_json(&self) -> PathBuf {
+    pub fn config_json(&self) -> PathBuf {
         pastas::config_json(&self.base)
     }
 
@@ -55,9 +55,9 @@ impl Estado {
 
     /// Passa as teclas de atalho escolhidas (ou F8/F9) para o vigia e para o gravador.
     pub fn atualizar_atalhos(&self) {
-        use autoclick_win::teclas::vk_de_nome;
+        use autoclick_win::teclas::empacotar_texto;
         let cfg = config_gui::ler(&self.config_json());
-        self.ctl.definir_atalhos(config_gui::ATALHOS.map(|(q, _, padrao, _)| vk_de_nome(config_gui::atalho(&cfg, q)).or_else(|| vk_de_nome(padrao)).unwrap_or(0)));
+        self.ctl.definir_atalhos(config_gui::ATALHOS.map(|(q, _, padrao, _)| empacotar_texto(config_gui::atalho(&cfg, q)).or_else(|| empacotar_texto(padrao)).unwrap_or(0)));
     }
 
     fn registro(&self, modo: &'static str) -> Registro {
@@ -303,13 +303,16 @@ pub async fn som_escolher_arquivo(app: AppHandle) -> Result<Option<String>, Stri
     Ok(f.into_path().ok().map(|p| p.display().to_string()))
 }
 
-/// Botão "Mudar" de um atalho: espera a próxima tecla apertada e devolve o nome dela
+/// Botão "Mudar" de um atalho: espera a combinação (ou tecla) e devolve o texto dela, como "Ctrl+Shift+G"
 /// (nada se apertou Esc ou demorou). Enquanto espera, os atalhos globais ficam parados.
 #[tauri::command]
-pub async fn atalho_capturar(e: State<'_, Estado>) -> Result<Option<String>, String> {
+pub async fn atalho_capturar(app: AppHandle, e: State<'_, Estado>) -> Result<Option<String>, String> {
     let ctl = e.ctl.clone();
     ctl.capturando.store(true, Ordering::Relaxed);
-    let r = tauri::async_runtime::spawn_blocking(|| autoclick_win::sistema::capturar_tecla(10)).await.map_err(|x| x.to_string());
+    // Enquanto você segura Ctrl/Alt/Shift, a tela mostra as teclas acesas (evento `atalho`).
+    let r = tauri::async_runtime::spawn_blocking(move || autoclick_win::sistema::capturar_atalho(10, &mut |t| { let _ = app.emit("motor", json!({"tipo": "atalho", "texto": t})); }))
+        .await
+        .map_err(|x| x.to_string());
     // Folga: a tecla escolhida ainda está apertada e não pode disparar o atalho recém-criado.
     let _ = tauri::async_runtime::spawn_blocking(|| std::thread::sleep(std::time::Duration::from_millis(250))).await;
     ctl.capturando.store(false, Ordering::Relaxed);
@@ -439,6 +442,7 @@ pub fn historico_limpar(e: State<Estado>) -> Result<(), String> {
 /// com nada rodando, gravar e reproduzir o que a página Gravar tem marcado.
 pub fn vigiar_atalhos(app: AppHandle, ctl: Arc<Controle>) {
     use autoclick_win::sistema::tecla_pressionada;
+    use autoclick_win::teclas::atalho_apertado;
     std::thread::spawn(move || {
         let mut antes = [false; 4];
         loop {
@@ -447,7 +451,7 @@ pub fn vigiar_atalhos(app: AppHandle, ctl: Arc<Controle>) {
                 std::thread::sleep(std::time::Duration::from_millis(50));
                 continue;
             }
-            let agora: [bool; 4] = std::array::from_fn(|i| tecla_pressionada(vks[i]));
+            let agora: [bool; 4] = std::array::from_fn(|i| atalho_apertado(vks[i], &tecla_pressionada));
             let novo = |i: usize| agora[i] && !antes[i];
             if novo(1) {
                 ctl.pedir_parar();

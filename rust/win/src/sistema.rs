@@ -289,20 +289,29 @@ pub fn tocar_wav(arquivo: &std::path::Path) {
     }
 }
 
-/// Espera o usuário apertar uma tecla (até `segundos`) e devolve o nome dela; `None` se apertou Esc
-/// ou o tempo acabou. Teclas já seguradas no início são ignoradas até serem soltas.
-pub fn capturar_tecla(segundos: u64) -> Option<String> {
-    use crate::teclas::{nome_tecla, vks_capturaveis};
+/// Espera o usuário montar um atalho (até `segundos`): segura Ctrl/Alt/Shift e aperta a tecla final, ou
+/// aperta só uma tecla. `ao_vivo` recebe o texto parcial ("Ctrl+Alt") a cada mudança. Devolve o atalho
+/// pronto; `None` se apertou Esc ou o tempo acabou. Teclas já seguradas no início são ignoradas.
+pub fn capturar_atalho(segundos: u64, ao_vivo: &mut dyn FnMut(&str)) -> Option<String> {
+    use crate::teclas::{texto_do_atalho, vks_capturaveis};
     let vks = vks_capturaveis();
     let mut seguradas: Vec<i64> = vks.iter().copied().filter(|&v| tecla_pressionada(v)).collect();
     let fim = std::time::Instant::now() + std::time::Duration::from_secs(segundos);
+    let mut mostrado = String::new();
     while std::time::Instant::now() < fim {
         if tecla_pressionada(0x1B) {
             return None;
         }
+        let (c, a, sh) = (tecla_pressionada(0x11), tecla_pressionada(0x12), tecla_pressionada(0x10));
         seguradas.retain(|&v| tecla_pressionada(v));
-        if let Some(&vk) = vks.iter().find(|&&v| tecla_pressionada(v) && !seguradas.contains(&v)) {
-            return Some(nome_tecla(vk));
+        let final_ = vks.iter().find(|&&v| tecla_pressionada(v) && !seguradas.contains(&v)).copied().unwrap_or(0);
+        let texto = texto_do_atalho(c, a, sh, final_);
+        if final_ != 0 {
+            return Some(texto);
+        }
+        if texto != mostrado {
+            ao_vivo(&texto);
+            mostrado = texto;
         }
         std::thread::sleep(std::time::Duration::from_millis(15));
     }

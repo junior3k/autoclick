@@ -64,3 +64,15 @@ O casco só compila no Windows (CI: `.github/workflows/rust.yml`); no Linux use 
 - `historico_exportar` abre "Salvar como" e grava o CSV (`;`, com BOM); devolve o caminho ou `null`.
 - `historico_limpar` apaga `historico/sessoes.jsonl`.
 - Quem registra é o `em_segundo_plano` (comandos.rs): modo gravar/reproduzir/rotina, motivo `concluído` | `parado` | `erro: …`, ações = cliques contados pelo `Controle` (na gravação, os eventos que não são teclas).
+
+## Parte 9: atualizador (parte A, só lógica)
+- `core::cripto`: SHA-256, SHA-512 e verificação Ed25519 em Rust puro (conferidos contra o Python em `tests/golden/cripto.json`, gerado por `tools/golden_cripto.py`).
+- `core::atualizacao`: lê o `manifesto.json` do site (artefato `rust-exe`), compara versões, confere assinatura, links permitidos e o pacote baixado (tamanho + SHA-256). Mesmo formato assinado do Python (`autoclick-v1|versão|artefato|sha256|tamanho`).
+- Falta (parte B): baixar pelo WinHTTP, trocar o `.exe` com volta atrás, chave/URL embutidas no build e a tela em Configurações > Manutenção.
+
+## Parte 10: atualizador (parte B)
+Comandos: `atualizacao_info` (versão, se há chave/site, se dá para reverter, oferta guardada), `atualizacao_verificar` (consulta `<site>/manifesto.json`, devolve a oferta), `atualizacao_instalar` e `atualizacao_reverter` (trocam o .exe; a versão nova confirma chamando `app_pronto`, senão há retorno automático), `novidades_obter` (notas da versão recém-instalada, lidas uma vez). Evento do motor `{tipo:"atualizacao", feito, total}` durante o download. A nova instância é aberta com `--confirmar ARQUIVO`.
+Plano B: `atualizacao_verificar` tenta `<site>/manifesto.json` e, se falhar, a Release mais nova do GitHub que tenha `manifesto-rust.json` (repositório embutido via `AC_GITHUB_REPO`, definido pelo workflow publicar-rust). A assinatura é conferida do mesmo jeito.
+
+## Parte 11: combinações de atalho e Ajuda
+Atalho é texto canônico ("Ctrl+Shift+G", "F9"; `core/atalho.rs`) e vira número no Windows (`teclas::empacotar_texto`: tecla nos 16 bits de baixo + bits de Ctrl/Alt/Shift). `atalho_capturar` emite `{tipo:"atalho", texto}` com as teclas já seguradas e devolve o atalho pronto. A página Ajuda é `js/paginas/ajuda.js` (textos dentro do arquivo).

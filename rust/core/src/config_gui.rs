@@ -40,7 +40,7 @@ fn tipo_de(chave: &str) -> Option<Tipo> {
         "som_tipo" => Tipo::Opcoes(&["sino", "gota", "marimba", "discreto", "arquivo"]),
         "som_volume" => Tipo::Real(0.0, 100.0),
         "som_arquivo" => Tipo::Texto(500),
-        "checar_janela" | "teclado" => Tipo::Bool,
+        "checar_janela" | "teclado" | "atualizar_ao_abrir" => Tipo::Bool,
         "atraso" => Tipo::Inteiro(0, 60),
         "velocidade" => Tipo::Real(0.1, 5.0),
         "pausa_loop" => Tipo::Real(0.0, 3600.0),
@@ -55,7 +55,7 @@ fn valido(chave: &str, valor: &Value) -> bool {
         Some(Tipo::Inteiro(a, b)) => valor.as_i64().is_some_and(|n| (a..=b).contains(&n)),
         Some(Tipo::Real(a, b)) => valor.as_f64().is_some_and(|n| n.is_finite() && n >= a && n <= b),
         Some(Tipo::Texto(max)) => valor.as_str().is_some_and(|t| t.chars().count() <= max),
-        Some(Tipo::Tecla) => valor.as_str().is_some_and(|t| !t.trim().is_empty() && t.chars().count() <= 20),
+        Some(Tipo::Tecla) => valor.as_str().is_some_and(|t| t.chars().count() <= 40 && crate::atalho::ler(t).is_some()),
         None => false,
     }
 }
@@ -94,12 +94,21 @@ pub fn definir(arquivo: &Path, chave: &str, valor: Value) -> Result<Map<String, 
         return Err(format!("Configuração inválida: {chave} = {valor}"));
     }
     let mut cfg = ler(arquivo);
+    let valor = match (ATALHOS.iter().any(|a| a.1 == chave), valor.as_str()) {
+        (true, Some(t)) => {
+            if let Some(m) = crate::atalho::problema(t) {
+                return Err(m);
+            }
+            Value::String(crate::atalho::canonico(t).unwrap_or_default())
+        }
+        _ => valor,
+    };
     for (qual, minha, _, _) in ATALHOS {
         if chave != minha {
             continue;
         }
-        if let Some((_, _, _, nome)) = ATALHOS.iter().find(|(q, _, _, _)| *q != qual && Some(atalho(&cfg, q)) == valor.as_str()) {
-            return Err(format!("Essa tecla já é o atalho de {nome}. Escolha outra."));
+        if let Some((_, _, _, nome)) = ATALHOS.iter().find(|(q, _, _, _)| *q != qual && crate::atalho::canonico(atalho(&cfg, q)) == valor.as_str().and_then(crate::atalho::canonico)) {
+            return Err(format!("Essa combinação já é o atalho de {nome}. Escolha outra."));
         }
     }
     cfg.insert(chave.to_string(), valor);

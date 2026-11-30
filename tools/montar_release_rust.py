@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shutil
 import sys
 import zipfile
 from pathlib import Path
@@ -20,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import json  # noqa: E402
 
-from montar_release import ErroRelease, assinar_pacote, notas_do_changelog, sha256_de  # noqa: E402
+from montar_release import ErroRelease, assinar_pacote, montar_manifesto, notas_do_changelog, sha256_de, url_da_release  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parents[1]
 
@@ -40,7 +41,7 @@ def conferir_tag(tag: str, raiz: Path = RAIZ) -> str:
     return versao
 
 
-def montar(tag: str, exe: Path, saida: Path, semente_hex: str, raiz: Path = RAIZ) -> dict[str, str]:
+def montar(tag: str, exe: Path, saida: Path, semente_hex: str, raiz: Path = RAIZ, repo: str = "") -> dict[str, str]:
     versao = conferir_tag(tag, raiz)
     if not exe.is_file():
         raise ErroRelease(f"não achei o executável: {exe}")
@@ -52,11 +53,21 @@ def montar(tag: str, exe: Path, saida: Path, semente_hex: str, raiz: Path = RAIZ
     zip_path = saida / nome_zip
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
         z.write(exe, "Autoclick.exe")
-    info = assinar_pacote(semente_hex, versao, "rust-exe", zip_path)
+    info = assinar_pacote(semente_hex, versao, "rust-zip", zip_path)
     (saida / f"{nome_zip}.assinatura.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
-    (saida / "SHA256SUMS.txt").write_text(f"{info['sha256']}  {nome_zip}\n", encoding="utf-8")
+    # O atualizador do programa baixa o .exe puro (sem zip) e confere esta assinatura.
+    nome_exe = f"Autoclick-{versao}-windows.exe"
+    exe_saida = saida / nome_exe
+    shutil.copyfile(exe, exe_saida)
+    info_exe = assinar_pacote(semente_hex, versao, "rust-exe", exe_saida)
+    (saida / f"{nome_exe}.assinatura.json").write_text(json.dumps(info_exe, indent=2) + "\n", encoding="utf-8")
+    (saida / "SHA256SUMS.txt").write_text(f"{info['sha256']}  {nome_zip}\n{info_exe['sha256']}  {nome_exe}\n", encoding="utf-8")
+    if repo:
+        # Fallback do atualizador quando o site não responde: mesmo formato do manifesto do site, dentro da Release.
+        man = montar_manifesto(info_exe, url_da_release(repo, tag, nome_exe), notas, {})
+        (saida / "manifesto-rust.json").write_text(json.dumps(man, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     (saida / "notas.md").write_text(notas + "\n", encoding="utf-8")
-    return {"versao": versao, "zip": nome_zip}
+    return {"versao": versao, "zip": nome_zip, "exe": nome_exe}
 
 
 def main(argv: Optional[list[str]] = None) -> int:
@@ -64,6 +75,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("--tag", required=True)
     ap.add_argument("--exe", type=Path)
     ap.add_argument("--saida", type=Path, default=Path("_release_rust"))
+    ap.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", ""), help="USUARIO/REPO (padrão: GITHUB_REPOSITORY)")
     ap.add_argument("--so-conferir-tag", action="store_true")
     a = ap.parse_args(argv)
     try:
@@ -72,7 +84,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             return 0
         if a.exe is None:
             raise ErroRelease("informe --exe")
-        r = montar(a.tag, a.exe, a.saida, os.environ.get("AC_CHAVE_PRIVADA", ""))
+        r = montar(a.tag, a.exe, a.saida, os.environ.get("AC_CHAVE_PRIVADA", ""), repo=a.repo)
     except ErroRelease as e:
         print(f"ERRO: {e}", file=sys.stderr)
         return 1

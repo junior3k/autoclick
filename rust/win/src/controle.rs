@@ -36,7 +36,8 @@ pub struct Controle {
 }
 
 impl Controle {
-    /// Teclas globais, na ordem: pausar, parar, gravar, reproduzir (F8, F9, F10, F11 enquanto ninguém escolheu).
+    /// Atalhos globais, na ordem: pausar, parar, gravar, reproduzir (F8, F9, F10, F11 enquanto ninguém escolheu).
+    /// Cada um é a tecla mais os modificadores empacotados (veja `teclas::empacotar_texto`).
     pub fn atalhos(&self) -> [i64; 4] {
         let padrao = [0x77, 0x78, 0x79, 0x7A];
         std::array::from_fn(|i| match self.vks[i].load(SeqCst) {

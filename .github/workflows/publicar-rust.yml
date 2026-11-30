@@ -40,6 +40,8 @@ jobs:
         run: cargo test --workspace
       - name: Constrói o .exe
         working-directory: rust
+        env:
+          AC_GITHUB_REPO: ${{ github.repository }}
         run: cargo build -p autoclick-app --release
       - name: Monta os arquivos da Release
         id: montar
@@ -49,4 +51,4 @@ jobs:
       - name: Cria a Release (pré-lançamento)
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" _release_rust/Autoclick-*.zip _release_rust/*.assinatura.json _release_rust/SHA256SUMS.txt --prerelease --title "Autoclick ${{ steps.montar.outputs.versao }} (Rust)" --notes-file _release_rust/notas.md
+        run: gh release create "$GITHUB_REF_NAME" _release_rust/Autoclick-*.zip _release_rust/Autoclick-*.exe _release_rust/*.assinatura.json _release_rust/manifesto-rust.json _release_rust/SHA256SUMS.txt --prerelease --title "Autoclick ${{ steps.montar.outputs.versao }} (Rust)" --notes-file _release_rust/notas.md

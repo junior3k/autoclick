@@ -2,6 +2,19 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.23.0
+- Atalhos com combinações: além de uma tecla sozinha, agora vale Ctrl, Alt ou Shift + tecla (ex.: Ctrl+Shift+G). Em Configurações › Atalhos, "Mudar" mostra as teclas acesas enquanto você segura.
+- F9 sozinho não dispara com Ctrl/Alt/Shift segurados; combinações reservadas do Windows (Ctrl+C, Alt+F4...) são recusadas, e combinações repetidas também.
+- Ao gravar, os modificadores usados nos atalhos não entram como ação do jogo.
+- Página Ajuda com 9 assuntos (primeiros passos, atalhos, sons, histórico, arquivos, problemas comuns, uso responsável...).
+
+## 0.22.0
+- Atualizador do programa em Rust: Configurações › Manutenção procura a versão nova no site, baixa com barra de progresso, confere assinatura do administrador, tamanho e SHA-256 e só então troca o programa.
+- Segurança na troca: a versão nova precisa confirmar que abriu; se não abrir em 30 s, tudo volta como estava. Botão "Voltar à versão anterior".
+- Janela "O que mudou" na primeira abertura depois de atualizar; opção "Procurar atualização ao abrir" (só avisa, nunca instala sozinho).
+- Plano B: se o site estiver fora do ar ou sem a atualização, o programa lê a Release do GitHub (`manifesto-rust.json`), com a mesma conferência de assinatura. A Release agora também traz o `.exe` puro e seu manifesto.
+- Chave e endereço do site vêm de `autoclick/chave_publica.py` e `servidor_padrao.py` na compilação.
+
 ## 0.21.0
 - Página Histórico: totais (sessões, ações, partidas, tempo ativo, falhas), gráfico de ações dos últimos 7 dias e a lista das sessões, com Atualizar, Exportar CSV e Limpar histórico.
 - Cada gravação, reprodução e rotina agora é registrada em `historico/sessoes.jsonl` (mesmo arquivo e campos do Python; o histórico antigo continua aparecendo). Partidas ficam em 0 até a visão voltar.

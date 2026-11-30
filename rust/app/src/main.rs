@@ -1,6 +1,7 @@
 // Sem janela de console no Windows em modo release.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod atualizador;
 mod comandos;
 
 fn main() {
@@ -24,6 +25,12 @@ fn main() {
             comandos::gravar_parar,
             comandos::som_ouvir,
             comandos::selecao_definir,
+            atualizador::atualizacao_info,
+            atualizador::atualizacao_verificar,
+            atualizador::atualizacao_instalar,
+            atualizador::atualizacao_reverter,
+            atualizador::app_pronto,
+            atualizador::novidades_obter,
             comandos::historico_obter,
             comandos::historico_exportar,
             comandos::historico_limpar,

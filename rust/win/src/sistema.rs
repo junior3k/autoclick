@@ -288,3 +288,23 @@ pub fn tocar_wav(arquivo: &std::path::Path) {
         PlaySoundW(caminho.as_ptr(), std::ptr::null_mut(), SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
     }
 }
+
+/// Espera o usuário apertar uma tecla (até `segundos`) e devolve o nome dela; `None` se apertou Esc
+/// ou o tempo acabou. Teclas já seguradas no início são ignoradas até serem soltas.
+pub fn capturar_tecla(segundos: u64) -> Option<String> {
+    use crate::teclas::{nome_tecla, vks_capturaveis};
+    let vks = vks_capturaveis();
+    let mut seguradas: Vec<i64> = vks.iter().copied().filter(|&v| tecla_pressionada(v)).collect();
+    let fim = std::time::Instant::now() + std::time::Duration::from_secs(segundos);
+    while std::time::Instant::now() < fim {
+        if tecla_pressionada(0x1B) {
+            return None;
+        }
+        seguradas.retain(|&v| tecla_pressionada(v));
+        if let Some(&vk) = vks.iter().find(|&&v| tecla_pressionada(v) && !seguradas.contains(&v)) {
+            return Some(nome_tecla(vk));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(15));
+    }
+    None
+}

@@ -12,7 +12,7 @@ export function criarMock() {
   const hora = () => new Date().toTimeString().slice(0, 8);
   const log = (texto) => emitir({ tipo: "log", hora: hora(), texto });
   let pausadoMock = false;
-  const cfg = { tema: "escuro", coordenadas: "topo", janela: "", checar_janela: true, teclado: true, atraso: 3, velocidade: 1.0, pausa_loop: 1.0, som_volta: false, som_gravacao: true, som_reproducao: true, som_contagem: false, som_tipo: "sino", som_volume: 37, som_arquivo: "" };
+  const cfg = { tema: "escuro", coordenadas: "rodape", janela: "", checar_janela: true, teclado: true, atraso: 3, velocidade: 1.0, pausa_loop: 1.0, som_volta: false, som_gravacao: true, som_reproducao: true, som_contagem: false, som_tipo: "sino", som_volume: 37, som_arquivo: "" };
   const estado = (e) => emitir({ tipo: "estado", estado: e });
   const unico = (base) => {
     let n = base, i = 2;
@@ -121,6 +121,25 @@ export function criarMock() {
     rotinaSimular: (r) => pronto(simular(r)),
     rotinaIniciar() { estado("reproduzindo"); log("▶ rotina iniciada"); return pronto(); },
     config: () => pronto(structuredClone(cfg)),
+    // No navegador (sem o app) a captura espera uma tecla do próprio teclado.
+    atalhoCapturar() {
+      return new Promise((res) => addEventListener("keydown", function f(e) {
+        e.preventDefault(); removeEventListener("keydown", f);
+        const n = e.key === "Escape" ? null : e.key === " " ? "Espaço" : e.key.length === 1 ? e.key.toUpperCase() : e.key;
+        res(n);
+      }));
+    },
+    historico() {
+      const d = (n, h, m) => { const t = new Date(Date.now() - n * 86400000); t.setHours(h, m, 0, 0); return t.toISOString().slice(0, 19); };
+      const S = [[0, 1, 42, "rotina", 252, 95, "concluído"], [1, 22, 10, "reproduzir", 3900, 430, "parado"], [1, 19, 3, "reproduzir", 760, 180, "concluído"],
+        [2, 21, 20, "gravar", 38, 47, "parado"], [2, 15, 44, "rotina", 7800, 260, "erro: janela não encontrada"]];
+      const sessoes = S.map(([n, h, m, modo, seg, acoes, motivo]) => ({ fim: d(n, h, m), modo, duracao_seg: seg, total_acoes: acoes, partidas: 0, falhas: {}, motivo }));
+      const por = {}; for (const s of sessoes) { const k = s.fim.slice(5, 10).replace("-", "/"); por[k] = (por[k] ?? 0) + s.total_acoes; }
+      const dias = Array.from({ length: 7 }, (_, i) => { const t = new Date(Date.now() - (6 - i) * 86400000); const k = t.toISOString().slice(5, 10).replace("-", "/"); return [k, por[k] ?? 0]; });
+      return pronto({ totais: { sessoes: sessoes.length, acoes: sessoes.reduce((a, s) => a + s.total_acoes, 0), partidas: 0, falhas: 1, segundos: sessoes.reduce((a, s) => a + s.duracao_seg, 0) }, por_dia: dias, sessoes });
+    },
+    historicoExportar() { return pronto("C:\\historico.csv"); },
+    historicoLimpar() { return pronto(null); },
     selecao() { return pronto(null); },
     somOuvir(evento) { console.log("som:", evento); return pronto(null); },
     somArquivo() { return pronto("C:\\Sons\\meu_aviso.wav"); },

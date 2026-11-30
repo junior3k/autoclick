@@ -51,3 +51,16 @@ O casco só compila no Windows (CI: `.github/workflows/rust.yml`); no Linux use 
 - `config_definir(chave, valor)` → grava e devolve o arquivo; só aceita `tema` (`escuro`|`claro`) e `coordenadas` (`topo`|`rodape`|`oculto`)
 - evento `motor` `{tipo:"mouse", x, y}` ~15×/s, só quando a posição muda e `coordenadas` ≠ `oculto`
 - O Python ignora a chave `coordenadas` e a apaga ao salvar o arquivo dele (convivência durante a migração).
+
+## Parte 7: atalhos, sons e pastas
+- `atalhos` → `{pausar, parar, gravar, reproduzir}` com o nome da tecla ("F8", "Q", "Espaço"…).
+- `atalho_capturar` → espera uma tecla (10 s) e devolve o nome, ou `null` (Esc/tempo). Pausa os atalhos globais enquanto espera.
+- `selecao_definir {nome, modo, voltas}`: a página Gravar diz o que está marcado; F10/F11 agem nisso.
+- `som_ouvir {evento}` e `som_escolher_arquivo`: botões "Ouvir" e "Escolher…" dos sons.
+- Pastas ao lado do executável: `config/autoclick_gui.json` e `jogos/geral/{rotina.json,gravacoes/}` (o core move os arquivos soltos antigos: `pastas::migrar`).
+
+## Parte 8: histórico
+- `historico_obter` → `{totais:{sessoes,acoes,partidas,falhas,segundos}, por_dia:[["MM/DD",n]×7], sessoes:[…200 mais novas primeiro]}`.
+- `historico_exportar` abre "Salvar como" e grava o CSV (`;`, com BOM); devolve o caminho ou `null`.
+- `historico_limpar` apaga `historico/sessoes.jsonl`.
+- Quem registra é o `em_segundo_plano` (comandos.rs): modo gravar/reproduzir/rotina, motivo `concluído` | `parado` | `erro: …`, ações = cliques contados pelo `Controle` (na gravação, os eventos que não são teclas).

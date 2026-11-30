@@ -2,14 +2,14 @@
 import { aoMouse } from "./estado.js";
 
 const q = (s) => document.querySelector(s);
-let cfg = { tema: "escuro", coordenadas: "topo" };
+let cfg = { tema: "escuro", coordenadas: "rodape" };
 const forcado = new URLSearchParams(location.search).get("tema"); // só para as capturas de tela de teste
 
 export function aplicarConfig(nova) {
   cfg = { ...cfg, ...nova };
   document.documentElement.dataset.tema = forcado === "claro" || forcado === "escuro" ? forcado : cfg.tema === "claro" ? "claro" : "escuro";
   const c = q("#coord");
-  const modo = ["topo", "rodape", "oculto"].includes(cfg.coordenadas) ? cfg.coordenadas : "topo";
+  const modo = ["topo", "rodape", "oculto"].includes(cfg.coordenadas) ? cfg.coordenadas : "rodape";
   c.hidden = modo === "oculto";
   if (modo === "rodape") q("#console-barra").insertBefore(c, q("#console-barra .mais"));
   else q(".topo").insertBefore(c, q(".topo .acoes"));

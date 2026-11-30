@@ -132,6 +132,9 @@ impl Mundo for Sistema {
         s::mover_suave(x, y, duracao, passos, &mut || ctl.parar_pedido() || s::no_canto());
     }
     fn mouse(&mut self, direito: bool, baixo: bool) {
+        if baixo {
+            self.ctl.contar_acao(); // cada clique ou início de arrasto conta como uma ação no histórico
+        }
         s::botao(direito, baixo)
     }
     fn tecla(&mut self, vk: i64, baixo: bool) {

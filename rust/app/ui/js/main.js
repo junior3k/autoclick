@@ -8,7 +8,7 @@ const PAGINAS = {
   rotinas: { titulo: "Rotinas", modulo: () => import("./paginas/rotinas.js") },
   automatico: { titulo: "Automático" },
   botoes: { titulo: "Botões" },
-  historico: { titulo: "Histórico" },
+  historico: { titulo: "Histórico", modulo: () => import("./paginas/historico.js") },
   config: { titulo: "Configurações", modulo: () => import("./paginas/config.js") },
   ajuda: { titulo: "Ajuda" },
 };

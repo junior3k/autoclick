@@ -25,10 +25,21 @@ pub fn vks_teclado() -> Vec<i64> {
     v
 }
 
-/// Tecla F1–F12 pelo nome ("F8" → 0x77).
-pub fn vk_de_f(nome: &str) -> Option<i64> {
-    let n: i64 = nome.strip_prefix('F')?.parse().ok()?;
-    (1..=12).contains(&n).then_some(0x6F + n)
+/// Teclas que não servem de atalho: mouse, modificadoras (esquerda/direita se confundem) e Esc (cancela a captura).
+pub fn proibida_como_atalho(vk: i64) -> bool {
+    matches!(vk, 0x01..=0x06 | 0x10..=0x12 | 0x1B | 0x5B | 0x5C | 0xA0..=0xA5)
+}
+
+/// Tecla pelo nome ("F8", "A", "Espaço", "Num3"): o inverso de `nome_tecla`. `None` se não existe
+/// ou não pode ser atalho.
+pub fn vk_de_nome(nome: &str) -> Option<i64> {
+    let n = nome.trim();
+    (0x08..=0xFEi64).find(|&vk| !proibida_como_atalho(vk) && !nome_tecla(vk).starts_with("VK_") && nome_tecla(vk) == n)
+}
+
+/// Teclas que a captura de atalho vigia (as que têm nome e podem ser atalho).
+pub fn vks_capturaveis() -> Vec<i64> {
+    (0x08..=0xFEi64).filter(|&vk| !proibida_como_atalho(vk) && !nome_tecla(vk).starts_with("VK_")).collect()
 }
 
 /// Como `vks_teclado`, sem também as teclas dos atalhos escolhidos (para não gravá-las).
@@ -122,11 +133,19 @@ mod testes {
 mod testes_atalhos {
     use super::*;
     #[test]
-    fn f_para_vk() {
-        assert_eq!(vk_de_f("F8"), Some(VK_F8));
-        assert_eq!(vk_de_f("F12"), Some(0x7B));
-        assert_eq!(vk_de_f("F13"), None);
-        assert_eq!(vk_de_f("A"), None);
+    fn nome_para_vk() {
+        assert_eq!(vk_de_nome("F8"), Some(VK_F8));
+        assert_eq!(vk_de_nome("F12"), Some(0x7B));
+        assert_eq!(vk_de_nome("A"), Some(0x41));
+        assert_eq!(vk_de_nome("Espaço"), Some(0x20));
+        assert_eq!(vk_de_nome("Num3"), Some(0x63));
+        assert_eq!(vk_de_nome("Ctrl"), None, "modificadora");
+        assert_eq!(vk_de_nome("Esc"), None);
+        assert_eq!(vk_de_nome("VK_11"), None);
+        assert_eq!(vk_de_nome("Bobagem"), None);
+        for vk in vks_capturaveis() {
+            assert_eq!(vk_de_nome(&nome_tecla(vk)).map(nome_tecla), Some(nome_tecla(vk)));
+        }
         assert!(!vks_teclado_sem(&[0x74]).contains(&0x74) && vks_teclado().contains(&0x74));
     }
 }

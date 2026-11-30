@@ -29,6 +29,10 @@ pub struct Controle {
     pausa: AtomicBool,
     fase: Mutex<Option<Fase>>,
     vks: [AtomicI64; 4],
+    /// Enquanto o usuário escolhe um atalho novo, as teclas globais não fazem nada.
+    pub capturando: AtomicBool,
+    /// Cliques feitos na função em andamento (para o histórico).
+    acoes: AtomicI64,
 }
 
 impl Controle {
@@ -44,6 +48,12 @@ impl Controle {
         for (a, v) in self.vks.iter().zip(vks) {
             a.store(v, SeqCst);
         }
+    }
+    pub fn contar_acao(&self) {
+        self.acoes.fetch_add(1, SeqCst);
+    }
+    pub fn acoes(&self) -> i64 {
+        self.acoes.load(SeqCst)
     }
     pub fn pedir_parar(&self) {
         self.parar.store(true, SeqCst);
@@ -69,6 +79,7 @@ impl Controle {
         }
         self.parar.store(false, SeqCst);
         self.pausa.store(false, SeqCst);
+        self.acoes.store(0, SeqCst);
         *f = Some(nova);
         true
     }

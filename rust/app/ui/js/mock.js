@@ -149,16 +149,17 @@ export function criarMock() {
     historicoExportar() { return pronto("C:\\historico.csv"); },
     historicoLimpar() { return pronto(null); },
     selecao() { return pronto(null); },
-    atualizacaoInfo() { return pronto({ versao: "0.23.0", servidor: true, chave: true, reverter: true, oferta: null }); },
+    atualizacaoInfo() { return pronto({ versao: "0.25.0", servidor: true, chave: true, reverter: true, oferta: null }); },
     atualizacaoVerificar() {
-      return new Promise((ok) => setTimeout(() => ok({ nova: true, obrigatoria: false, versao: "0.23.0", versao_atual: "0.22.0", canal: "estavel", notas: "- Página Ajuda\n- Ícone na bandeja", tamanho: 4800000, mensagem: "" }), 600));
+      return new Promise((ok) => setTimeout(() => ok({ nova: true, obrigatoria: false, versao: "0.25.0", versao_atual: "0.22.0", canal: "estavel", notas: "- Página Ajuda\n- Ícone na bandeja", tamanho: 4800000, mensagem: "" }), 600));
     },
     atualizacaoInstalar() {
       return new Promise((ok) => { let f = 0; const t = setInterval(() => { f += 480000; emitir({ tipo: "atualizacao", feito: f, total: 4800000 }); if (f >= 4800000) { clearInterval(t); ok(null); } }, 120); });
     },
     atualizacaoReverter() { return pronto(null); },
     pronto() { return pronto(null); },
-    novidades() { return pronto(location.search.includes("novidades") ? { versao: "0.23.0", notas: "- Atualização do programa dentro dele\n- Botão Voltar à versão anterior" } : null); },
+    novidades() { return pronto(location.search.includes("novidades") ? { versao: "0.25.0", notas: "- Atualização do programa dentro dele\n- Botão Voltar à versão anterior" } : null); },
+    ...botoesMock(),
     somOuvir(evento) { console.log("som:", evento); return pronto(null); },
     somArquivo() { return pronto("C:\\Sons\\meu_aviso.wav"); },
     configDefinir(chave, valor) {
@@ -172,5 +173,49 @@ export function criarMock() {
       ouvintes.add(cb);
       return pronto(() => ouvintes.delete(cb));
     },
+  };
+}
+
+// Botões (prévia no navegador): alguns botões na memória, com os mesmos campos de texto que o programa usa.
+function botoesMock() {
+  const pronto = (v) => Promise.resolve(v);
+  const base = { acao: "clicar", auto_detect: "padrão", vezes: "0", intervalo: "", off_x: "0", off_y: "0", reiniciar_loop: "0", escolha: "", grupo: "", requer: "", ignorar_se: "", etapa: "",
+    confirmar_cinza: "0", queda: "0.5", tentativas: "3", espera_conf: "0.7", ao_ver: "avisar", reconectar_com: "", dest_tipo: "nenhum", dest_x: "", dest_y: "", dest_fx: "", dest_fy: "", dest_ancora: "", dest_dx: "0", dest_dy: "0" };
+  const B = {
+    jogar_novamente: { ...base, auto_detect: "sim", intervalo: "2", reiniciar_loop: "1" },
+    maximo: { ...base, auto_detect: "sim" },
+    proxima: { ...base, intervalo: "2" },
+    torre: { ...base, acao: "arrastar", vezes: "1", confirmar_cinza: "1", dest_tipo: "ancora", dest_ancora: "mapa_ref", dest_dx: "320", dest_dy: "-140" },
+    mapa_ref: { ...base, acao: "ancora" },
+    desconectado: { ...base, acao: "erro", ao_ver: "reconectar", reconectar_com: "ok" },
+  };
+  const ext = ["menu_novo"]; // imagem sem regra
+  let etapas = [{ etapa: "fase1", quando: "maximo", timeout: "30", ao_estourar: "parar" }];
+  const resumo = (c) => [{ clicar: "clica", arrastar: "arrasta e solta", inicio: "marca o início da partida", ancora: "âncora do mapa", marcador: "só marcador", erro: "tela de erro" }[c.acao],
+    c.auto_detect === "sim" && "sozinho", c.intervalo && `a cada ${c.intervalo} s`, c.reiniciar_loop === "1" && "reinicia o ciclo"].filter(Boolean).join(" · ");
+  const png = (cor) => { const c = document.createElement("canvas"); c.width = 106; c.height = 36; const x = c.getContext("2d"); x.fillStyle = cor; x.fillRect(0, 0, 106, 36); x.fillStyle = "#fff8"; x.fillRect(8, 12, 90, 12); return c.toDataURL(); };
+  const cores = ["#3a5bd0", "#2c8c6a", "#b8742a", "#8a3fb0", "#566", "#a33", "#445"];
+  const visao = () => ({ jogo: "Caramel", pasta: "jogos/caramel/botoes", arquivo: "jogos/caramel/botoes.json", janela: "Roblox", desfazer: false, refazer: false, etapas: structuredClone(etapas),
+    itens: [...Object.entries(B).map(([nome, c]) => ({ nome, regra: true, acao: c.acao, resumo: resumo(c), imagem: true })), ...ext.map((nome) => ({ nome, regra: false, acao: "", resumo: "sem regra: é clicado sempre que aparece", imagem: true }))] });
+  return {
+    botoesListar: () => pronto(visao()),
+    botoesObter(nome) {
+      const nomes = [...Object.keys(B), ...ext];
+      return pronto({ nome, campos: { ...(B[nome] ?? base) }, tem_regra: !!B[nome], outros: nomes.filter((n) => n !== nome), etapas: etapas.map((e) => e.etapa),
+        imagem: { arquivo: `${nome}.png`, largura: 212, altura: 58, miniatura: png(cores[nomes.indexOf(nome) % cores.length]) } });
+    },
+    botoesSalvar(nome, campos) {
+      const erros = [];
+      if (campos.acao === "arrastar" && campos.dest_tipo === "nenhum") erros.push("• “arrastar” precisa de um destino (fixo, fração da janela ou âncora).");
+      if (!/^-?\d+$/.test(String(campos.vezes).trim() || "0")) erros.push("• “vezes” deve ser um número inteiro.");
+      if (erros.length) return Promise.reject(new Error(erros.join("\n")));
+      B[nome] = { ...campos }; const i = ext.indexOf(nome); if (i >= 0) ext.splice(i, 1);
+      return pronto(visao());
+    },
+    botoesRemover(nome) { delete B[nome]; ext.push(nome); return pronto(visao()); },
+    botoesDesfazer: () => pronto(visao()),
+    botoesValidar: () => pronto([{ nivel: "aviso", msg: "a imagem 'menu_novo' não tem regra (será clicada sempre que aparecer)." }]),
+    botoesFluxoSalvar(lista) { etapas = lista.map((e) => ({ ...e })); return pronto(visao()); },
+    botoesAbrirPasta: () => pronto(null),
   };
 }

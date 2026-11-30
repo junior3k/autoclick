@@ -2,7 +2,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod atualizador;
+mod bandeja;
 mod comandos;
+mod pag_botoes;
 
 fn main() {
     tauri::Builder::default()
@@ -31,6 +33,14 @@ fn main() {
             atualizador::atualizacao_reverter,
             atualizador::app_pronto,
             atualizador::novidades_obter,
+            pag_botoes::botoes_listar,
+            pag_botoes::botoes_obter,
+            pag_botoes::botoes_salvar,
+            pag_botoes::botoes_remover,
+            pag_botoes::botoes_desfazer,
+            pag_botoes::botoes_validar,
+            pag_botoes::botoes_fluxo_salvar,
+            pag_botoes::botoes_abrir_pasta,
             comandos::historico_obter,
             comandos::historico_exportar,
             comandos::historico_limpar,
@@ -50,7 +60,19 @@ fn main() {
             e.atualizar_atalhos();
             comandos::vigiar_atalhos(app.handle().clone(), e.ctl.clone());
             comandos::vigiar_mouse(app.handle().clone(), e.coord.clone());
+            bandeja::criar(app.handle())?;
             Ok(())
+        })
+        // Com o ícone na bandeja ligado, fechar (X) só esconde a janela; "Sair" do menu encerra de verdade.
+        .on_window_event(|janela, ev| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = ev {
+                use tauri::Manager;
+                let e = janela.app_handle().state::<comandos::Estado>();
+                if bandeja::ligada(&autoclick_core::config_gui::ler(&e.config_json())) {
+                    api.prevent_close();
+                    let _ = janela.hide();
+                }
+            }
         })
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Autoclick");

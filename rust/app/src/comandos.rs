@@ -35,13 +35,15 @@ pub struct Estado {
     pub coord: Arc<AtomicBool>,
     /// O que a página Gravar tem marcado (script, modo e voltas): é nisso que F10/F11 agem.
     selecao: Mutex<(String, String, i64)>,
+    /// Desfazer/refazer do `botoes.json` do jogo escolhido.
+    pub botoes_hist: Mutex<autoclick_core::botoes::Desfazer>,
 }
 
 impl Estado {
     pub fn novo() -> Self {
         let base = std::env::current_exe().ok().and_then(|p| p.parent().map(PathBuf::from)).unwrap_or_default();
         pastas::migrar(&base); // arquivos soltos da raiz → config/ e jogos/geral/
-        Estado { base, slug: Mutex::new(jogos::slug_ativo()), pendentes: Mutex::new(vec![]), ctl: Arc::new(Controle::default()), coord: Arc::new(AtomicBool::new(false)), selecao: Mutex::new((String::new(), "uma".into(), 1)) }
+        Estado { base, slug: Mutex::new(jogos::slug_ativo()), pendentes: Mutex::new(vec![]), ctl: Arc::new(Controle::default()), coord: Arc::new(AtomicBool::new(false)), selecao: Mutex::new((String::new(), "uma".into(), 1)), botoes_hist: Mutex::new(Default::default()) }
     }
 
     pub fn config_json(&self) -> PathBuf {
@@ -63,6 +65,12 @@ impl Estado {
     fn registro(&self, modo: &'static str) -> Registro {
         let jogo = self.slug.lock().map(|s| s.clone()).unwrap_or_default();
         Registro { arq: historico::arquivo(&self.base), modo, jogo: if jogo.is_empty() { jogos::GERAL.into() } else { jogo } }
+    }
+
+    /// Pasta do jogo escolhido (`jogos/<jogo>/`); sem jogo, a do "geral".
+    pub fn pasta_do_jogo(&self) -> PathBuf {
+        let slug = self.slug.lock().map(|s| s.clone()).unwrap_or_default();
+        jogos::pasta_do(if slug.is_empty() { jogos::GERAL } else { &slug }, &self.raiz())
     }
 
     fn raiz(&self) -> PathBuf {
@@ -193,7 +201,9 @@ pub fn rotina_simular(e: State<Estado>, rot: Map<String, Value>) -> Vec<(f64, St
 
 // --- Motor: gravar e reproduzir ----------------------------------------------------------------
 pub fn emitir_estado(app: &AppHandle, ctl: &Controle) {
-    let _ = app.emit("motor", json!({"tipo": "estado", "estado": ctl.fase_visivel().como_texto()}));
+    let estado = ctl.fase_visivel().como_texto();
+    let _ = app.emit("motor", json!({"tipo": "estado", "estado": estado}));
+    crate::bandeja::estado(app, estado);
 }
 
 fn sistema(app: &AppHandle, ctl: &Arc<Controle>, cfg: Config) -> Sistema {
@@ -438,6 +448,36 @@ pub fn historico_limpar(e: State<Estado>) -> Result<(), String> {
     historico::limpar(&historico::arquivo(&e.base)).map_err(|x| x.to_string())
 }
 
+/// Gravar ou reproduzir o script marcado na página Gravar; a mesma ação, se já está rodando, termina.
+/// Usada pelos atalhos globais e pelo menu da bandeja.
+pub fn alternar_gravar_ou_reproduzir(app: &AppHandle, ctl: &Arc<Controle>, gravar: bool) {
+    let e = app.state::<Estado>();
+    let (nome, modo, voltas) = e.selecao.lock().map(|s| s.clone()).unwrap_or_default();
+    let (gravando, repro) = (ctl.fase() == Fase::Gravando, matches!(ctl.fase(), Fase::Reproduzindo | Fase::Pausado));
+    let r = if (gravar && gravando) || (!gravar && repro) {
+        ctl.pedir_parar();
+        Ok(())
+    } else if nome.is_empty() {
+        Err("Escolha um script na página Gravar antes de usar o atalho.".to_string())
+    } else if gravar {
+        gravar_iniciar(app.clone(), e, nome)
+    } else {
+        reproduzir(app.clone(), e, nome, modo, voltas)
+    };
+    if let Err(x) = r {
+        avisar(app, &format!("⚠ {x}"));
+    }
+}
+
+/// Pausa ou continua a reprodução em andamento.
+pub fn alternar_pausa(app: &AppHandle, ctl: &Arc<Controle>) {
+    if ctl.fase() == Fase::Reproduzindo {
+        let pausado = ctl.alternar_pausa();
+        avisar(app, if pausado { "⏸ Pausado." } else { "▶ Continuando." });
+        emitir_estado(app, ctl);
+    }
+}
+
 /// Teclas globais em qualquer janela (consulta o estado das teclas): parar, pausar/continuar e,
 /// com nada rodando, gravar e reproduzir o que a página Gravar tem marcado.
 pub fn vigiar_atalhos(app: AppHandle, ctl: Arc<Controle>) {
@@ -456,29 +496,11 @@ pub fn vigiar_atalhos(app: AppHandle, ctl: Arc<Controle>) {
             if novo(1) {
                 ctl.pedir_parar();
             }
-            if novo(0) && ctl.fase() == Fase::Reproduzindo {
-                let pausado = ctl.alternar_pausa();
-                avisar(&app, if pausado { "⏸ Pausado." } else { "▶ Continuando." });
-                emitir_estado(&app, &ctl);
+            if novo(0) {
+                alternar_pausa(&app, &ctl);
             }
             if novo(2) || novo(3) {
-                let e = app.state::<Estado>();
-                let (nome, modo, voltas) = e.selecao.lock().map(|s| s.clone()).unwrap_or_default();
-                let (gravando, repro) = (ctl.fase() == Fase::Gravando, matches!(ctl.fase(), Fase::Reproduzindo | Fase::Pausado));
-                // A mesma tecla que começou também termina (como o botão da tela).
-                let r = if (novo(2) && gravando) || (novo(3) && repro) {
-                    ctl.pedir_parar();
-                    Ok(())
-                } else if nome.is_empty() {
-                    Err("Escolha um script na página Gravar antes de usar o atalho.".to_string())
-                } else if novo(2) {
-                    gravar_iniciar(app.clone(), e, nome)
-                } else {
-                    reproduzir(app.clone(), e, nome, modo, voltas)
-                };
-                if let Err(x) = r {
-                    avisar(&app, &format!("⚠ {x}"));
-                }
+                alternar_gravar_ou_reproduzir(&app, &ctl, novo(2));
             }
             antes = agora;
             std::thread::sleep(std::time::Duration::from_millis(25));
@@ -493,10 +515,11 @@ pub fn config_obter(e: State<Estado>) -> Value {
 }
 
 #[tauri::command]
-pub fn config_definir(e: State<Estado>, chave: String, valor: Value) -> Result<Value, String> {
+pub fn config_definir(app: AppHandle, e: State<Estado>, chave: String, valor: Value) -> Result<Value, String> {
     let cfg = config_gui::definir(&e.config_json(), &chave, valor)?;
     e.atualizar_coord();
     e.atualizar_atalhos();
+    crate::bandeja::sincronizar(&app, &cfg);
     Ok(Value::Object(cfg))
 }
 

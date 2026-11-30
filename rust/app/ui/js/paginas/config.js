@@ -224,6 +224,8 @@ function conteudo(c) {
       grupo("Jogo", "", 
         texto("Janela do jogo", "Parte do título basta (ex.: Roblox). Gravar e reproduzir só mexem nessa janela.", "janela", typeof c.janela === "string" ? c.janela : "", "Roblox"),
         interruptor("Conferir a janela antes de clicar", "Traz a janela do jogo para a frente e só clica se ela estiver ativa. Recomendado.", "checar_janela", bo("checar_janela", true))),
+      grupo("Janela", "",
+        interruptor("Ícone na bandeja", "Mostra um ícone perto do relógio (cinza parado, verde reproduzindo, amarelo pausado, vermelho gravando) com menu rápido. Com ele ligado, fechar a janela (X) só a esconde; use Sair no menu do ícone para encerrar.", "icone_bandeja", bo("icone_bandeja", true))),
       grupo("Aparência", "",
         opcao("Tema", "Cores da janela.", "tema", [["escuro", "Escuro"], ["claro", "Claro"]], c.tema === "claro" ? "claro" : "escuro"),
         opcao("Coordenadas do mouse", "Mostra a posição do mouse em tempo real, útil para conferir onde vai um clique.",

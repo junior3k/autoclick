@@ -76,3 +76,9 @@ Plano B: `atualizacao_verificar` tenta `<site>/manifesto.json` e, se falhar, a R
 
 ## Parte 11: combinações de atalho e Ajuda
 Atalho é texto canônico ("Ctrl+Shift+G", "F9"; `core/atalho.rs`) e vira número no Windows (`teclas::empacotar_texto`: tecla nos 16 bits de baixo + bits de Ctrl/Alt/Shift). `atalho_capturar` emite `{tipo:"atalho", texto}` com as teclas já seguradas e devolve o atalho pronto. A página Ajuda é `js/paginas/ajuda.js` (textos dentro do arquivo).
+
+## Parte 12: bandeja
+`app/src/bandeja.rs`: ícone desenhado em código (bolinha por estado), menu, clique esquerdo mostra a janela. `comandos::emitir_estado` atualiza cor e dica; `config_definir` chama `bandeja::sincronizar`. O X da janela esconde quando `icone_bandeja` está ligado (main.rs, `on_window_event`). O submenu "Jogo" da prévia ficou para quando a página de jogos existir.
+
+## Parte 13: Botões
+`core/botoes.rs`: formulário ↔ regra (`regra_para_campos`, `campos_para_regra`, etapas), arquivos (`ler`, `gravar`, `listar_pngs`), `resumo`, `problemas` e `Desfazer`; golden em `tools/golden_botoes.py` (o Rust gera a mesma regra, os mesmos campos e os mesmos erros que `regras_form.py`). Comandos em `app/src/pag_botoes.rs` (`botoes_listar/obter/salvar/remover/desfazer/validar/fluxo_salvar/abrir_pasta`); a pasta é a do jogo escolhido (`jogos/<jogo>/botoes` e `botoes.json`). Interface em `js/paginas/botoes.js` com dois layouts (`bot_layout` no localStorage: simples, padrão, ou completo).

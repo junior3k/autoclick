@@ -40,7 +40,7 @@ fn tipo_de(chave: &str) -> Option<Tipo> {
         "som_tipo" => Tipo::Opcoes(&["sino", "gota", "marimba", "discreto", "arquivo"]),
         "som_volume" => Tipo::Real(0.0, 100.0),
         "som_arquivo" => Tipo::Texto(500),
-        "checar_janela" | "teclado" | "atualizar_ao_abrir" => Tipo::Bool,
+        "checar_janela" | "teclado" | "atualizar_ao_abrir" | "icone_bandeja" => Tipo::Bool,
         "atraso" => Tipo::Inteiro(0, 60),
         "velocidade" => Tipo::Real(0.1, 5.0),
         "pausa_loop" => Tipo::Real(0.0, 3600.0),

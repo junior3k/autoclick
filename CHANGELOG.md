@@ -2,6 +2,18 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.25.0
+- Página Botões (editor de regras do `botoes.json` do jogo escolhido): lista com miniatura de cada imagem da pasta e o resumo da regra; "Editar" abre o formulário (ação, quando e quanto, condições, arrastar e soltar, tela de erro). Imagens sem regra aparecem em destaque.
+- Dois layouts, com botão para alternar: simples (padrão, como no canvas) e completo (lista + formulário lado a lado).
+- Menu "Mais": Validar (erros e avisos do arquivo e da pasta), Etapas do jogo (`_fluxo`), Abrir pasta das imagens, Desfazer e Refazer.
+- Mesmo formato e mesmas mensagens do Python (testado contra o Python); chaves que o formulário não conhece são preservadas.
+- Ainda não: reconhecer botões na tela, recortar da tela, "Testar", destino por clique e calibrar (dependem da visão).
+
+## 0.24.0
+- Ícone na bandeja do sistema: bolinha cinza (parado), verde (reproduzindo), amarela (pausado) ou vermelha (gravando); a dica mostra o estado.
+- Menu do ícone: Mostrar Autoclick, Pausar / continuar, Reproduzir, Gravar, Parar tudo, Som por volta (liga/desliga) e Sair. Clique esquerdo no ícone mostra a janela.
+- Com o ícone ligado, fechar a janela (X) só a esconde; Sair no menu encerra. Opção "Ícone na bandeja" em Configurações › Geral (ligada por padrão).
+
 ## 0.23.0
 - Atalhos com combinações: além de uma tecla sozinha, agora vale Ctrl, Alt ou Shift + tecla (ex.: Ctrl+Shift+G). Em Configurações › Atalhos, "Mudar" mostra as teclas acesas enquanto você segura.
 - F9 sozinho não dispara com Ctrl/Alt/Shift segurados; combinações reservadas do Windows (Ctrl+C, Alt+F4...) são recusadas, e combinações repetidas também.

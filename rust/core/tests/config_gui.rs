@@ -73,3 +73,14 @@ fn atalhos_de_gravar_e_reproduzir() {
     assert_eq!(atalho(&c, "gravar"), "F2");
     assert!(definir(&arq, "atalho_reproduzir", json!("F2")).is_err());
 }
+
+#[test]
+fn icone_da_bandeja_e_booleano() {
+    let dir = std::env::temp_dir().join(format!("ac_bandeja_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let arq = dir.join("c.json");
+    assert!(definir(&arq, "icone_bandeja", serde_json::json!("sim")).is_err());
+    let c = definir(&arq, "icone_bandeja", serde_json::json!(false)).unwrap();
+    assert_eq!(c["icone_bandeja"], serde_json::json!(false));
+    let _ = std::fs::remove_dir_all(&dir);
+}

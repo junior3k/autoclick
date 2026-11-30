@@ -5,6 +5,7 @@
 //! Nada toca no mouse, na tela ou na janela: isso fica nos outros crates.
 
 pub mod atalho;
+pub mod botoes;
 pub mod historico;
 pub mod jogos;
 pub mod atualizacao;

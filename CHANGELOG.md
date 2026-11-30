@@ -2,6 +2,14 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.19.0
+- Atalhos globais de Gravar (F10) e Reproduzir (F11): agem no script marcado na página Gravar, no modo escolhido lá; apertar de novo termina. Todas as quatro teclas (Gravar, Reproduzir, Pausar, Parar) são configuráveis e não podem repetir.
+- Sons como no Python: avisos de gravação, reprodução/rotinas, fim de volta e contagem; estilos Sino, Gota, Marimba, Discreto ou seu próprio arquivo .wav; volume e botões "Ouvir" em Configurações.
+
+## 0.18.0
+- Atalhos configuráveis: escolha em Configurações a tecla (F1 a F12) de Parar e de Pausar/continuar. A barra de cima mostra a tecla escolhida e ela não é gravada nos scripts. Padrão continua F8 e F9.
+- Executável menor (compilação otimizada por tamanho).
+
 ## 0.17.0
 - Configurações de verdade: janela do jogo, conferir a janela antes de clicar, contagem antes de gravar, gravar o teclado, velocidade e pausa entre voltas. Cada opção salva na hora e é usada ao gravar, reproduzir e nas rotinas (mesmo arquivo autoclick_gui.json da versão Python).
 

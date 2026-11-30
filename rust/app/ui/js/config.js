@@ -13,6 +13,7 @@ export function aplicarConfig(nova) {
   c.hidden = modo === "oculto";
   if (modo === "rodape") q("#console-barra").insertBefore(c, q("#console-barra .mais"));
   else q(".topo").insertBefore(c, q(".topo .acoes"));
+  window.dispatchEvent(new Event("config"));
 }
 
 export const configAtual = () => cfg;

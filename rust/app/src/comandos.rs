@@ -4,6 +4,7 @@
 use autoclick_core::gravacao::{gravar, Params};
 use autoclick_core::reproducao::{reproduzir as reproduzir_dados, Opcoes};
 use autoclick_core::rotina_exec::{executar_arquivo, Opcoes as OpcoesRotina};
+use autoclick_core::som::Som;
 use autoclick_core::{config_gui, jogos, py, rotina, scripts};
 use autoclick_win::controle::{Controle, Fase};
 use autoclick_win::mundo::{salvar_gravacao, Config, Sistema};
@@ -13,7 +14,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 pub struct Estado {
@@ -25,12 +26,14 @@ pub struct Estado {
     pub ctl: Arc<Controle>,
     /// A interface quer receber a posição do mouse (configuração "coordenadas" diferente de "oculto").
     pub coord: Arc<AtomicBool>,
+    /// O que a página Gravar tem marcado (script, modo e voltas): é nisso que F10/F11 agem.
+    selecao: Mutex<(String, String, i64)>,
 }
 
 impl Estado {
     pub fn novo() -> Self {
         let base = std::env::current_exe().ok().and_then(|p| p.parent().map(PathBuf::from)).unwrap_or_default();
-        Estado { base, slug: Mutex::new(jogos::slug_ativo()), pendentes: Mutex::new(vec![]), ctl: Arc::new(Controle::default()), coord: Arc::new(AtomicBool::new(false)) }
+        Estado { base, slug: Mutex::new(jogos::slug_ativo()), pendentes: Mutex::new(vec![]), ctl: Arc::new(Controle::default()), coord: Arc::new(AtomicBool::new(false)), selecao: Mutex::new((String::new(), "uma".into(), 1)) }
     }
 
     fn config_json(&self) -> PathBuf {
@@ -40,6 +43,13 @@ impl Estado {
     pub fn atualizar_coord(&self) {
         let cfg = config_gui::ler(&self.config_json());
         self.coord.store(config_gui::texto(&cfg, "coordenadas", "topo") != "oculto", Ordering::Relaxed);
+    }
+
+    /// Passa as teclas de atalho escolhidas (ou F8/F9) para o vigia e para o gravador.
+    pub fn atualizar_atalhos(&self) {
+        use autoclick_win::teclas::vk_de_f;
+        let cfg = config_gui::ler(&self.config_json());
+        self.ctl.definir_atalhos(config_gui::ATALHOS.map(|(q, _, padrao, _)| vk_de_f(config_gui::atalho(&cfg, q)).or_else(|| vk_de_f(padrao)).unwrap_or(0)));
     }
 
     fn raiz(&self) -> PathBuf {
@@ -92,8 +102,9 @@ pub fn versao() -> &'static str {
 }
 
 #[tauri::command]
-pub fn atalhos() -> Value {
-    json!({"pausar": "F8", "parar": "F9", "gravar": "F10", "reproduzir": "F11"})
+pub fn atalhos(e: State<Estado>) -> Value {
+    let cfg = config_gui::ler(&e.config_json());
+    Value::Object(config_gui::ATALHOS.iter().map(|(q, _, _, _)| (q.to_string(), json!(config_gui::atalho(&cfg, q)))).collect())
 }
 
 #[tauri::command]
@@ -194,6 +205,7 @@ fn ajustes(e: &Estado) -> Ajustes {
             teclas: config_gui::booleano(&c, "teclado", true),
             janela: (!janela.is_empty()).then_some(janela),
             pasta: e.base.join("botoes").display().to_string(),
+            som: Som::do_json(&c),
             ..Config::default()
         },
         atraso: config_gui::numero(&c, "atraso", 3.0),
@@ -239,6 +251,32 @@ pub fn gravar_iniciar(app: AppHandle, e: State<Estado>, nome: String) -> Result<
     })
 }
 
+/// Botão "Ouvir" das Configurações: toca o som do evento mesmo com o grupo desligado.
+#[tauri::command]
+pub fn som_ouvir(e: State<Estado>, evento: String) -> Result<(), String> {
+    if !autoclick_core::som::EVENTOS.contains(&evento.as_str()) {
+        return Err(format!("Som desconhecido: {evento}"));
+    }
+    let som = Som::do_json(&config_gui::ler(&e.config_json()));
+    std::thread::spawn(move || autoclick_win::mundo::tocar_evento(&som, &evento, true));
+    Ok(())
+}
+
+/// Escolhe o arquivo .wav do "Meu arquivo" (devolve o caminho, ou nada se cancelou).
+#[tauri::command]
+pub async fn som_escolher_arquivo(app: AppHandle) -> Result<Option<String>, String> {
+    let Some(f) = app.dialog().file().add_filter("Som (.wav)", &["wav"]).blocking_pick_file() else { return Ok(None) };
+    Ok(f.into_path().ok().map(|p| p.display().to_string()))
+}
+
+/// A página Gravar avisa o que está marcado, para F10 (gravar) e F11 (reproduzir) agirem nisso.
+#[tauri::command]
+pub fn selecao_definir(e: State<Estado>, nome: Option<String>, modo: String, voltas: i64) {
+    if let Ok(mut s) = e.selecao.lock() {
+        *s = (nome.unwrap_or_default(), modo, voltas);
+    }
+}
+
 #[tauri::command]
 pub fn gravar_parar(e: State<Estado>) {
     e.ctl.pedir_parar();
@@ -270,7 +308,7 @@ pub fn reproduzir(app: AppHandle, e: State<Estado>, nome: String, modo: String, 
             teclas: cfg.teclas,
             pasta: cfg.pasta.clone(),
             auto_detect: false,
-            som: false,
+            som: true,
             nome_parar: cfg.nome_parar.clone(),
         };
         let mut sis = sistema(&app2, &ctl, cfg);
@@ -309,22 +347,44 @@ pub fn rotina_iniciar(app: AppHandle, e: State<Estado>) -> Result<(), String> {
     })
 }
 
-/// F9 para tudo e F8 pausa/continua, em qualquer janela (consulta o estado das teclas).
+/// Teclas globais em qualquer janela (consulta o estado das teclas): parar, pausar/continuar e,
+/// com nada rodando, gravar e reproduzir o que a página Gravar tem marcado.
 pub fn vigiar_atalhos(app: AppHandle, ctl: Arc<Controle>) {
-    use autoclick_win::{sistema::tecla_pressionada, teclas::{VK_F8, VK_F9}};
+    use autoclick_win::sistema::tecla_pressionada;
     std::thread::spawn(move || {
-        let (mut f8, mut f9) = (false, false);
+        let mut antes = [false; 4];
         loop {
-            let (a8, a9) = (tecla_pressionada(VK_F8), tecla_pressionada(VK_F9));
-            if a9 && !f9 {
+            let vks = ctl.atalhos();
+            let agora: [bool; 4] = std::array::from_fn(|i| tecla_pressionada(vks[i]));
+            let novo = |i: usize| agora[i] && !antes[i];
+            if novo(1) {
                 ctl.pedir_parar();
             }
-            if a8 && !f8 && ctl.fase() == Fase::Reproduzindo {
+            if novo(0) && ctl.fase() == Fase::Reproduzindo {
                 let pausado = ctl.alternar_pausa();
                 avisar(&app, if pausado { "⏸ Pausado." } else { "▶ Continuando." });
                 emitir_estado(&app, &ctl);
             }
-            (f8, f9) = (a8, a9);
+            if novo(2) || novo(3) {
+                let e = app.state::<Estado>();
+                let (nome, modo, voltas) = e.selecao.lock().map(|s| s.clone()).unwrap_or_default();
+                let (gravando, repro) = (ctl.fase() == Fase::Gravando, matches!(ctl.fase(), Fase::Reproduzindo | Fase::Pausado));
+                // A mesma tecla que começou também termina (como o botão da tela).
+                let r = if (novo(2) && gravando) || (novo(3) && repro) {
+                    ctl.pedir_parar();
+                    Ok(())
+                } else if nome.is_empty() {
+                    Err("Escolha um script na página Gravar antes de usar o atalho.".to_string())
+                } else if novo(2) {
+                    gravar_iniciar(app.clone(), e, nome)
+                } else {
+                    reproduzir(app.clone(), e, nome, modo, voltas)
+                };
+                if let Err(x) = r {
+                    avisar(&app, &format!("⚠ {x}"));
+                }
+            }
+            antes = agora;
             std::thread::sleep(std::time::Duration::from_millis(25));
         }
     });
@@ -340,6 +400,7 @@ pub fn config_obter(e: State<Estado>) -> Value {
 pub fn config_definir(e: State<Estado>, chave: String, valor: Value) -> Result<Value, String> {
     let cfg = config_gui::definir(&e.config_json(), &chave, valor)?;
     e.atualizar_coord();
+    e.atualizar_atalhos();
     Ok(Value::Object(cfg))
 }
 

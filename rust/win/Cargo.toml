@@ -1,6 +1,6 @@
 [package]
 name = "autoclick-win"
-version = "0.17.0"
+version = "0.19.0"
 edition = "2021"
 
 [dependencies]
@@ -11,6 +11,7 @@ serde_json = { version = "1", features = ["preserve_order"] }
 windows-sys = { version = "0.59", features = [
   "Win32_Foundation",
   "Win32_Graphics_Gdi",
+  "Win32_Media_Audio",
   "Win32_System_Console",
   "Win32_System_SystemInformation",
   "Win32_System_Threading",

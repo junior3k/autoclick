@@ -72,6 +72,8 @@ async function iniciar() {
   ligarMouse();
   api.versao().then((v) => { q("#versao").textContent = `v${v}`; });
   aplicarConfig(await api.config());
+  // Trocou o atalho em Configurações: a barra de cima passa a mostrar a tecla nova.
+  window.addEventListener("config", async () => { atalhosTopo = await api.atalhos(); q("#parar").textContent = `Parar · ${atalhosTopo.parar}`; pintarEstado(); });
   aoMudar(() => { pintarEstado(); pintarConsole(); });
   await api.aoEvento(aplicar);
   document.addEventListener("ac:log", (e) => logLocal(e.detail));

@@ -35,3 +35,34 @@ fn preserva_campos_desconhecidos_e_valida() {
     assert_eq!(texto(&ler(&d.join("nada.json")), "coordenadas", "topo"), "topo");
     let _ = fs::remove_dir_all(&d);
 }
+
+#[test]
+fn atalhos_validos_e_sem_repeticao() {
+    let d = std::env::temp_dir().join(format!("ac_cfg_at_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(&d).unwrap();
+    let arq = d.join("autoclick_gui.json");
+    assert_eq!(atalho(&ler(&arq), "pausar"), "F8");
+    assert_eq!(atalho(&ler(&arq), "parar"), "F9");
+    assert!(definir(&arq, "atalho_parar", json!("F13")).is_err());
+    assert!(definir(&arq, "atalho_parar", json!("F8")).is_err(), "F8 já é Pausar");
+    let c = definir(&arq, "atalho_parar", json!("F6")).unwrap();
+    assert_eq!(atalho(&c, "parar"), "F6");
+    let c = definir(&arq, "atalho_pausar", json!("F9")).unwrap();
+    assert_eq!(atalho(&c, "pausar"), "F9");
+    assert!(definir(&arq, "atalho_pausar", json!("F6")).is_err());
+}
+
+#[test]
+fn atalhos_de_gravar_e_reproduzir() {
+    let d = std::env::temp_dir().join(format!("ac_cfg_gr_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(&d).unwrap();
+    let arq = d.join("autoclick_gui.json");
+    assert_eq!((atalho(&ler(&arq), "gravar"), atalho(&ler(&arq), "reproduzir")), ("F10", "F11"));
+    assert!(definir(&arq, "atalho_gravar", json!("F11")).is_err(), "F11 já é Reproduzir");
+    assert!(definir(&arq, "atalho_reproduzir", json!("F8")).is_err(), "F8 já é Pausar");
+    let c = definir(&arq, "atalho_gravar", json!("F2")).unwrap();
+    assert_eq!(atalho(&c, "gravar"), "F2");
+    assert!(definir(&arq, "atalho_reproduzir", json!("F2")).is_err());
+}

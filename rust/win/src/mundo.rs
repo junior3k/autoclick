@@ -4,7 +4,7 @@
 
 use crate::controle::Controle;
 use crate::sistema as s;
-use crate::teclas::{nome_tecla, vks_teclado, VK_DIREITO, VK_ESQUERDO};
+use crate::teclas::{nome_tecla, vks_teclado_sem, VK_DIREITO, VK_ESQUERDO};
 use autoclick_core::gravacao::Entrada;
 use autoclick_core::py::{gravar_json, ler_json};
 use autoclick_core::regras::{Ancora, Regiao};
@@ -32,12 +32,24 @@ pub struct Config {
     pub pasta: String,
     pub janela: Option<String>,
     pub nome_parar: String,
+    pub som: autoclick_core::som::Som,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { velocidade: 1.0, checar_janela: false, espera_janela: 60.0, teclas: true, pasta: "botoes".into(), janela: None, nome_parar: "F9".into() }
+        Config { velocidade: 1.0, checar_janela: false, espera_janela: 60.0, teclas: true, pasta: "botoes".into(), janela: None, nome_parar: "F9".into(), som: Default::default() }
     }
+}
+
+/// Toca o som do evento (se o grupo dele está ligado, ou sempre com `forcar`). Nunca dá erro:
+/// som é só um aviso, então falhar em silêncio é melhor do que atrapalhar o clique.
+pub fn tocar_evento(som: &autoclick_core::som::Som, evento: &str, forcar: bool) {
+    let Some(wav) = som.wav(evento, forcar) else { return };
+    let arquivo = std::env::temp_dir().join(format!("autoclick_som_{}_{evento}.wav", std::process::id()));
+    if std::fs::read(&arquivo).ok().as_deref() != Some(wav.as_slice()) && std::fs::write(&arquivo, &wav).is_err() {
+        return;
+    }
+    crate::sistema::tocar_wav(&arquivo);
 }
 
 pub struct Sistema {
@@ -51,7 +63,8 @@ pub struct Sistema {
 impl Sistema {
     pub fn novo(ctl: Arc<Controle>, cfg: Config, saida: Box<dyn FnMut(&str) + Send>) -> Self {
         inicio();
-        Sistema { ctl, saida, cfg, premidas: HashSet::new(), vks: vks_teclado() }
+        let vks = vks_teclado_sem(&ctl.atalhos());
+        Sistema { ctl, saida, cfg, premidas: HashSet::new(), vks }
     }
 
     fn t(&self) -> f64 {
@@ -143,7 +156,9 @@ impl Mundo for Sistema {
             _ => vec![],
         }
     }
-    fn som(&mut self, _evento: &str) {}
+    fn som(&mut self, evento: &str) {
+        tocar_evento(&self.cfg.som, evento, false)
+    }
     fn log(&mut self, texto: &str) {
         self.escreve(texto)
     }
@@ -292,7 +307,9 @@ impl Palco for Sistema {
         };
         reproduzir(&dados, &op, self)
     }
-    fn som(&mut self, _evento: &str) {}
+    fn som(&mut self, evento: &str) {
+        tocar_evento(&self.cfg.som, evento, false)
+    }
     fn nome_parar(&self) -> String {
         self.cfg.nome_parar.clone()
     }

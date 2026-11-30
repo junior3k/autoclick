@@ -14,6 +14,7 @@ function viaTauri() {
     gravar: (nome) => chamar("gravar_iniciar", { nome }),
     gravarParar: () => chamar("gravar_parar"),
     reproduzir: (nome, modo, voltas) => chamar("reproduzir", { nome, modo, voltas }),
+    selecao: (nome, modo, voltas) => chamar("selecao_definir", { nome, modo, voltas }),
     pausar: () => chamar("pausar"),
     parar: () => chamar("parar"),
     criar: (nome) => chamar("script_criar", { nome }),
@@ -27,6 +28,8 @@ function viaTauri() {
     rotinaIniciar: () => chamar("rotina_iniciar"),
     config: () => chamar("config_obter"),
     configDefinir: (chave, valor) => chamar("config_definir", { chave, valor }),
+    somOuvir: (evento) => chamar("som_ouvir", { evento }),
+    somArquivo: () => chamar("som_escolher_arquivo"),
     aoEvento: (cb) => t.event.listen("motor", (e) => cb(e.payload)),
   };
 }

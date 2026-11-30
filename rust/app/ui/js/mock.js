@@ -12,7 +12,7 @@ export function criarMock() {
   const hora = () => new Date().toTimeString().slice(0, 8);
   const log = (texto) => emitir({ tipo: "log", hora: hora(), texto });
   let pausadoMock = false;
-  const cfg = { tema: "escuro", coordenadas: "topo", janela: "", checar_janela: true, teclado: true, atraso: 3, velocidade: 1.0, pausa_loop: 1.0 };
+  const cfg = { tema: "escuro", coordenadas: "topo", janela: "", checar_janela: true, teclado: true, atraso: 3, velocidade: 1.0, pausa_loop: 1.0, som_volta: false, som_gravacao: true, som_reproducao: true, som_contagem: false, som_tipo: "sino", som_volume: 37, som_arquivo: "" };
   const estado = (e) => emitir({ tipo: "estado", estado: e });
   const unico = (base) => {
     let n = base, i = 2;
@@ -57,7 +57,7 @@ export function criarMock() {
     scripts: () => pronto(scripts.map((s) => ({ ...s }))),
     jogo: () => pronto({ nome: "Caramel" }),
     versao: () => pronto("0.16.0 (prévia)"),
-    atalhos: () => pronto({ pausar: "F8", parar: "F9", gravar: "F10", reproduzir: "F11" }),
+    atalhos: () => pronto({ pausar: cfg.atalho_pausar ?? "F8", parar: cfg.atalho_parar ?? "F9", gravar: cfg.atalho_gravar ?? "F10", reproduzir: cfg.atalho_reproduzir ?? "F11" }),
     gravar(nome) {
       estado("gravando");
       log(`● gravando em ${nome}`);
@@ -121,7 +121,14 @@ export function criarMock() {
     rotinaSimular: (r) => pronto(simular(r)),
     rotinaIniciar() { estado("reproduzindo"); log("▶ rotina iniciada"); return pronto(); },
     config: () => pronto(structuredClone(cfg)),
-    configDefinir(chave, valor) { cfg[chave] = valor; return pronto(structuredClone(cfg)); },
+    selecao() { return pronto(null); },
+    somOuvir(evento) { console.log("som:", evento); return pronto(null); },
+    somArquivo() { return pronto("C:\\Sons\\meu_aviso.wav"); },
+    configDefinir(chave, valor) {
+      const T = { atalho_pausar: ["F8", "Pausar"], atalho_parar: ["F9", "Parar"], atalho_gravar: ["F10", "Gravar"], atalho_reproduzir: ["F11", "Reproduzir"] };
+      const dono = T[chave] && Object.entries(T).find(([k, [p]]) => k !== chave && (cfg[k] ?? p) === valor);
+      if (dono) return Promise.reject(new Error(`Essa tecla já é o atalho de ${dono[1][1]}. Escolha outra.`));
+      cfg[chave] = valor; return pronto(structuredClone(cfg)); },
     aoEvento(cb) {
       // Prévia no navegador: a posição do ponteiro faz o papel do mouse do sistema.
       document.addEventListener("mousemove", (e) => cb({ tipo: "mouse", x: e.screenX, y: e.screenY }));

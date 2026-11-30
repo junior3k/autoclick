@@ -6,6 +6,7 @@ use crate::trajeto::{absoluta, pontos_suaves};
 use std::time::Duration;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
 use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
+use windows_sys::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_FILENAME, SND_NODEFAULT};
 use windows_sys::Win32::System::Console::GetConsoleWindow;
 use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
@@ -271,4 +272,19 @@ pub fn agora_iso() -> String {
     let mut t = unsafe { std::mem::zeroed() };
     unsafe { GetLocalTime(&mut t) };
     format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond)
+}
+
+// --------------------------------------------------------------------------- //
+// Som
+// --------------------------------------------------------------------------- //
+/// Toca um arquivo .wav sem travar (um som novo corta o anterior). Não usa SND_MEMORY: com
+/// SND_ASYNC o buffer teria de continuar válido durante todo o som (o Python também toca de arquivo).
+pub fn tocar_wav(arquivo: &std::path::Path) {
+    use std::os::windows::ffi::OsStrExt;
+    let mut caminho: Vec<u16> = arquivo.as_os_str().encode_wide().collect();
+    caminho.push(0);
+    // SAFETY: `caminho` termina em zero e vive até o fim da chamada; hmod pode ser nulo com SND_FILENAME.
+    unsafe {
+        PlaySoundW(caminho.as_ptr(), std::ptr::null_mut(), SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
+    }
 }

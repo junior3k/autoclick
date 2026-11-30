@@ -22,6 +22,9 @@ fn main() {
             comandos::rotina_simular,
             comandos::gravar_iniciar,
             comandos::gravar_parar,
+            comandos::som_ouvir,
+            comandos::selecao_definir,
+            comandos::som_escolher_arquivo,
             comandos::reproduzir,
             comandos::pausar,
             comandos::parar,
@@ -33,6 +36,7 @@ fn main() {
             use tauri::Manager;
             let e = app.state::<comandos::Estado>();
             e.atualizar_coord();
+            e.atualizar_atalhos();
             comandos::vigiar_atalhos(app.handle().clone(), e.ctl.clone());
             comandos::vigiar_mouse(app.handle().clone(), e.coord.clone());
             Ok(())

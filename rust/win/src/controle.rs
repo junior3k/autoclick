@@ -1,6 +1,6 @@
 //! Sinais compartilhados entre a janela, as teclas globais e o motor (sem tocar no sistema).
 
-use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering::SeqCst};
 use std::sync::Mutex;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,9 +28,23 @@ pub struct Controle {
     parar: AtomicBool,
     pausa: AtomicBool,
     fase: Mutex<Option<Fase>>,
+    vks: [AtomicI64; 4],
 }
 
 impl Controle {
+    /// Teclas globais, na ordem: pausar, parar, gravar, reproduzir (F8, F9, F10, F11 enquanto ninguém escolheu).
+    pub fn atalhos(&self) -> [i64; 4] {
+        let padrao = [0x77, 0x78, 0x79, 0x7A];
+        std::array::from_fn(|i| match self.vks[i].load(SeqCst) {
+            0 => padrao[i],
+            v => v,
+        })
+    }
+    pub fn definir_atalhos(&self, vks: [i64; 4]) {
+        for (a, v) in self.vks.iter().zip(vks) {
+            a.store(v, SeqCst);
+        }
+    }
     pub fn pedir_parar(&self) {
         self.parar.store(true, SeqCst);
     }

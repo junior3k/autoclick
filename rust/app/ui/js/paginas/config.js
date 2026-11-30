@@ -59,6 +59,39 @@ function texto(titulo, ajuda, chave, atual, dica) {
   return linha(titulo, ajuda, campo, erro);
 }
 
+const TECLAS_F = Array.from({ length: 12 }, (_, i) => `F${i + 1}`);
+
+function teclaF(titulo, ajuda, chave, atual) {
+  const erro = h("div", { class: "erro-campo" });
+  const sel = h("select", { class: "campo", "aria-label": titulo,
+    onchange: async (e) => { if (await gravar(chave, e.target.value, erro)) { atual = e.target.value; } else e.target.value = atual; } },
+    TECLAS_F.map((t) => h("option", { value: t, selected: t === atual }, t)));
+  return linha(titulo, ajuda, sel, erro);
+}
+
+// Interruptor de um grupo de som, com botões "Ouvir".
+function somGrupo(titulo, ajuda, chave, atual, ouvir) {
+  const erro = h("div", { class: "erro-campo" });
+  const caixa = h("input", { type: "checkbox", checked: atual, "aria-label": titulo,
+    onchange: async (e) => { if (!(await gravar(chave, e.target.checked, erro))) e.target.checked = !e.target.checked; } });
+  return linha(titulo, ajuda,
+    h("div", { class: "unid" },
+      ouvir.map(([ev, rot]) => h("button", { class: "btn", onclick: () => api.somOuvir(ev) }, rot)),
+      h("label", { class: "chave" }, caixa, h("span", { class: "trilho" }))), erro);
+}
+
+function somArquivo(atual) {
+  const erro = h("div", { class: "erro-campo" });
+  const campo = h("input", { class: "campo largo", type: "text", value: atual, placeholder: "C:\\Sons\\aviso.wav", spellcheck: false, "aria-label": "Meu arquivo .wav",
+    onchange: async (e) => { if (!(await gravar("som_arquivo", e.target.value.trim(), erro))) e.target.value = atual; else atual = e.target.value.trim(); } });
+  const escolher = h("button", { class: "btn", onclick: async () => {
+    const p = await api.somArquivo();
+    if (p && await gravar("som_arquivo", p, erro)) { atual = p; campo.value = p; }
+  } }, "Escolher…");
+  return linha("Meu arquivo .wav", "Opcional: escolha “Meu arquivo” no estilo para usar. Se sumir, toca o som padrão.",
+    h("div", { class: "unid" }, campo, escolher), erro);
+}
+
 function desenhar() {
   const c = { ...todas, ...configAtual() };
   const nu = (k, p) => (typeof c[k] === "number" ? c[k] : p);
@@ -77,6 +110,23 @@ function desenhar() {
     h("div", { class: "mudo titulo-lista" }, "Reprodução"),
     numero("Velocidade", "1 = igual à gravação; 2 = o dobro; 0,5 = metade.", "velocidade", nu("velocidade", 1), { min: 0.1, max: 5, passo: 0.1, unidade: "×" }),
     numero("Pausa entre voltas", "Espera entre uma volta e outra no modo repetir.", "pausa_loop", nu("pausa_loop", 1), { min: 0, max: 3600, passo: 0.5, unidade: "s" }),
+
+    h("div", { class: "mudo titulo-lista" }, "Atalhos"),
+    teclaF("Parar", "Para a gravação ou a reprodução, mesmo com o jogo em primeiro plano.", "atalho_parar", typeof c.atalho_parar === "string" ? c.atalho_parar : "F9"),
+    teclaF("Gravar", "Começa a gravar o script marcado na página Gravar; apertar de novo termina.", "atalho_gravar", typeof c.atalho_gravar === "string" ? c.atalho_gravar : "F10"),
+    teclaF("Reproduzir", "Reproduz o script marcado na página Gravar, do jeito escolhido lá; apertar de novo para.", "atalho_reproduzir", typeof c.atalho_reproduzir === "string" ? c.atalho_reproduzir : "F11"),
+    teclaF("Pausar / continuar", "Pausa a reprodução e continua de onde parou.", "atalho_pausar", typeof c.atalho_pausar === "string" ? c.atalho_pausar : "F8"),
+
+    h("div", { class: "mudo titulo-lista" }, "Sons"),
+    somGrupo("Fim de cada volta", "Um aviso suave quando uma volta do modo repetir termina.", "som_volta", bo("som_volta", false), [["volta", "Ouvir"]]),
+    somGrupo("Gravação", "Um toque ao iniciar e outro ao parar a gravação.", "som_gravacao", bo("som_gravacao", true), [["gravar_inicio", "Ouvir início"], ["gravar_fim", "Ouvir fim"]]),
+    somGrupo("Reprodução e rotinas", "Um toque ao iniciar e outro ao terminar.", "som_reproducao", bo("som_reproducao", true), [["repro_inicio", "Ouvir início"], ["repro_fim", "Ouvir fim"]]),
+    somGrupo("Contagem inicial", "Um tique a cada segundo antes de começar.", "som_contagem", bo("som_contagem", false), [["tique", "Ouvir"]]),
+    opcao("Estilo do som", "O timbre dos avisos.", "som_tipo",
+      [["sino", "Sino"], ["gota", "Gota"], ["marimba", "Marimba"], ["discreto", "Discreto"], ["arquivo", "Meu arquivo"]],
+      ["sino", "gota", "marimba", "discreto", "arquivo"].includes(c.som_tipo) ? c.som_tipo : "sino"),
+    numero("Volume", "Os sons são sempre suaves; 0 = mudo.", "som_volume", nu("som_volume", 37), { min: 0, max: 100, passo: 5, unidade: "%" }),
+    somArquivo(typeof c.som_arquivo === "string" ? c.som_arquivo : ""),
 
     h("div", { class: "mudo titulo-lista" }, "Aparência"),
     opcao("Tema", "Cores da janela.", "tema", [["escuro", "Escuro"], ["claro", "Claro"]], c.tema === "claro" ? "claro" : "escuro"),

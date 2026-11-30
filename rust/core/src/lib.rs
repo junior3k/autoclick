@@ -12,4 +12,5 @@ pub mod regras;
 pub mod reproducao;
 pub mod rotina_exec;
 pub mod scripts;
+pub mod som;
 pub mod rotina;

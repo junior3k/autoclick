@@ -14,11 +14,33 @@ enum Tipo {
     Texto(usize),
 }
 
+/// Teclas que podem ser atalho global (F1 a F12).
+pub const TECLAS_F: [&str; 12] = ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"];
+
+/// Os quatro atalhos globais: (nome, chave no arquivo, padrão, como aparece nas mensagens).
+pub const ATALHOS: [(&str, &str, &str, &str); 4] = [
+    ("pausar", "atalho_pausar", "F8", "Pausar"),
+    ("parar", "atalho_parar", "F9", "Parar"),
+    ("gravar", "atalho_gravar", "F10", "Gravar"),
+    ("reproduzir", "atalho_reproduzir", "F11", "Reproduzir"),
+];
+
+/// Tecla de atalho em uso (`pausar`, `parar`, `gravar` ou `reproduzir`); padrão F8, F9, F10 e F11.
+pub fn atalho<'a>(cfg: &'a Map<String, Value>, qual: &str) -> &'a str {
+    let (_, chave, padrao, _) = ATALHOS.iter().find(|a| a.0 == qual).copied().unwrap_or(ATALHOS[0]);
+    texto(cfg, chave, padrao)
+}
+
 fn tipo_de(chave: &str) -> Option<Tipo> {
     Some(match chave {
         "tema" => Tipo::Opcoes(&["escuro", "claro"]),
         "coordenadas" => Tipo::Opcoes(&["topo", "rodape", "oculto"]),
+        "atalho_pausar" | "atalho_parar" | "atalho_gravar" | "atalho_reproduzir" => Tipo::Opcoes(&TECLAS_F),
         "janela" => Tipo::Texto(200),
+        "som_volta" | "som_gravacao" | "som_reproducao" | "som_contagem" => Tipo::Bool,
+        "som_tipo" => Tipo::Opcoes(&["sino", "gota", "marimba", "discreto", "arquivo"]),
+        "som_volume" => Tipo::Real(0.0, 100.0),
+        "som_arquivo" => Tipo::Texto(500),
         "checar_janela" | "teclado" => Tipo::Bool,
         "atraso" => Tipo::Inteiro(0, 60),
         "velocidade" => Tipo::Real(0.1, 5.0),
@@ -72,6 +94,14 @@ pub fn definir(arquivo: &Path, chave: &str, valor: Value) -> Result<Map<String, 
         return Err(format!("Configuração inválida: {chave} = {valor}"));
     }
     let mut cfg = ler(arquivo);
+    for (qual, minha, _, _) in ATALHOS {
+        if chave != minha {
+            continue;
+        }
+        if let Some((_, _, _, nome)) = ATALHOS.iter().find(|(q, _, _, _)| *q != qual && Some(atalho(&cfg, q)) == valor.as_str()) {
+            return Err(format!("Essa tecla já é o atalho de {nome}. Escolha outra."));
+        }
+    }
     cfg.insert(chave.to_string(), valor);
     gravar_json(arquivo, &Value::Object(cfg.clone())).map_err(|e| format!("Não consegui salvar as configurações: {e}"))?;
     Ok(cfg)

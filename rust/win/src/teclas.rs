@@ -25,6 +25,19 @@ pub fn vks_teclado() -> Vec<i64> {
     v
 }
 
+/// Tecla F1–F12 pelo nome ("F8" → 0x77).
+pub fn vk_de_f(nome: &str) -> Option<i64> {
+    let n: i64 = nome.strip_prefix('F')?.parse().ok()?;
+    (1..=12).contains(&n).then_some(0x6F + n)
+}
+
+/// Como `vks_teclado`, sem também as teclas dos atalhos escolhidos (para não gravá-las).
+pub fn vks_teclado_sem(extras: &[i64]) -> Vec<i64> {
+    let mut v = vks_teclado();
+    v.retain(|x| !extras.contains(x));
+    v
+}
+
 /// Teclas que precisam do bit "estendida" no SendInput.
 pub fn estendida(vk: i64) -> bool {
     matches!(vk, 0x21..=0x28 | 0x2C | 0x2D | 0x2E | 0x5B | 0x5C | 0x6F | 0x90 | 0xA3 | 0xA5)
@@ -102,5 +115,18 @@ mod testes {
     fn estendidas() {
         assert!(estendida(0x25) && estendida(0x2E) && estendida(0xA3));
         assert!(!estendida(0x41) && !estendida(0xA2));
+    }
+}
+
+#[cfg(test)]
+mod testes_atalhos {
+    use super::*;
+    #[test]
+    fn f_para_vk() {
+        assert_eq!(vk_de_f("F8"), Some(VK_F8));
+        assert_eq!(vk_de_f("F12"), Some(0x7B));
+        assert_eq!(vk_de_f("F13"), None);
+        assert_eq!(vk_de_f("A"), None);
+        assert!(!vks_teclado_sem(&[0x74]).contains(&0x74) && vks_teclado().contains(&0x74));
     }
 }

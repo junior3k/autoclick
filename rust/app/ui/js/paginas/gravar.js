@@ -90,8 +90,12 @@ export async function montar(raiz) {
     document.dispatchEvent(new CustomEvent("ac:log", { detail: `Editar “${nome}” chega na próxima parte.` }));
   }
 
+  // F10/F11 agem no que está marcado aqui, então o app precisa saber.
+  const avisarSelecao = () => api.selecao(alvo, modo, voltas).catch(() => {});
+
   function desenhar() {
     if (!alvo && scripts.length) alvo = scripts[0].nome;
+    avisarSelecao();
     const gravando = estado.atual === "gravando";
     const s = atual();
     const nome = alvo ? `“${alvo}”` : "";
@@ -118,7 +122,7 @@ export async function montar(raiz) {
           [["uma", "1 vez"], ["n", "N vezes"], ["loop", "Loop"]].map(([v, t]) =>
             h("button", { class: v === modo ? "on" : "", "aria-pressed": v === modo, disabled: !parado(), onclick: () => { modo = v; desenhar(); } }, t)),
           modo === "n" && h("input", { class: "campo", type: "number", min: 1, max: 9999, value: voltas, "aria-label": "Número de voltas",
-            disabled: !parado(), oninput: (e) => { voltas = Math.max(1, parseInt(e.target.value) || 1); } }))),
+            disabled: !parado(), oninput: (e) => { voltas = Math.max(1, parseInt(e.target.value) || 1); avisarSelecao(); } }))),
       h("div", { class: "mudo titulo-lista" }, "Seus scripts"),
       h("div", { class: "lista", role: "radiogroup", "aria-label": "Script" },
         scripts.length ? scripts.map(linha) : h("div", { class: "vazio" }, "Nenhum script ainda. Grave o primeiro ou importe um arquivo."),

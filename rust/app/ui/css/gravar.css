@@ -51,3 +51,4 @@
 .chave input:checked + .trilho::after{transform:translateX(18px);background:var(--sobre-acento)}
 .chave input:focus-visible + .trilho{outline:2px solid var(--acento);outline-offset:2px}
 .titulo-lista{margin-top:10px}
+.unid .campo.largo{width:240px}

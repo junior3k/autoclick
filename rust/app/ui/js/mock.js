@@ -149,16 +149,16 @@ export function criarMock() {
     historicoExportar() { return pronto("C:\\historico.csv"); },
     historicoLimpar() { return pronto(null); },
     selecao() { return pronto(null); },
-    atualizacaoInfo() { return pronto({ versao: "0.25.0", servidor: true, chave: true, reverter: true, oferta: null }); },
+    atualizacaoInfo() { return pronto({ versao: "0.25.1", servidor: true, chave: true, reverter: true, oferta: null }); },
     atualizacaoVerificar() {
-      return new Promise((ok) => setTimeout(() => ok({ nova: true, obrigatoria: false, versao: "0.25.0", versao_atual: "0.22.0", canal: "estavel", notas: "- Página Ajuda\n- Ícone na bandeja", tamanho: 4800000, mensagem: "" }), 600));
+      return new Promise((ok) => setTimeout(() => ok({ nova: true, obrigatoria: false, versao: "0.25.1", versao_atual: "0.22.0", canal: "estavel", notas: "- Página Ajuda\n- Ícone na bandeja", tamanho: 4800000, mensagem: "" }), 600));
     },
     atualizacaoInstalar() {
       return new Promise((ok) => { let f = 0; const t = setInterval(() => { f += 480000; emitir({ tipo: "atualizacao", feito: f, total: 4800000 }); if (f >= 4800000) { clearInterval(t); ok(null); } }, 120); });
     },
     atualizacaoReverter() { return pronto(null); },
     pronto() { return pronto(null); },
-    novidades() { return pronto(location.search.includes("novidades") ? { versao: "0.25.0", notas: "- Atualização do programa dentro dele\n- Botão Voltar à versão anterior" } : null); },
+    novidades() { return pronto(location.search.includes("novidades") ? { versao: "0.25.1", notas: "- Atualização do programa dentro dele\n- Botão Voltar à versão anterior" } : null); },
     ...botoesMock(),
     somOuvir(evento) { console.log("som:", evento); return pronto(null); },
     somArquivo() { return pronto("C:\\Sons\\meu_aviso.wav"); },
@@ -217,5 +217,8 @@ function botoesMock() {
     botoesValidar: () => pronto([{ nivel: "aviso", msg: "a imagem 'menu_novo' não tem regra (será clicada sempre que aparecer)." }]),
     botoesFluxoSalvar(lista) { etapas = lista.map((e) => ({ ...e })); return pronto(visao()); },
     botoesAbrirPasta: () => pronto(null),
+    visaoTestar: () => pronto({ origem: "janela “Jogo”", largura: 1280, altura: 720, ms: 180, escala: 0.72, confianca: 0.8,
+      achados: [{ nome: "jogar", confianca: 0.97, x: 640, y: 500, escala: 0.72 }], nao_achados: ["menu_novo"], ignorados: [],
+      imagem: "data:image/svg+xml;utf8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='900' height='506'><rect width='900' height='506' fill='#223'/><rect x='410' y='330' width='90' height='34' fill='none' stroke='#0d0' stroke-width='3'/></svg>") }),
   };
 }

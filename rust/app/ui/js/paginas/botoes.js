@@ -176,6 +176,26 @@ function dialogoValidar(problemas) {
   document.body.append(fundo);
 }
 
+async function dialogoVisao() {
+  const fechar = () => fundo.remove();
+  const corpo = h("div", {}, h("p", { class: "mudo" }, "Tirando uma foto da janela e procurando os botões…"));
+  const fundo = h("div", { class: "modal-fundo", role: "dialog", "aria-modal": "true", onclick: (e) => { if (e.target === fundo) fechar(); } }, h("div", { class: "modal largo visao" },
+    h("h2", {}, "Testar visão"), corpo,
+    h("div", { class: "modal-fim" }, h("button", { class: "btn principal", type: "button", onclick: fechar }, "Fechar"))));
+  document.body.append(fundo);
+  try {
+    const r = await api.visaoTestar();
+    corpo.replaceChildren(
+      h("p", { class: "mudo" }, `Foto: ${r.origem}, ${r.largura}×${r.altura}. Levou ${r.ms} ms.${r.escala ? ` Escala dos botões: ${Math.round(r.escala * 100)}%.` : ""} Confiança mínima: ${r.confianca}.`),
+      h("img", { class: "visao-img", src: r.imagem, alt: "Captura com os botões achados marcados em verde" }),
+      r.achados.length ? h("ul", { class: "problemas" }, r.achados.map((a) => h("li", { class: "ok" }, `✔ ${a.nome} — confiança ${a.confianca} em (${a.x}, ${a.y})`))) : h("p", { class: "aviso" }, "Nenhum botão foi achado."),
+      r.nao_achados.length ? h("p", { class: "mudo" }, `Não achados: ${r.nao_achados.join(", ")}`) : false,
+      r.ignorados.length ? h("p", { class: "aviso" }, `Imagens que não consegui ler (salve como PNG): ${r.ignorados.join("; ")}`) : false);
+  } catch (e) {
+    corpo.replaceChildren(h("p", { class: "aviso" }, String(e?.message ?? e)));
+  }
+}
+
 // ------------------------------------------------------------------ página
 function seletor() {
   const b = (id, titulo) => h("button", { class: modo === id ? "on" : "", title: titulo, "aria-label": titulo, "aria-pressed": modo === id,
@@ -187,6 +207,7 @@ function menuMais() {
   const item = (t, fn, off) => h("button", { type: "button", role: "menuitem", disabled: off, onclick: () => { menu.hidden = true; fn(); } }, t);
   const menu = h("div", { class: "menu", role: "menu", hidden: true },
     item("Validar", async () => dialogoValidar(await api.botoesValidar())),
+    item("Testar visão…", dialogoVisao),
     item("Etapas do jogo…", dialogoEtapas),
     item("Abrir pasta das imagens", () => api.botoesAbrirPasta().catch((e) => alert(String(e?.message ?? e)))),
     item("Desfazer", async () => { dados = await api.botoesDesfazer(false); desenhar_pagina(); }, !dados.desfazer),

@@ -176,3 +176,8 @@ select.campo.largo{width:260px}
 .bgrade .cx>.dica{margin-left:0}
 .bgrade .unid{flex-wrap:wrap}
 .blista{position:sticky;top:0}
+
+/* Testar visão */
+.modal.visao{max-width:960px}
+.visao-img{display:block;width:100%;height:auto;border:1px solid var(--borda);border-radius:6px;margin:8px 0 12px}
+.modal .problemas li.ok{color:var(--ok)}

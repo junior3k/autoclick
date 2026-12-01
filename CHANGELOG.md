@@ -2,6 +2,12 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.27.0
+- Visão, etapa 2: leitura de texto pelo OCR que já vem no Windows 10/11 (nada para instalar). Botões › Mais › "Testar texto (OCR)…": digite o texto de um botão e veja onde ele aparece na janela do jogo, com a lista do que o OCR leu.
+- Ignora maiúsculas, acentos e pontuação, e tolera uma ou duas letras erradas em palavras longas (mesmas regras da versão em Python, testado contra ela).
+- Para português, o Windows precisa ter o idioma Português (Brasil) com o recurso de reconhecimento de texto; se faltar, o programa explica o que fazer.
+- Ainda não: usar a visão e o texto ao reproduzir / no modo automático.
+
 ## 0.26.1
 - Correção da compilação no Windows (avisos do clippy novo no código da visão). Sem mudança de comportamento.
 

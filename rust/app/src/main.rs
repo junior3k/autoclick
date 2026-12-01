@@ -43,6 +43,7 @@ fn main() {
             pag_botoes::botoes_fluxo_salvar,
             pag_botoes::botoes_abrir_pasta,
             pag_visao::visao_testar,
+            pag_visao::visao_texto,
             comandos::historico_obter,
             comandos::historico_exportar,
             comandos::historico_limpar,

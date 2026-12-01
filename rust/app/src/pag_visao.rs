@@ -2,7 +2,7 @@
 
 use crate::comandos::Estado;
 use autoclick_core::visao::{detectar_imagens, ConfigEscala};
-use autoclick_core::{botoes, config_gui, png};
+use autoclick_core::{botoes, config_gui, png, texto};
 use serde_json::{json, Value};
 use tauri::State;
 
@@ -93,5 +93,45 @@ pub async fn visao_testar(e: State<'_, Estado>) -> Result<Value, String> {
     let nao: Vec<&String> = nomes.iter().filter(|n| !achados.contains(n.as_str())).collect();
     Ok(json!({"origem": origem, "largura": captura.w, "altura": captura.h, "ms": ms, "escala": escala, "confianca": confianca,
               "achados": lista, "nao_achados": nao, "ignorados": ignorados,
+              "imagem": format!("data:image/png;base64,{}", botoes::base64(&png::escrever(&vista)))}))
+}
+
+/// "Testar texto": lê o texto da janela (OCR do Windows) e mostra onde cada texto procurado aparece.
+#[tauri::command]
+pub async fn visao_texto(e: State<'_, Estado>, textos: String) -> Result<Value, String> {
+    let alvos: Vec<String> = textos.split([',', ';', '\n']).map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect();
+    if alvos.is_empty() {
+        return Err("Digite o texto a procurar (vários separados por vírgula).".into());
+    }
+    let cfg = config_gui::ler(&e.config_json());
+    let janela = config_gui::livre(&cfg, "janela").trim().to_string();
+    let ((captura, (rx, ry, _, _)), origem) = tauri::async_runtime::spawn_blocking(move || {
+        let r = if janela.is_empty() { autoclick_win::captura::capturar_tudo().map(|c| (c, "tela inteira".to_string())) } else { autoclick_win::captura::capturar_janela(&janela).map(|c| (c, format!("janela “{janela}”"))) };
+        r.ok_or_else(|| if janela.is_empty() { "Não consegui capturar a tela.".to_string() } else { format!("Não achei a janela “{janela}” (aberta e sem minimizar).") })
+    })
+    .await
+    .map_err(|x| x.to_string())??;
+    let (resultado, ms) = tauri::async_runtime::spawn_blocking(move || {
+        let t0 = std::time::Instant::now();
+        let linhas = autoclick_win::ocr::ler_linhas(&captura);
+        (linhas.map(|l| (l, captura)), t0.elapsed().as_millis() as u64)
+    })
+    .await
+    .map_err(|x| x.to_string())?;
+    let (linhas, mut captura) = resultado?;
+    let hits = texto::procurar(&linhas, &alvos);
+    for h in &hits {
+        caixa(&mut captura, h.x, h.y, h.w, h.h, [0, 220, 0]);
+    }
+    let lidas: std::collections::BTreeSet<&str> = linhas.iter().flatten().map(|p| p.texto.as_str()).collect();
+    let vista = encolher(&captura, 900);
+    let lista: Vec<Value> = hits.iter().map(|h| {
+        let (cx, cy) = h.centro();
+        json!({"nome": h.rotulo, "x": rx + cx, "y": ry + cy})
+    }).collect();
+    let achados: std::collections::BTreeSet<&str> = hits.iter().map(|h| h.rotulo.as_str()).collect();
+    let nao: Vec<&String> = alvos.iter().filter(|a| !achados.contains(a.as_str())).collect();
+    Ok(json!({"origem": origem, "largura": captura.w, "altura": captura.h, "ms": ms, "achados": lista, "nao_achados": nao,
+              "lidas": lidas.into_iter().take(200).collect::<Vec<_>>(),
               "imagem": format!("data:image/png;base64,{}", botoes::base64(&png::escrever(&vista)))}))
 }

@@ -11,6 +11,9 @@ pub mod trajeto;
 pub mod captura;
 
 #[cfg(windows)]
+pub mod ocr;
+
+#[cfg(windows)]
 pub mod sistema;
 
 #[cfg(windows)]

@@ -196,6 +196,37 @@ async function dialogoVisao() {
   }
 }
 
+function dialogoTexto() {
+  const fechar = () => fundo.remove();
+  const campo = h("input", { type: "text", class: "campo", placeholder: "Ex.: Jogar, Novo jogo", "aria-label": "Texto a procurar", value: lembrar("texto") ?? "" });
+  const corpo = h("div", {}, h("p", { class: "mudo" }, "Digite o texto que aparece num botão (vários separados por vírgula) e clique em Procurar. A leitura usa o OCR do próprio Windows."));
+  const procurar = h("button", { class: "btn principal", type: "button" }, "Procurar");
+  const rodar = async () => {
+    lembrar("texto", campo.value);
+    procurar.disabled = true;
+    corpo.replaceChildren(h("p", { class: "mudo" }, "Lendo o texto da janela…"));
+    try {
+      const r = await api.visaoTexto(campo.value);
+      corpo.replaceChildren(
+        h("p", { class: "mudo" }, `Foto: ${r.origem}, ${r.largura}×${r.altura}. Levou ${r.ms} ms.`),
+        h("img", { class: "visao-img", src: r.imagem, alt: "Captura com os textos achados marcados em verde" }),
+        r.achados.length ? h("ul", { class: "problemas" }, r.achados.map((a) => h("li", { class: "ok" }, `✔ “${a.nome}” em (${a.x}, ${a.y})`))) : h("p", { class: "aviso" }, "Nenhum texto foi achado."),
+        r.nao_achados.length ? h("p", { class: "mudo" }, `Não achados: ${r.nao_achados.join(", ")}`) : false,
+        h("details", {}, h("summary", {}, `Palavras que o OCR leu (${r.lidas.length})`), h("p", { class: "mudo" }, r.lidas.join(", ") || "(nenhuma)")));
+    } catch (e) {
+      corpo.replaceChildren(h("p", { class: "aviso" }, String(e?.message ?? e)));
+    }
+    procurar.disabled = false;
+  };
+  procurar.addEventListener("click", rodar);
+  campo.addEventListener("keydown", (e) => { if (e.key === "Enter") rodar(); });
+  const fundo = h("div", { class: "modal-fundo", role: "dialog", "aria-modal": "true", onclick: (e) => { if (e.target === fundo) fechar(); } }, h("div", { class: "modal largo visao" },
+    h("h2", {}, "Testar texto (OCR)"), campo, corpo,
+    h("div", { class: "modal-fim" }, procurar, h("button", { class: "btn leve", type: "button", onclick: fechar }, "Fechar"))));
+  document.body.append(fundo);
+  campo.focus();
+}
+
 // ------------------------------------------------------------------ página
 function seletor() {
   const b = (id, titulo) => h("button", { class: modo === id ? "on" : "", title: titulo, "aria-label": titulo, "aria-pressed": modo === id,
@@ -208,6 +239,7 @@ function menuMais() {
   const menu = h("div", { class: "menu", role: "menu", hidden: true },
     item("Validar", async () => dialogoValidar(await api.botoesValidar())),
     item("Testar visão…", dialogoVisao),
+    item("Testar texto (OCR)…", dialogoTexto),
     item("Etapas do jogo…", dialogoEtapas),
     item("Abrir pasta das imagens", () => api.botoesAbrirPasta().catch((e) => alert(String(e?.message ?? e)))),
     item("Desfazer", async () => { dados = await api.botoesDesfazer(false); desenhar_pagina(); }, !dados.desfazer),

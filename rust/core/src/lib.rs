@@ -8,6 +8,7 @@ pub mod atalho;
 pub mod botoes;
 pub mod historico;
 pub mod png;
+pub mod texto;
 pub mod visao;
 pub mod jogos;
 pub mod atualizacao;

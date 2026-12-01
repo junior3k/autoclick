@@ -47,6 +47,7 @@ function viaTauri() {
     botoesFluxoSalvar: (etapas) => chamar("botoes_fluxo_salvar", { etapas }),
     botoesAbrirPasta: () => chamar("botoes_abrir_pasta"),
     visaoTestar: () => chamar("visao_testar"),
+    visaoTexto: (textos) => chamar("visao_texto", { textos }),
     somOuvir: (evento) => chamar("som_ouvir", { evento }),
     somArquivo: () => chamar("som_escolher_arquivo"),
     aoEvento: (cb) => t.event.listen("motor", (e) => cb(e.payload)),

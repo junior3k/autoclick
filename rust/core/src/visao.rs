@@ -126,7 +126,7 @@ fn redimensionar_plano(p: &Plano, w2: usize, h2: usize) -> Plano {
     o
 }
 
-fn redimensionar_img(img: &Img, escala: f64) -> Option<Img> {
+pub fn redimensionar_img(img: &Img, escala: f64) -> Option<Img> {
     if (escala - 1.0).abs() < 0.005 {
         return Some(img.clone());
     }

@@ -2,6 +2,9 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.26.1
+- Correção da compilação no Windows (avisos do clippy novo no código da visão). Sem mudança de comportamento.
+
 ## 0.26.0
 - Visão, etapa 1: o programa agora acha as imagens dos botões na tela (em qualquer tamanho de janela, como a versão em Python). Motor escrito sem bibliotecas externas e testado contra o OpenCV.
 - Botões › Mais › "Testar visão…": tira uma foto da janela do jogo (ou da tela) e mostra onde cada botão foi achado, com a confiança e a escala.

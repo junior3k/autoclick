@@ -173,9 +173,12 @@ pub async fn atualizacao_instalar(app: AppHandle, e: State<'_, Estado>) -> Resul
         return Err("Pare a gravação ou a reprodução antes de atualizar.".into());
     }
     let oferta = OFERTA.lock().ok().and_then(|o| o.clone()).filter(|o| o.nova).ok_or("Verifique se há atualização primeiro.")?;
+    if oferta.tamanho > LIMITE {
+        return Err("O arquivo da atualização é grande demais; ignorei.".into());
+    }
     let (a2, o2) = (app.clone(), oferta.clone());
     let dados = tauri::async_runtime::spawn_blocking(move || {
-        rede::baixar(&o2.url, o2.tamanho.max(1) + 1024, &mut |feito, total| { let _ = a2.emit("motor", json!({"tipo": "atualizacao", "feito": feito, "total": if total > 0 { total } else { o2.tamanho }})); }, &|| false)
+        rede::baixar(&o2.url, (o2.tamanho.max(1) + 1024).min(LIMITE), &mut |feito, total| { let _ = a2.emit("motor", json!({"tipo": "atualizacao", "feito": feito, "total": if total > 0 { total } else { o2.tamanho }})); }, &|| false)
     })
     .await
     .map_err(|x| x.to_string())??;
@@ -229,14 +232,13 @@ pub async fn atualizacao_reverter(app: AppHandle, e: State<'_, Estado>) -> Resul
     }
     let guarda = instalar::arquivo_novo(&exe); // a atual vai para cá; só serve para desfazer se a antiga não abrir
     let (cfg, ok) = (pasta_config(&e), arq_confirmacao(&e));
-    let r = tauri::async_runtime::spawn_blocking(move || {
+    tauri::async_runtime::spawn_blocking(move || {
         let sem_novidades = cfg.join("novidades.json");
         let _ = std::fs::remove_file(&sem_novidades);
         trocar_com_confirmacao(&app, &exe, &antigo, &guarda, &ok, "anterior", &sem_novidades)
     })
     .await
-    .map_err(|x| x.to_string())?;
-    r
+    .map_err(|x| x.to_string())?
 }
 
 /// A interface chama quando terminou de carregar: se esta instância foi aberta por uma atualização,

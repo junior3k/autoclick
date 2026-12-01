@@ -8,6 +8,9 @@ pub mod teclas;
 pub mod trajeto;
 
 #[cfg(windows)]
+pub mod captura;
+
+#[cfg(windows)]
 pub mod sistema;
 
 #[cfg(windows)]

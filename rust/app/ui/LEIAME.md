@@ -82,3 +82,6 @@ Atalho é texto canônico ("Ctrl+Shift+G", "F9"; `core/atalho.rs`) e vira númer
 
 ## Parte 13: Botões
 `core/botoes.rs`: formulário ↔ regra (`regra_para_campos`, `campos_para_regra`, etapas), arquivos (`ler`, `gravar`, `listar_pngs`), `resumo`, `problemas` e `Desfazer`; golden em `tools/golden_botoes.py` (o Rust gera a mesma regra, os mesmos campos e os mesmos erros que `regras_form.py`). Comandos em `app/src/pag_botoes.rs` (`botoes_listar/obter/salvar/remover/desfazer/validar/fluxo_salvar/abrir_pasta`); a pasta é a do jogo escolhido (`jogos/<jogo>/botoes` e `botoes.json`). Interface em `js/paginas/botoes.js` com dois layouts (`bot_layout` no localStorage: simples, padrão, ou completo).
+
+## 14. Testar visão (0.26.0)
+Botões › Mais › "Testar visão…" chama `visao_testar`: captura a janela do jogo (config `janela`) ou a tela inteira, acha as imagens da pasta `botoes/` com `core::visao::detectar_imagens` (multi-escala) e devolve a foto reduzida (data URL PNG) com caixas verdes, a lista de achados (confiança, centro em coordenadas de tela, escala) e os não achados. Imagens que não são PNG válidas vão em `ignorados`.

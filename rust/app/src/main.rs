@@ -5,6 +5,7 @@ mod atualizador;
 mod bandeja;
 mod comandos;
 mod pag_botoes;
+mod pag_visao;
 
 fn main() {
     tauri::Builder::default()
@@ -41,6 +42,7 @@ fn main() {
             pag_botoes::botoes_validar,
             pag_botoes::botoes_fluxo_salvar,
             pag_botoes::botoes_abrir_pasta,
+            pag_visao::visao_testar,
             comandos::historico_obter,
             comandos::historico_exportar,
             comandos::historico_limpar,

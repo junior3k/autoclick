@@ -6,7 +6,7 @@ default-members = ["core", "win"]
 
 [workspace.package]
 edition = "2021"
-version = "0.25.0"
+version = "0.26.0"
 
 # Executável menor: otimiza por tamanho, une o código (LTO), remove símbolos e
 # usa abort em pânico (sem tabelas de desenrolar a pilha).
@@ -16,3 +16,7 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# A visão faz muita conta: otimiza o núcleo também nos testes (sem isso, o teste demora minutos).
+[profile.dev.package.autoclick-core]
+opt-level = 3

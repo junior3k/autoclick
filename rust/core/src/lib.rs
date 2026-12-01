@@ -7,6 +7,8 @@
 pub mod atalho;
 pub mod botoes;
 pub mod historico;
+pub mod png;
+pub mod visao;
 pub mod jogos;
 pub mod atualizacao;
 pub mod config_gui;

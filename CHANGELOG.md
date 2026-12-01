@@ -2,6 +2,15 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.26.0
+- Visão, etapa 1: o programa agora acha as imagens dos botões na tela (em qualquer tamanho de janela, como a versão em Python). Motor escrito sem bibliotecas externas e testado contra o OpenCV.
+- Botões › Mais › "Testar visão…": tira uma foto da janela do jogo (ou da tela) e mostra onde cada botão foi achado, com a confiança e a escala.
+- Lê imagens PNG (JPEG não: salve como PNG).
+- Ainda não: reconhecer texto (OCR, próxima etapa) e usar a visão ao reproduzir/modo automático.
+
+## 0.25.1
+- Correção da compilação no Windows (constante do limite de download não usada) e limpeza de uma linha redundante no atualizador. O limite de 200 MB agora vale de fato para a atualização.
+
 ## 0.25.0
 - Página Botões (editor de regras do `botoes.json` do jogo escolhido): lista com miniatura de cada imagem da pasta e o resumo da regra; "Editar" abre o formulário (ação, quando e quanto, condições, arrastar e soltar, tela de erro). Imagens sem regra aparecem em destaque.
 - Dois layouts, com botão para alternar: simples (padrão, como no canvas) e completo (lista + formulário lado a lado).

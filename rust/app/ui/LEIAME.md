@@ -85,3 +85,6 @@ Atalho é texto canônico ("Ctrl+Shift+G", "F9"; `core/atalho.rs`) e vira númer
 
 ## 14. Testar visão (0.26.0)
 Botões › Mais › "Testar visão…" chama `visao_testar`: captura a janela do jogo (config `janela`) ou a tela inteira, acha as imagens da pasta `botoes/` com `core::visao::detectar_imagens` (multi-escala) e devolve a foto reduzida (data URL PNG) com caixas verdes, a lista de achados (confiança, centro em coordenadas de tela, escala) e os não achados. Imagens que não são PNG válidas vão em `ignorados`.
+
+## 15. Testar texto (0.27.0)
+Botões › Mais › "Testar texto (OCR)…" chama `visao_texto(textos)`: captura a janela, lê com `autoclick_win::ocr::ler_linhas` (Windows.Media.Ocr, duas passadas: normal e invertida, ampliando 2×) e procura com `core::texto::procurar`. Devolve a foto com caixas verdes, os achados, os não achados e as palavras lidas.

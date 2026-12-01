@@ -181,3 +181,5 @@ select.campo.largo{width:260px}
 .modal.visao{max-width:960px}
 .visao-img{display:block;width:100%;height:auto;border:1px solid var(--borda);border-radius:6px;margin:8px 0 12px}
 .modal .problemas li.ok{color:var(--ok)}
+.modal.visao input.campo{width:100%;box-sizing:border-box;margin:0 0 8px;padding:8px 10px;background:var(--campo);color:var(--texto);border:1px solid var(--borda);border-radius:6px}
+.modal.visao details{margin:8px 0}

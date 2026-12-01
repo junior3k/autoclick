@@ -2,6 +2,8 @@
 //! Mesma ideia do `deteccao.py` do Autoclick em Python (casamento por correlação normalizada, busca grossa
 //! em cinza e reduzida, depois conferência fina em cor), escrita sem bibliotecas. Lógica pura: não captura a tela.
 
+#![allow(unknown_lints, clippy::chunks_exact_to_as_chunks)]
+
 use crate::png::Img;
 use std::thread;
 

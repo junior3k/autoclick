@@ -1,5 +1,7 @@
 //! Captura de tela (GDI): devolve os pixels de uma região da tela como imagem BGR.
 
+#![allow(unknown_lints, clippy::chunks_exact_to_as_chunks)]
+
 use crate::sistema::{achar_janela, limites_tela, retangulo_janela, Regiao};
 use autoclick_core::png::Img;
 use windows_sys::Win32::Graphics::Gdi::{

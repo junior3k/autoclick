@@ -45,6 +45,7 @@ fn main() {
             pag_botoes::botoes_abrir_pasta,
             pag_auto::auto_iniciar,
             pag_auto::auto_previsualizar,
+            pag_auto::auto_testar_aviso,
             pag_visao::visao_testar,
             pag_visao::visao_texto,
             comandos::historico_obter,

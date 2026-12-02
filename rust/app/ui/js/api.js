@@ -50,6 +50,7 @@ function viaTauri() {
     visaoTexto: (textos) => chamar("visao_texto", { textos }),
     autoIniciar: () => chamar("auto_iniciar"),
     autoPrevisualizar: () => chamar("auto_previsualizar"),
+    autoTestarAviso: () => chamar("auto_testar_aviso"),
     somOuvir: (evento) => chamar("som_ouvir", { evento }),
     somArquivo: () => chamar("som_escolher_arquivo"),
     aoEvento: (cb) => t.event.listen("motor", (e) => cb(e.payload)),

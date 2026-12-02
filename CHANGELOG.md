@@ -2,6 +2,14 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.29.0
+- Automático: quatro proteções novas, todas em "Segurança e registro" (layout completo).
+- Tela parada: se a imagem do jogo não mudar pelo tempo escolhido (0 = desligado), o programa avisa; com "Ao travar: Parar", encerra. Compara quadros pequenos a cada 2 s e não conta o tempo em que você deixou em pausa.
+- Relatório final: ao terminar grava o resumo da sessão (duração, partidas, ações por botão, falhas, avisos e por que terminou). Nome terminado em .json gera arquivo de dados; qualquer outro, texto legível.
+- Aviso do Windows: balão quando o jogo trava, aparece tela de erro, a janela some ou o Automático termina (cada tipo de aviso se repete no máximo a cada alguns minutos, para não encher a tela). Pode ser desligado.
+- Webhook: manda o mesmo aviso, só texto, para Discord/URL (POST JSON) ou `telegram:TOKEN@CHAT_ID`, em segundo plano e com tempo limite curto. O endereço nunca aparece no registro nem nas mensagens de erro. Botão "Testar aviso" mostra o que funcionou.
+- Diferenças em relação ao Python: o aviso não leva a foto da tela do erro (só texto) e a tela parada é checada pelo próprio laço (junto de cada captura), não por uma thread separada.
+
 ## 0.28.1
 - Correção da atualização do programa: quando o site respondia "você já está na versão mais recente" (certo para o site), o programa nem olhava a Release do GitHub e nunca achava versões novas publicadas só lá. Agora consulta o site e o GitHub e oferece a mais nova.
 - Quem está na 0.27.0 ou 0.28.0 precisa instalar esta versão uma vez à mão (baixando o programa da Release do GitHub); daí em diante a atualização automática funciona.

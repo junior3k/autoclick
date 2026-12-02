@@ -10,7 +10,7 @@ const MODOS = [
   ["texto", "Texto (OCR)", "Lê o texto da janela e procura as palavras que você digitar."],
   ["auto", "Automático (OCR)", "Procura as palavras dentro de cada linha de texto lida na janela."],
 ];
-const PADRAO = { modo_auto: "imagem", intervalo: 1.5, cooldown: 10, confianca: 0.8, variacao: 0, escala: "auto", palavras: "ok aceitar continuar proximo", max_cliques: 0, duracao_auto: 0, janela_max: 120, inatividade: 0, ao_travar: "avisar", log: "", janela: "" };
+const PADRAO = { modo_auto: "imagem", intervalo: 1.5, cooldown: 10, confianca: 0.8, variacao: 0, escala: "auto", palavras: "ok aceitar continuar proximo", max_cliques: 0, duracao_auto: 0, janela_max: 120, inatividade: 0, tela_parada: 0, ao_travar: "avisar", log: "", relatorio: "", notificar_windows: true, webhook: "", janela: "" };
 
 let cfg = {};
 let layout = lembrar("layout") === "completo" ? "completo" : "simples";
@@ -75,6 +75,28 @@ function opcoes(titulo, ajuda, chave, valores) {
   return linha(titulo, ajuda, caixa, erro);
 }
 
+function interruptor(titulo, ajuda, chave) {
+  const erro = h("div", { class: "erro-campo" });
+  let atual = !!valor(chave);
+  const caixa = h("input", { type: "checkbox", checked: atual, "aria-label": titulo,
+    onchange: async (e) => { const v = e.target.checked; if (await gravar(chave, v, erro)) atual = v; else e.target.checked = atual; } });
+  return linha(titulo, ajuda, h("label", { class: "chave" }, caixa, h("span", { class: "trilho" })), erro);
+}
+
+function testeDeAviso() {
+  const saida = h("div", { class: "mudo", role: "status" });
+  const botao = h("button", { class: "btn leve", type: "button", onclick: async () => {
+    botao.disabled = true; saida.textContent = "Enviando…";
+    try {
+      const r = await api.autoTestarAviso();
+      const parte = (nome, x) => x.usado ? `${nome}: ${x.ok ? "ok" : "falhou"} (${x.mensagem})` : null;
+      saida.textContent = [parte("Windows", r.windows), parte("Webhook", r.webhook)].filter(Boolean).join(" · ");
+    } catch (e) { saida.textContent = String(e?.message ?? e); }
+    botao.disabled = false;
+  } }, "Testar aviso");
+  return linha("Testar aviso", "Manda uma mensagem de teste pelos avisos ligados acima.", h("div", { class: "unid" }, botao), saida);
+}
+
 function mm(seg) {
   seg = Math.max(0, Math.round(seg || 0));
   const p = (n) => String(n).padStart(2, "0");
@@ -123,8 +145,13 @@ function blocoSeguranca() {
   return h("section", { class: "cx" }, h("h3", {}, "Segurança e registro"),
     numero("Janela sumida por mais de", "Desiste se a janela do jogo não voltar. 0 = nunca.", "janela_max", { min: 0, max: 86400, passo: 10, unidade: "s" }),
     numero("Sem nenhum clique por", "Avisa (ou para) se nada for clicado por esse tempo. 0 = desligado.", "inatividade", { min: 0, max: 604800, passo: 30, unidade: "s" }),
-    opcoes("Ao travar", "O que fazer quando passar do tempo sem clicar.", "ao_travar", [["avisar", "Só avisar"], ["parar", "Parar"]]),
-    texto("Arquivo de registro", "Opcional: grava cada clique numa planilha (.csv). Vazio = não grava.", "log", "C:\\Autoclick\\registro.csv"));
+    numero("Tela sem mudar por", "Avisa (ou para) se a imagem do jogo ficar parada por esse tempo: jogo travado. 0 = desligado.", "tela_parada", { min: 0, max: 86400, passo: 10, unidade: "s" }),
+    opcoes("Ao travar", "O que fazer quando passar do tempo sem clicar ou com a tela parada.", "ao_travar", [["avisar", "Só avisar"], ["parar", "Parar"]]),
+    texto("Arquivo de registro", "Opcional: grava cada clique numa planilha (.csv). Vazio = não grava.", "log", "C:\\Autoclick\\registro.csv"),
+    texto("Relatório final", "Opcional: ao terminar, salva o resumo da sessão. Termine em .json para um arquivo de dados; senão sai texto legível. Vazio = não grava.", "relatorio", "C:\\Autoclick\\relatorio.txt"),
+    interruptor("Avisar pelo Windows", "Mostra um balão quando o jogo travar, aparecer tela de erro, a janela sumir ou o Automático terminar.", "notificar_windows"),
+    texto("Webhook (Discord, Telegram…)", "Opcional: manda o aviso para o celular. Cole a URL do webhook ou use telegram:TOKEN@CHAT_ID. Só texto; o endereço nunca aparece no registro.", "webhook", "https://discord.com/api/webhooks/…"),
+    testeDeAviso());
 }
 
 // ---------------------------------------------------------------- painel

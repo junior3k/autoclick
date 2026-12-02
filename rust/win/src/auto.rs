@@ -44,6 +44,8 @@ pub struct Deteccao {
 pub type AoTexto = Box<dyn FnMut(&str) + Send>;
 pub type AoStatus = Box<dyn FnMut(&Status) + Send>;
 pub type AoPrevia = Box<dyn FnMut(&Img, &[Hit]) + Send>;
+/// Chamado com (motivo, texto) quando algo merece atenção.
+pub type AoAlerta = Box<dyn FnMut(&str, &str) + Send>;
 
 pub struct CenarioWin {
     ctl: Arc<Controle>,
@@ -52,11 +54,18 @@ pub struct CenarioWin {
     saida: AoTexto,
     ao_status: AoStatus,
     ao_previa: AoPrevia,
+    ao_alerta: Option<AoAlerta>,
 }
 
 impl CenarioWin {
     pub fn novo(ctl: Arc<Controle>, det: Deteccao, saida: AoTexto, ao_status: AoStatus, ao_previa: AoPrevia) -> Self {
-        CenarioWin { ctl, det, t0: Instant::now(), saida, ao_status, ao_previa }
+        CenarioWin { ctl, det, t0: Instant::now(), saida, ao_status, ao_previa, ao_alerta: None }
+    }
+
+    /// Liga os avisos (balão do Windows, webhook...): quem chama decide o que fazer com cada alerta.
+    pub fn com_alerta(mut self, f: AoAlerta) -> Self {
+        self.ao_alerta = Some(f);
+        self
     }
 
     fn parar(&self) -> bool {
@@ -209,6 +218,12 @@ impl Cenario for CenarioWin {
 
     fn escrever(&mut self, texto: &str) {
         (self.saida)(texto);
+    }
+
+    fn alerta(&mut self, motivo: &str, texto: &str, _regiao: Option<Regiao>) {
+        if let Some(f) = self.ao_alerta.as_mut() {
+            f(motivo, texto);
+        }
     }
 
     fn status(&mut self, st: &Status) {

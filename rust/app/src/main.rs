@@ -6,6 +6,7 @@ mod pag_auto;
 mod bandeja;
 mod comandos;
 mod pag_botoes;
+mod pag_ferr;
 mod pag_jogos;
 mod pag_visao;
 
@@ -47,6 +48,14 @@ fn main() {
             pag_auto::auto_iniciar,
             pag_auto::auto_previsualizar,
             pag_auto::auto_testar_aviso,
+            pag_ferr::ferr_info,
+            pag_ferr::ferr_capturar,
+            pag_ferr::ferr_recortar,
+            pag_ferr::ferr_destino,
+            pag_ferr::ferr_medir,
+            pag_ferr::ferr_queda,
+            pag_ferr::ferr_mapa,
+            pag_ferr::ferr_diagnostico,
             pag_jogos::jogos_listar,
             pag_jogos::jogos_usar,
             pag_jogos::jogos_novo,

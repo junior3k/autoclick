@@ -107,3 +107,11 @@ Botões › Mais › "Testar texto (OCR)…" chama `visao_texto(textos)`: captur
 - Evento `{tipo:"jogo", nome}` quando o jogo em uso muda (inclusive pela detecção automática): o topo e a página Jogos se atualizam.
 - Chaves novas do `autoclick_gui.json`: `jogo` ("" = Roblox geral) e `detectar_jogo` (bool).
 
+## 19. Ferramentas (0.31.0)
+- `ferr_info` → botões, quem arrasta, âncoras, janela, confiança e espera padrão. `ferr_capturar(atraso?)` esconde o programa, espera, fotografa e devolve `{largura, altura, origem, imagem}` (data URL reduzida a 1400 px; as coordenadas voltam em pixels da foto real).
+- `ferr_recortar(nome, x, y, w, h, substituir)` → `{existe}` ou `{salvo, ocorrencias, certeza, avisos, ...}`. `ferr_destino(nome, x, y, ancora?)` grava o destino na regra. `ferr_medir(nome, passo)` (passos `normal`, `cinza`, `hover`) → `{saturacao}`; `ferr_queda(nome, normal, cinza, hover?, gravar)` → `{valor, avisos, gravado}`.
+
+
+## 20. Mapa de regras e Diagnóstico (0.32.0)
+- `ferr_mapa(atraso?)` → `{largura, altura, origem, vista_largura, vista_altura, imagem, achados:[{nome,x,y,w,h,certeza,acao,auto}], destinos:[{nome, visivel, de?, x?, y?, motivo?}]}`. Coordenadas em pixels da foto real; a página desenha caixas, setas e rótulos num canvas.
+- `ferr_diagnostico()` → `{linhas:[{nivel:"ok"|"aviso"|"erro", texto}], arquivo}`; grava `diagnostico.txt` na pasta do programa.

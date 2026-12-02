@@ -2,6 +2,19 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.32.0
+- Jogos e ferramentas › Ferramentas ganha **Mapa de regras** e **Diagnóstico**.
+- Mapa de regras: tira a foto do jogo e mostra, numa janela, a caixa de cada botão reconhecido (cor pela ação: clicar, arrastar, início, âncora, marcador), com setas até o destino dos arrastos; destinos que não dá para calcular aparecem com o motivo.
+- Diagnóstico: confere SendInput, escala/tamanho da tela, OCR do Windows, janela do jogo, velocidade da captura, imagens/detecções e o `botoes.json`, mostra ✔/⚠/✖ e salva `diagnostico.txt` ao lado do programa.
+- Diferenças em relação ao Python: o mapa é desenhado pela própria página (não salva `mapa_regras.png`).
+
+## 0.31.0
+- Jogos e ferramentas › Ferramentas (a aba que faltava), todas com a janela do programa escondida durante a espera e a foto tirada da janela do jogo (ou da tela inteira, se não houver janela configurada):
+- Recortar um botão: você arrasta um retângulo sobre a foto e o recorte vira `NOME.png` na pasta do jogo. Pergunta antes de substituir e confere o recorte (muito pequeno, muito grande, de uma cor só, ambíguo se aparece mais de uma vez, ou que nem casa com a própria tela).
+- Definir o destino de um arrasto: você clica na foto e o destino entra no `botoes.json` como fração da janela, em relação a uma âncora ou como posição fixa; dá para desfazer na página Botões.
+- Calibrar o cinza: mede a saturação do botão normal, cinza e (opcional) com o mouse em cima, recomenda o `queda_saturacao` e grava na regra.
+- Diferenças em relação ao Python: a foto é escolhida numa janela do programa (não numa janela do Tk); a contagem de "aparece N vezes" usa o motor de visão do Rust (várias escalas).
+
 ## 0.30.0
 - Nova página "Jogos e ferramentas" (aba Jogos; a aba Ferramentas chega na próxima versão). Layout simples por padrão e botão para o completo.
 - Seus jogos: lista com os ids e o número de botões; Usar este jogo, Novo jogo… e Apagar. Trocar de jogo muda a pasta usada pelas páginas Gravar, Botões e Automático e aplica as opções guardadas no jogo. O jogo em uso fica lembrado ao reabrir (campo "jogo" do autoclick_gui.json, o mesmo do Python). Só troca com o programa parado.

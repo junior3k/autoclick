@@ -55,7 +55,7 @@ fn escala_de(t: &str) -> Result<ConfigEscala, String> {
 }
 
 /// Imagens dos botões das pastas indicadas (a primeira vence se o nome se repete) e as que não deu para ler.
-fn modelos(pastas: &[PathBuf]) -> (Vec<(String, png::Img)>, Vec<String>) {
+pub(crate) fn modelos(pastas: &[PathBuf]) -> (Vec<(String, png::Img)>, Vec<String>) {
     let (mut v, mut ignorados): (Vec<(String, png::Img)>, Vec<String>) = (Vec::new(), Vec::new());
     for pasta in pastas {
         for n in botoes::listar_pngs(pasta) {

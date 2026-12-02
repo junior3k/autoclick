@@ -17,6 +17,7 @@ pub mod config_gui;
 pub mod cripto;
 pub mod gravacao;
 pub mod py;
+pub mod ferramentas;
 pub mod regras;
 pub mod robustez;
 pub mod reproducao;

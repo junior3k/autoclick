@@ -4,6 +4,7 @@ import { api } from "../api.js";
 import { aoMudar, estado } from "../estado.js";
 import { h } from "../util.js";
 import { confirmar, pedirNome } from "../dialogos.js";
+import { montarFerramentas } from "./ferramentas.js";
 
 let raiz;
 let dados = { atual: "geral", nome_atual: "", jogos: [], detectar_jogo: false };
@@ -150,9 +151,7 @@ function cartaoStats() {
 
 // ---------------------------------------------------------------- aba Ferramentas
 function abaFerramentas() {
-  return h("section", { class: "cx" },
-    h("h3", {}, "Ferramentas"),
-    h("p", { class: "mudo" }, "Recortar um botão da tela, calibrar o cinza, definir o destino de um arrasto, mapa de regras e diagnóstico chegam na próxima versão. Até lá, use as páginas Botões (Testar visão, Testar texto) e Automático (Pré-visualizar)."));
+  return montarFerramentas(parado());
 }
 
 // ---------------------------------------------------------------- página

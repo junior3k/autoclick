@@ -203,6 +203,22 @@ export function criarMock() {
       return new Promise((ok) => setTimeout(() => ok({ origem: "janela do jogo", modo: "imagem", largura: 1280, altura: 720, ms: 140, escala: 0.85, imagem: pngMock("#2b3a55", 900, 506),
         achados: [{ nome: "maximo", confianca: 0.93, x: 640, y: 400, acao: "clicar", escala: 0.85 }, { nome: "proxima", confianca: 0.88, x: 900, y: 610, acao: "clicar", escala: 0.85 }] }), 400));
     },
+    ferrInfo: () => pronto({ botoes: ["maximo", "proxima", "torre", "logo_caramel"], pngs: ["maximo", "proxima", "logo_caramel"], arrastam: ["torre"], ancoras: ["logo_caramel"], janela: "Roblox", confianca: 0.8, atraso: 1, jogo: "caramel" }),
+    ferrCapturar: () => new Promise((ok) => setTimeout(() => ok({ largura: 1280, altura: 720, origem: "janela “Roblox”", vista_largura: 1280, vista_altura: 720, imagem: pngMock("#243b6b", 1280, 720) }), 600)),
+    ferrRecortar: (nome, x, y, w, h, substituir) => nome === "maximo" && !substituir ? pronto({ existe: true })
+      : pronto({ salvo: true, arquivo: `C:\\Autoclick\\${nome}.png`, largura: w, altura: h, ocorrencias: w < 40 ? 2 : 1, certeza: 1, avisos: w < 40 ? [`o recorte aparece 2x na tela: é ambíguo. Se forem cartas/botões parecidos, use "escolha" no json; senão recorte de novo incluindo algo único.`] : [] }),
+    ferrDestino: (nome, x, y, ancora) => pronto({ destino: ancora ? { ancora, offset: [x - 100, y - 50] } : { janela: [Math.round(x / 12.8) / 100, Math.round(y / 7.2) / 100] }, como: ancora ? "em relação à âncora" : "como fração da janela do jogo" }),
+    ferrMedir: (nome, passo) => new Promise((ok) => setTimeout(() => ok({ passo, saturacao: { normal: 142.3, cinza: 21.8, hover: 90.5 }[passo] }), 400)),
+    ferrQueda: (nome, normal, cinza, hover, gravar) => pronto({ valor: hover == null ? 0.58 : 0.42, avisos: [], gravado: !!gravar }),
+    ferrMapa: () => new Promise((ok) => setTimeout(() => ok({ largura: 1280, altura: 720, origem: "janela “Roblox”", vista_largura: 1280, vista_altura: 720, imagem: pngMock("#243b6b", 1280, 720),
+      achados: [{ nome: "maximo", x: 576, y: 360, w: 128, h: 50, certeza: 0.97, acao: "clicar", auto: false }, { nome: "torre", x: 200, y: 500, w: 90, h: 90, certeza: 0.91, acao: "arrastar", auto: false }, { nome: "logo_caramel", x: 40, y: 30, w: 120, h: 40, certeza: 0.99, acao: "ancora", auto: false }],
+      destinos: [{ nome: "torre", visivel: true, de: [245, 545], x: 640, y: 300 }, { nome: "outra", visivel: false, de: null, motivo: "a âncora 'x' não está visível" }] }), 600)),
+    ferrDiagnostico: () => new Promise((ok) => setTimeout(() => ok({ arquivo: "C:\\Autoclick\\diagnostico.txt", linhas: [
+      { nivel: "ok", texto: "Autoclick 0.32.0 no Windows, jogo “caramel”" }, { nivel: "ok", texto: "SendInput: pediu (101,201), o cursor foi para (101,201)" },
+      { nivel: "aviso", texto: "OCR do Windows indisponível (idioma não instalado); só é preciso nos modos texto e automático" },
+      { nivel: "ok", texto: "janela “Roblox”: 1280x720 em (100,50)" }, { nivel: "ok", texto: "captura (janela “Roblox”): 1280x720 px em 38 ms" },
+      { nivel: "ok", texto: "3 imagem(ns) de botão; 2 reconhecida(s) agora (120 ms)" }, { nivel: "erro", texto: "'torre': a âncora do destino 'xyz' não existe." },
+      { nivel: "erro", texto: "Resultado: há problemas (✖) acima; corrija antes de usar." }] }), 700)),
     jogosListar: () => pronto(listaJogos()),
     jogosUsar: (slug) => trocarJogo(slug),
     jogosNovo(nome, ids) {

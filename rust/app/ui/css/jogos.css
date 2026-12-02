@@ -11,3 +11,24 @@
 .jg-msg{margin-top:12px;font-size:12.5px;color:var(--mudo);min-height:1.2em}
 .jg-msg.erro{color:var(--perigo-texto)}
 .jg-tabela+.rod,.cx>.rod{margin-top:12px}
+/* Ferramentas */
+.ferr-campo{display:flex;align-items:center;gap:10px;margin:8px 0;flex-wrap:wrap}
+.ferr-campo>span{min-width:190px;font-size:13px}
+.ferr-campo .campo{min-width:200px}
+.ferr-campo .campo.curto{min-width:0;width:90px}
+.ferr-passo{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--borda)}
+.ferr-res{margin-top:8px;display:flex;flex-direction:column;gap:4px}
+.ferr-aviso{color:var(--aviso);font-size:13px}
+.ferr-bom{color:var(--ok);font-size:13px}
+dialog.ferr-modal{width:min(94vw,1100px);max-width:94vw;max-height:94vh;overflow:auto}
+.ferr-palco{position:relative;display:inline-block;max-width:100%;touch-action:none;cursor:crosshair;line-height:0;border:1px solid var(--borda)}
+.ferr-foto{display:block;max-width:100%;max-height:56vh;user-select:none}
+.ferr-sel{position:absolute;border:2px solid #ff3b30;background:rgba(255,59,48,.15);pointer-events:none}
+.ferr-cruz{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;pointer-events:none;background:
+ linear-gradient(#ff3b30,#ff3b30) center/2px 100% no-repeat,linear-gradient(#ff3b30,#ff3b30) center/100% 2px no-repeat}
+.ferr-campo select.campo{min-width:280px}
+.ferr-tela{position:absolute;left:0;top:0;pointer-events:none}
+.ferr-palco.semcursor{cursor:default}
+.ferr-legenda{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 10px;font-size:12px;color:var(--mudo)}
+.ferr-legenda i{display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px}
+.ferr-diag{font-size:13px}.ferr-diag.ok{color:var(--suave)}.ferr-diag.aviso{color:var(--aviso)}.ferr-diag.erro{color:var(--perigo-texto)}

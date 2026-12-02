@@ -119,3 +119,10 @@ Botões › Mais › "Testar texto (OCR)…" chama `visao_texto(textos)`: captur
 ## 21. Publicação em Rust (0.33.0)
 - `rust/xtask` (não faz parte do programa): `gerar-chave [--escrever] [--url U]`, `conferir-tag --tag vX.Y.Z`, `montar-release --tag vX.Y.Z --exe CAMINHO [--saida PASTA] [--repo USUARIO/REPO]`. A chave privada vem de `AC_CHAVE_PRIVADA`. A lógica pura está em `core/src/lancamento.rs` e a assinatura Ed25519 em `core/src/cripto.rs` (`ed25519_chave_publica`, `ed25519_assinar`).
 - `gerar-chave --escrever` ainda grava `autoclick/chave_publica.py` e `servidor_padrao.py`: o `build.rs` do app lê esses arquivos.
+
+## 22. Ferramentas na página Botões (0.34.0)
+- `ui/js/paginas/ferramentas.js` exporta `recortarNovo`, `mostrarMapa`, `escolherDestino` e `calibrarCinza`, usadas pela página Botões e pela aba Ferramentas. Nenhum comando novo no Rust.
+
+## 23. Editor de gravação (0.35.0)
+- `core/src/edicao.rs` (porta de `interface/edicao.py`) e comandos `edit_carregar(nome)`, `edit_operar(op, eventos, indices, params)` e `edit_salvar(nome, eventos, cauda)` em `app/src/pag_edit.rs`. A tela (`ui/js/editor_gravacao.js`) guarda a lista e o desfazer/refazer; cada operação manda a lista ao Rust e recebe a nova com as linhas prontas.
+- `op`: ver, apagar, duplicar, espera, ajustar, marcador, cortar_antes, cortar_depois. A espera final (`cauda`) é só um número guardado ao salvar.

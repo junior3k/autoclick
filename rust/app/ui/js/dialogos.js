@@ -21,11 +21,12 @@ export function confirmar(titulo, texto, { ok = "Confirmar", perigo = false } = 
   });
 }
 
-export function pedirNome(titulo, texto, valor = "") {
+export function pedirNome(titulo, texto, valor = "", { ok: rotuloOk = "Salvar" } = {}) {
   return abrir((d, fim) => {
-    d.innerHTML = `<h2></h2><p></p><input class="campo" maxlength="40" aria-label="Nome"><div class="fim"><button class="btn" data-cancelar>Cancelar</button><button class="btn pri" data-ok>Salvar</button></div>`;
+    d.innerHTML = `<h2></h2><p></p><input class="campo" maxlength="40" aria-label="Nome"><div class="fim"><button class="btn" data-cancelar>Cancelar</button><button class="btn pri" data-ok></button></div>`;
     d.querySelector("h2").textContent = titulo;
     d.querySelector("p").textContent = texto;
+    d.querySelector("[data-ok]").textContent = rotuloOk;
     const i = d.querySelector("input");
     i.value = valor;
     const ok = () => { const v = i.value.trim(); if (v) fim(v); };

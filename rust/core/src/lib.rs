@@ -16,6 +16,7 @@ pub mod lancamento;
 pub mod atualizacao;
 pub mod config_gui;
 pub mod cripto;
+pub mod edicao;
 pub mod gravacao;
 pub mod py;
 pub mod ferramentas;

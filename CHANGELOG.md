@@ -2,6 +2,20 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.35.0
+- Gravar: o botão **Editar** de cada script agora abre o editor de gravação (antes só avisava no log), numa janela por cima da página:
+  - tabela de eventos (tempo, tipo e detalhes; marcadores em destaque, teclas em cinza), com seleção de vários (Shift/Ctrl);
+  - **Apagar, Duplicar, Inserir espera, Ajustar tempo, Inserir marcador** (botão, esperar aparecer/sumir, tempo máximo e o que fazer se estourar), **Cortar antes/depois** e **Espera final**;
+  - **Desfazer/Refazer** (Ctrl+Z / Ctrl+Y), **Salvar** (Ctrl+S) e Delete para apagar; ao fechar com alterações pergunta se quer salvar;
+  - rodapé com a contagem de eventos, a duração e avisos (tecla apertada e nunca solta, marcador sem botão).
+- A lógica é a mesma do editor do Python (`edicao.py`), com testes que conferem os resultados contra ele; o arquivo salvo continua no mesmo formato (ganha `"editado": true`).
+- Ao salvar, o original fica em `NOME.bak.json` (como nas outras gravações do Rust; o Python usava `NOME.json.bak`).
+
+## 0.34.0
+- Página Botões ganhou as ferramentas que faltavam: **+ Recortar novo botão** e **Mapa** no topo; **Definir destino clicando na tela** e **Calibrar cinza** dentro de "Arrastar e soltar" (a regra é salva antes, como no Python, e o editor recarrega ao terminar).
+- Sem nenhum botão, a página explica como criar o primeiro. Removido o aviso amarelo de que o programa não reconhecia botões na tela.
+- Jogos › Ferramentas continua igual (as duas páginas usam o mesmo código).
+
 ## 0.33.1
 - Rotinas: o "durante:" de cada espera virou um botão único ("loja, plantar ▾", "nenhum" ou "3 scripts") que abre uma lista com caixas de marcar; a lista continua aberta enquanto você marca e fecha com Esc ou clicando fora. O formato salvo não mudou.
 

@@ -2,6 +2,7 @@ import { api } from "../api.js";
 import { estado, aoMudar } from "../estado.js";
 import { h, icone, resumo, nomeValido } from "../util.js";
 import { confirmar, pedirNome } from "../dialogos.js";
+import { abrirEditor } from "../editor_gravacao.js";
 
 export async function montar(raiz) {
   const atalhos = await api.atalhos();
@@ -85,10 +86,7 @@ export async function montar(raiz) {
           h("button", { role: "menuitem", class: risco ? "risco" : "", onclick: () => { menuAberto = null; desenhar(); f(); } }, t))));
   }
 
-  function alert_editar(nome) {
-    // A página do editor entra numa próxima parte; por ora só avisa no console.
-    document.dispatchEvent(new CustomEvent("ac:log", { detail: `Editar “${nome}” chega na próxima parte.` }));
-  }
+  const alert_editar = (nome) => abrirEditor(nome, recarregar).catch((e) => document.dispatchEvent(new CustomEvent("ac:log", { detail: `Não consegui abrir “${nome}”: ${String(e?.message ?? e)}` })));
 
   // F10/F11 agem no que está marcado aqui, então o app precisa saber.
   const avisarSelecao = () => api.selecao(alvo, modo, voltas).catch(() => {});

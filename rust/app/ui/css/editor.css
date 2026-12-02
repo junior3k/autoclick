@@ -1,0 +1,19 @@
+/* Editor de gravação (janela por cima da página Gravar) */
+dialog.ed{width:min(760px,94vw);max-width:none;padding:18px 20px}
+.ed-barra{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.ed-sep{width:8px}
+.ed-tabela{max-height:min(46vh,340px);overflow:auto;border:1px solid var(--borda);background:var(--cartao)}
+.ed-tabela:focus-visible{outline:2px solid var(--acento)}
+.ed-tabela table{width:100%}
+.ed-tabela th{position:sticky;top:0;background:var(--cartao)}
+.ed-tabela tr{cursor:pointer}
+.ed-tabela td.num,.ed-tabela th.num{text-align:right;width:84px;font-variant-numeric:tabular-nums}
+.ed-tabela tr.marcador td:last-child{color:var(--acento)}
+.ed-tabela tr.tecla td:last-child{color:var(--mudo)}
+.ed-aviso{min-height:18px;margin-top:8px;color:var(--aviso);font-size:13px}
+.ed-fim{display:flex;align-items:flex-start;gap:12px;margin-top:6px}
+.ed-rodape{flex:1}
+.ed-problema{color:var(--aviso)}
+dialog.ed-marcador{width:min(420px,92vw)}
+.ed-campo{display:flex;flex-direction:column;gap:4px;margin-bottom:10px;color:var(--suave)}
+.ed-campo .campo{margin-bottom:0}

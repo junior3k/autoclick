@@ -6,6 +6,7 @@ mod pag_auto;
 mod bandeja;
 mod comandos;
 mod pag_botoes;
+mod pag_jogos;
 mod pag_visao;
 
 fn main() {
@@ -46,6 +47,18 @@ fn main() {
             pag_auto::auto_iniciar,
             pag_auto::auto_previsualizar,
             pag_auto::auto_testar_aviso,
+            pag_jogos::jogos_listar,
+            pag_jogos::jogos_usar,
+            pag_jogos::jogos_novo,
+            pag_jogos::jogos_apagar,
+            pag_jogos::jogos_opcoes_salvar,
+            pag_jogos::jogos_ids_salvar,
+            pag_jogos::jogos_detectar_logs,
+            pag_jogos::jogos_detectar_tela,
+            pag_jogos::jogos_nome_sugerido,
+            pag_jogos::jogos_pistas,
+            pag_jogos::jogos_estatisticas,
+            pag_jogos::jogos_exportar,
             pag_visao::visao_testar,
             pag_visao::visao_texto,
             comandos::historico_obter,
@@ -67,6 +80,7 @@ fn main() {
             e.atualizar_atalhos();
             comandos::vigiar_atalhos(app.handle().clone(), e.ctl.clone());
             comandos::vigiar_mouse(app.handle().clone(), e.coord.clone());
+            pag_jogos::vigiar(app.handle().clone());
             bandeja::criar(app.handle())?;
             Ok(())
         })

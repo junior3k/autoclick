@@ -1,0 +1,13 @@
+/* Página Jogos e ferramentas */
+.jg-col{display:flex;flex-direction:column;gap:14px;margin-top:12px}
+.pg.jogos>.seg{margin-top:10px;align-self:flex-start;width:max-content}
+.jg-tabela{overflow-x:auto}
+.jg-tabela tbody tr{cursor:pointer}
+.jg-tabela tbody tr:hover{background:var(--campo)}
+.jg-tabela tbody tr.on{background:var(--campo);box-shadow:inset 3px 0 0 var(--acento)}
+.jg-tabela tbody tr:focus-visible{outline:2px solid var(--acento);outline-offset:-2px}
+.jg-liga{display:flex;align-items:center;gap:8px;margin:8px 0}
+.rod .grow{flex:1}
+.jg-msg{margin-top:12px;font-size:12.5px;color:var(--mudo);min-height:1.2em}
+.jg-msg.erro{color:var(--perigo-texto)}
+.jg-tabela+.rod,.cx>.rod{margin-top:12px}

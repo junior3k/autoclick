@@ -8,6 +8,7 @@ const PAGINAS = {
   gravar: { titulo: "Gravar", modulo: () => import("./paginas/gravar.js") },
   rotinas: { titulo: "Rotinas", modulo: () => import("./paginas/rotinas.js") },
   automatico: { titulo: "Automático", modulo: () => import("./paginas/automatico.js") },
+  jogos: { titulo: "Jogos", modulo: () => import("./paginas/jogos.js") },
   botoes: { titulo: "Botões", modulo: () => import("./paginas/botoes.js") },
   historico: { titulo: "Histórico", modulo: () => import("./paginas/historico.js") },
   config: { titulo: "Configurações", modulo: () => import("./paginas/config.js") },
@@ -19,10 +20,22 @@ const q = (s) => document.querySelector(s);
 
 let atalhosTopo = { pausar: "F8", parar: "F9" };
 
+// O seletor do topo lista os jogos e troca o jogo em uso (só com o programa parado).
+async function pintarJogo() {
+  try {
+    const d = await api.jogosListar();
+    q("#jogo").replaceChildren(...d.jogos.map((j) => h("option", { value: j.slug, selected: j.slug === d.atual }, `Jogo: ${j.nome}`)));
+    q("#jogo").value = d.atual;
+  } catch { /* fica como estava */ }
+}
+
 function topo(atalhos) {
   atalhosTopo = atalhos;
-  const jogo = q("#jogo");
-  api.jogo().then((j) => { jogo.replaceChildren(h("option", {}, `Jogo: ${j.nome}`)); });
+  pintarJogo();
+  q("#jogo").onchange = async (e) => {
+    try { await api.jogosUsar(e.target.value); } catch (x) { logLocal(`⚠ ${String(x?.message ?? x)}`); }
+    pintarJogo();
+  };
   q("#pausar").textContent = `Pausar · ${atalhos.pausar}`;
   q("#parar").textContent = `Parar · ${atalhos.parar}`;
   q("#pausar").onclick = () => api.pausar();
@@ -76,7 +89,10 @@ async function iniciar() {
   // Trocou o atalho em Configurações: a barra de cima passa a mostrar a tecla nova.
   window.addEventListener("config", async () => { atalhosTopo = await api.atalhos(); q("#parar").textContent = `Parar · ${atalhosTopo.parar}`; pintarEstado(); });
   aoMudar(() => { pintarEstado(); pintarConsole(); });
-  await api.aoEvento(aplicar);
+  await api.aoEvento((ev) => {
+    aplicar(ev);
+    if (ev.tipo === "jogo") { pintarJogo(); window.dispatchEvent(new CustomEvent("jogo")); }
+  });
   document.addEventListener("ac:log", (e) => logLocal(e.detail));
   document.querySelectorAll(".nav").forEach((b) => b.addEventListener("click", () => { location.hash = b.dataset.p; }));
   addEventListener("hashchange", () => ir(location.hash.slice(1)));

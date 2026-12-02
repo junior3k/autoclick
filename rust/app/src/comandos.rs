@@ -43,7 +43,22 @@ impl Estado {
     pub fn novo() -> Self {
         let base = std::env::current_exe().ok().and_then(|p| p.parent().map(PathBuf::from)).unwrap_or_default();
         pastas::migrar(&base); // arquivos soltos da raiz → config/ e jogos/geral/
-        Estado { base, slug: Mutex::new(jogos::slug_ativo()), pendentes: Mutex::new(vec![]), ctl: Arc::new(Controle::default()), coord: Arc::new(AtomicBool::new(false)), selecao: Mutex::new((String::new(), "uma".into(), 1)), botoes_hist: Mutex::new(Default::default()) }
+        // O jogo em uso fica guardado no `autoclick_gui.json` (campo "jogo"); sem ele vale o ambiente (ou o geral).
+        let salvo = config_gui::ler(&pastas::config_json(&base)).get("jogo").and_then(Value::as_str).map(|s| s.trim().to_string()).unwrap_or_default();
+        let slug = if !salvo.is_empty() && jogos::pasta_do(&salvo, &base.join(jogos::RAIZ)).join(jogos::ARQ_JOGO).is_file() { salvo } else { jogos::slug_ativo() };
+        Estado { base, slug: Mutex::new(slug), pendentes: Mutex::new(vec![]), ctl: Arc::new(Controle::default()), coord: Arc::new(AtomicBool::new(false)), selecao: Mutex::new((String::new(), "uma".into(), 1)), botoes_hist: Mutex::new(Default::default()) }
+    }
+
+    /// Jogo em uso (`geral` ou o nome da pasta em `jogos/`).
+    pub(crate) fn slug_atual(&self) -> String {
+        let s = self.slug.lock().map(|s| s.clone()).unwrap_or_default();
+        if s.is_empty() { jogos::GERAL.to_string() } else { s }
+    }
+
+    pub(crate) fn trocar_slug(&self, novo: &str) {
+        if let Ok(mut s) = self.slug.lock() {
+            *s = novo.to_string();
+        }
     }
 
     pub fn config_json(&self) -> PathBuf {

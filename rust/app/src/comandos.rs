@@ -92,7 +92,7 @@ impl Estado {
         self.base.join(jogos::RAIZ)
     }
 
-    fn rotina_json(&self) -> PathBuf {
+    pub(crate) fn rotina_json(&self) -> PathBuf {
         let slug = self.slug.lock().map(|s| s.clone()).unwrap_or_default();
         if slug.is_empty() || slug == jogos::GERAL {
             pastas::rotina_geral(&self.base)

@@ -1,7 +1,9 @@
 // Página Botões: as imagens da pasta do jogo e as regras do botoes.json. Dois jeitos de mostrar:
 // "simples" (padrão, como no canvas: uma linha por botão com Editar) e "completo" (lista + formulário lado a lado).
 import { api } from "../api.js";
+import { estado } from "../estado.js";
 import { h } from "../util.js";
+import { calibrarCinza, escolherDestino, mostrarMapa, recortarNovo } from "./ferramentas.js";
 
 const ICONES = {
   simples: [["path", { d: "M4 7h16M4 12h16M4 17h16" }]],
@@ -105,6 +107,16 @@ async function editor(nome, aoSalvar, aoVoltar) {
     linha("Só se estiver à vista", "Nomes de outros botões, separados por vírgula.", texto("requer", { largo: true, lista: "bot-outros" })),
     linha("Ignorar se estiver à vista", "", texto("ignorar_se", { largo: true, lista: "bot-outros" })),
     linha("Só nesta etapa do jogo", "Etapas definidas em “Etapas do jogo”.", texto("etapa", { lista: "bot-etapas" })));
+  const parado = () => estado.atual === "parado";
+  const recarregarAqui = async () => { dados = await api.botoesListar(); miniaturas.delete(nome); desenhar_pagina(); };
+  const comRegra = async (fn) => { // como no Python: grava a regra antes, para a ferramenta enxergar os campos atuais
+    erro.textContent = "";
+    try { await api.botoesSalvar(nome, f); await fn(); } catch (e) { erro.textContent = String(e?.message ?? e); }
+  };
+  const bDest = h("button", { class: "btn principal", type: "button", disabled: !parado() || !o.imagem, title: "Esconde o programa, tira a foto e você clica onde o botão deve ser solto.",
+    onclick: () => comRegra(() => escolherDestino(nome, f.dest_tipo === "ancora" ? (f.dest_ancora ?? "").trim() : "", recarregarAqui)) }, "Definir destino clicando na tela");
+  const bCal = h("button", { class: "btn", type: "button", disabled: !parado() || !o.imagem, title: "Mede o botão normal e cinza para achar a queda de saturação.",
+    onclick: () => comRegra(() => calibrarCinza(nome, recarregarAqui)) }, "Calibrar cinza");
   secoes.arrastar = h("section", { class: "cx" }, h("h3", {}, "Arrastar e soltar"), h("p", { class: "sub" }, "Para onde levar o botão (ex.: colocar uma torre)."),
     linha("Tipo de destino", "fração da janela = acompanha a janela; âncora = acompanha a câmera; fixo = ponto da tela.",
       seg([["nenhum", "nenhum"], ["fixo", "fixo"], ["janela", "fração da janela"], ["ancora", "âncora"]], f.dest_tipo, (v) => { f.dest_tipo = v; mostrar(); }, "Tipo de destino")),
@@ -112,7 +124,8 @@ async function editor(nome, aoSalvar, aoVoltar) {
     linha("Confirmar que ficou cinza", "Depois de arrastar, confere se o botão escureceu.", liga("confirmar_cinza", "Confirmar cinza")),
     linha("Queda de saturação", "Cinza = cor caiu para esta fração (0.5 = metade).", texto("queda")),
     linha("Tentativas", "", num("tentativas", 1, 1, 20)),
-    linha("Esperar antes de conferir", "Em segundos.", texto("espera_conf")));
+    linha("Esperar antes de conferir", "Em segundos.", texto("espera_conf")),
+    h("div", { class: "grupo-btn" }, bDest, bCal));
   secoes.erro = h("section", { class: "cx" }, h("h3", {}, "Tela de erro"),
     linha("Ao ver esta tela", "parar = encerra · reconectar = recomeça a partida (até 5 vezes em 10 min).", seg([["avisar", "avisar"], ["parar", "parar"], ["reconectar", "reconectar"]], f.ao_ver, (v) => { f.ao_ver = v; mostrar(); }, "Ao ver")),
     secoes.recon);
@@ -264,24 +277,35 @@ function linhaDoBotao(it, selecionado) {
     h("span", { class: "mudo" }, it.resumo, !it.imagem && it.regra ? " · ⚠ falta a imagem" : ""), h("span", { class: "grp" }, acoes));
 }
 
+function botoesDeFerramenta() {
+  const agir = async (b, fn) => {
+    b.disabled = true;
+    try { await fn(); } catch (e) { alert(String(e?.message ?? e)); }
+    b.disabled = estado.atual !== "parado";
+  };
+  const bMapa = h("button", { class: "btn", type: "button", disabled: estado.atual !== "parado", title: "Foto do jogo com a caixa de cada botão reconhecido e os destinos dos arrastos.", onclick: () => agir(bMapa, mostrarMapa) }, "Mapa");
+  const bRec = h("button", { class: "btn principal", type: "button", disabled: estado.atual !== "parado", title: "Recorta da tela a imagem de um botão novo.",
+    onclick: () => agir(bRec, () => recortarNovo(async (nome) => { dados = await api.botoesListar(); miniaturas.delete(nome); editando = nome; desenhar_pagina(); })) }, "+ Recortar novo botão");
+  return h("div", { class: "grp" }, bMapa, bRec);
+}
+
 async function desenhar_pagina() {
-  const topo = h("div", { class: "cfg-topo" }, h("h1", {}, "Botões"), h("div", { class: "bdir" }, seletor(), menuMais()));
+  const topo = h("div", { class: "cfg-topo" }, h("h1", {}, "Botões"), h("div", { class: "bdir" }, botoesDeFerramenta(), seletor(), menuMais()));
   const sub = h("div", { class: "mudo" }, dados.erro ? `⚠ ${dados.erro}` : `Jogo: ${dados.jogo} · ${dados.itens.length} ${dados.itens.length === 1 ? "botão" : "botões"} · pasta ${dados.pasta}`);
-  const aviso = h("div", { class: "nota" }, "O programa ainda não reconhece botões na tela nesta versão: aqui você prepara as regras (as imagens ficam na pasta do jogo). Recortar da tela, “Testar”, destino por clique e calibrar chegam com a visão.");
-  const vazio = h("div", { class: "mudo" }, "Nenhuma imagem na pasta ainda. Coloque arquivos PNG em “Abrir pasta das imagens” (menu Mais).");
+  const vazio = h("div", { class: "mudo" }, "Nenhum botão ainda. Clique em “+ Recortar novo botão” para criar o primeiro a partir da tela do jogo (ou coloque PNGs em “Abrir pasta das imagens”, no menu Mais).");
   const depois = async (removido) => { dados = await api.botoesListar(); if (removido) editando = modo === "completo" ? (dados.itens[0]?.nome ?? null) : null; else if (modo === "simples") editando = null; miniaturas.delete(editando); desenhar_pagina(); };
   if (modo === "simples") {
     if (editando) {
       raiz.replaceChildren(h("div", { class: "pg" }, topo, await editor(editando, depois, () => { editando = null; desenhar_pagina(); })));
       return;
     }
-    raiz.replaceChildren(h("div", { class: "pg" }, topo, sub, ...(dados.itens.length ? dados.itens.map((it) => linhaDoBotao(it, false)) : [vazio]), aviso));
+    raiz.replaceChildren(h("div", { class: "pg" }, topo, sub, ...(dados.itens.length ? dados.itens.map((it) => linhaDoBotao(it, false)) : [vazio])));
     return;
   }
   if (!editando && dados.itens.length) editando = dados.itens[0].nome;
   const direita = editando ? await editor(editando, depois, null) : h("div", { class: "mudo" }, "Selecione um botão.");
   raiz.replaceChildren(h("div", { class: "pg" }, topo, sub,
-    h("div", { class: "bgrade" }, h("div", { class: "blista" }, ...(dados.itens.length ? dados.itens.map((it) => linhaDoBotao(it, it.nome === editando)) : [vazio])), direita), aviso));
+    h("div", { class: "bgrade" }, h("div", { class: "blista" }, ...(dados.itens.length ? dados.itens.map((it) => linhaDoBotao(it, it.nome === editando)) : [vazio])), direita)));
 }
 
 export async function montar(area) {

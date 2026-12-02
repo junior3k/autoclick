@@ -2,12 +2,104 @@
 // A foto é tirada pelo programa (que se esconde durante a espera); aqui se escolhe o retângulo ou o ponto.
 import { api } from "../api.js";
 import { h } from "../util.js";
-import { confirmar } from "../dialogos.js";
+import { confirmar, pedirNome } from "../dialogos.js";
 
 const erroTexto = (e) => String(e?.message ?? e);
 
+/** Os três passos da calibração do cinza (normal, cinza, hover), usados na aba Ferramentas e na página Botões. */
+function painelCalibrar({ nome, atraso, parado, aviso, ocupado, aoGravar }) {
+  const med = { normal: null, cinza: null, hover: null };
+  const saida = h("div", { class: "ferr-res", role: "status" });
+  const gravar = h("button", { class: "btn pri", type: "button", disabled: true }, "Gravar na regra");
+  const linhas = {};
+  const passos = [["normal", "1. Normal", "Deixe o botão colorido (normal) e à vista."], ["cinza", "2. Cinza", "Deixe o botão cinza (como fica quando não dá para usar)."], ["hover", "3. Hover (opcional)", "Ponha o mouse em cima do botão normal depois de clicar: você tem a espera para isso."]];
+  async function recalcular() {
+    gravar.disabled = true;
+    if (med.normal == null || med.cinza == null) { saida.replaceChildren(); return; }
+    const r = await api.ferrQueda(nome(), med.normal, med.cinza, med.hover, false);
+    saida.replaceChildren(r.valor == null ? false : h("div", { class: "ferr-bom" }, `Recomendado: queda_saturacao = ${String(r.valor).replace(".", ",")}`), ...r.avisos.map((a) => h("div", { class: "ferr-aviso" }, "⚠ ", a)));
+    gravar.disabled = r.valor == null || !parado;
+  }
+  const botoesPasso = passos.map(([id, titulo, dica]) => {
+    const valor = h("span", { class: "mudo" }, "—");
+    linhas[id] = valor;
+    const b = h("button", { class: "btn leve", type: "button", disabled: !parado, title: dica, onclick: () => ocupado(b, async () => {
+      if (!nome()) throw new Error("Escolha o botão.");
+      if (id !== "normal" && med.normal == null) throw new Error("Meça primeiro o passo 1 (normal).");
+      const r = await api.ferrMedir(nome(), id, atraso());
+      med[id] = r.saturacao; valor.textContent = `saturação ${String(r.saturacao).replace(".", ",")}`;
+      if (id === "normal") { med.cinza = null; med.hover = null; linhas.cinza.textContent = "—"; linhas.hover.textContent = "—"; }
+      await recalcular();
+    }) }, "Medir");
+    return h("div", { class: "ferr-passo" }, h("div", {}, h("strong", {}, titulo), h("div", { class: "mudo" }, dica)), valor, b);
+  });
+  gravar.onclick = async () => {
+    try {
+      const r = await api.ferrQueda(nome(), med.normal, med.cinza, med.hover, true);
+      aviso.textContent = r.gravado ? `Gravado em “${nome()}”.` : "Nada para gravar.";
+      if (r.gravado) aoGravar?.();
+    } catch (e) { aviso.textContent = erroTexto(e); }
+  };
+  const zerar = () => { med.normal = med.cinza = med.hover = null; Object.values(linhas).forEach((l) => { l.textContent = "—"; }); saida.replaceChildren(); gravar.disabled = true; };
+  return { passos: botoesPasso, saida, gravar, zerar };
+}
+
+// ---- Usadas também pela página Botões (cada uma abre a sua janela e avisa quando algo mudou no botoes.json)
+
+/** Pede o nome, tira a foto e deixa recortar. `aoCriar(nome)` roda ao fechar a janela depois de salvar. */
+export async function recortarNovo(aoCriar) {
+  const nome = (await pedirNome("Novo botão", "Nome da imagem do botão (ex.: maximo). Ela será salva na pasta do jogo.")) ?? "";
+  if (!nome) return;
+  const info = await api.ferrInfo();
+  const foto = await api.ferrCapturar(info.atraso);
+  janelaDaFoto({ foto, titulo: `Recortar “${nome}”`, modo: "retangulo", rotuloOk: `Salvar ${nome}.png`, aoFeito: () => aoCriar?.(nome), aoOk: async (s) => {
+    let r = await api.ferrRecortar(nome, s.x, s.y, s.w, s.h, false);
+    if (r.existe) {
+      if (!(await confirmar(`Substituir “${nome}.png”?`, "Já existe uma imagem com esse nome neste jogo.", { ok: "Substituir", perigo: true }))) return "cancelar";
+      r = await api.ferrRecortar(nome, s.x, s.y, s.w, s.h, true);
+    }
+    const casou = r.ocorrencias === 1 ? `casou 1× na tela (certeza ${String(r.certeza).replace(".", ",")})` : `casou ${r.ocorrencias}× na tela`;
+    return { texto: `Salvo: ${nome}.png (${r.largura}×${r.altura} px), ${casou}.`, avisos: r.avisos, bom: r.avisos.length ? "" : "recorte bom (único, com textura e tamanho razoável)." };
+  } });
+}
+
+export async function mostrarMapa() {
+  const info = await api.ferrInfo();
+  janelaDoMapa(await api.ferrMapa(info.atraso));
+}
+
+/** Tira a foto e deixa clicar no destino do arrasto de `nome`. `aoFim()` roda ao fechar a janela depois de gravar. */
+export async function escolherDestino(nome, ancora, aoFim) {
+  const info = await api.ferrInfo();
+  const foto = await api.ferrCapturar(info.atraso);
+  janelaDaFoto({ foto, titulo: `Destino do arrasto de “${nome}”`, modo: "ponto", rotuloOk: "Gravar destino", aoFeito: aoFim, aoOk: async (s) => {
+    const r = await api.ferrDestino(nome, s.x, s.y, ancora || null);
+    return { texto: `Destino gravado ${r.como}: ${JSON.stringify(r.destino)}`, bom: "pronto." };
+  } });
+}
+
+/** Janela dos três passos da calibração do cinza para `nome`. `aoFim()` roda ao fechar se algo foi gravado. */
+export async function calibrarCinza(nome, aoFim) {
+  const info = await api.ferrInfo();
+  const d = h("dialog", { class: "ferr-modal", "aria-label": "Calibrar o cinza" });
+  const aviso = h("div", { class: "mudo", role: "status" });
+  let gravou = false;
+  const ocupado = async (botao, fn) => {
+    botao.disabled = true; aviso.textContent = "Esperando para tirar a foto…";
+    try { await fn(); aviso.textContent = ""; } catch (e) { aviso.textContent = erroTexto(e); }
+    botao.disabled = false;
+  };
+  const cal = painelCalibrar({ nome: () => nome, atraso: () => info.atraso, parado: true, aviso, ocupado, aoGravar: () => { gravou = true; } });
+  d.append(h("h2", {}, `Calibrar o cinza de “${nome}”`),
+    h("p", { class: "mudo" }, `Mede o botão normal e cinza para achar o valor de queda_saturacao. Ao clicar em Medir, o programa se esconde e espera ${info.atraso} s (deixe o jogo como o passo pede).`),
+    ...cal.passos, cal.saida, aviso, h("div", { class: "fim" }, h("button", { class: "btn", type: "button", onclick: () => d.close() }, "Fechar"), cal.gravar));
+  d.addEventListener("close", () => { d.remove(); if (gravou) aoFim?.(); });
+  document.body.appendChild(d);
+  d.showModal();
+}
+
 /** Janela com a foto: arraste um retângulo ("retangulo") ou clique num ponto ("ponto"). `aoOk(sel)` devolve { texto, avisos? } ou lança erro. */
-function janelaDaFoto({ foto, titulo, modo, rotuloOk, aoOk }) {
+function janelaDaFoto({ foto, titulo, modo, rotuloOk, aoOk, aoFeito }) {
   const d = h("dialog", { class: "ferr-modal", "aria-label": titulo });
   const img = h("img", { class: "ferr-foto", src: foto.imagem, alt: "Foto da tela", draggable: false });
   const caixa = h("div", { class: "ferr-sel", hidden: true });
@@ -19,6 +111,7 @@ function janelaDaFoto({ foto, titulo, modo, rotuloOk, aoOk }) {
   const fechar = h("button", { class: "btn", type: "button", onclick: () => d.close() }, "Cancelar");
   let sel = null;
   let travado = false;
+  let feito = false;
 
   const real = (ev) => {
     const r = img.getBoundingClientRect();
@@ -58,14 +151,14 @@ function janelaDaFoto({ foto, titulo, modo, rotuloOk, aoOk }) {
     try {
       const r = await aoOk(sel);
       if (r === "cancelar") { ok.disabled = false; info.textContent = "Escolha de novo."; return; }
-      travado = true;
+      travado = true; feito = true;
       info.textContent = r.texto;
       resultado.replaceChildren(...(r.avisos ?? []).map((a) => h("div", { class: "ferr-aviso" }, "⚠ ", a)), r.bom ? h("div", { class: "ferr-bom" }, "✔ ", r.bom) : false);
       ok.hidden = true; fechar.textContent = "Fechar";
     } catch (e) { info.textContent = erroTexto(e); ok.disabled = false; }
   };
   d.append(h("h2", {}, titulo), h("p", { class: "mudo" }, `Foto: ${foto.origem}, ${foto.largura}×${foto.altura} px.`), palco, info, resultado, h("div", { class: "fim" }, fechar, ok));
-  d.addEventListener("close", () => d.remove());
+  d.addEventListener("close", () => { d.remove(); if (feito) aoFeito?.(); });
   document.body.appendChild(d);
   d.showModal();
 }
@@ -187,37 +280,10 @@ function cartoes(info, parado) {
 
   // ---- Calibrar o cinza
   let nomeCal = info.pngs[0] ?? "";
-  const med = { normal: null, cinza: null, hover: null };
-  const saida = h("div", { class: "ferr-res", role: "status" });
-  const botaoGravar = h("button", { class: "btn pri", type: "button", disabled: true }, "Gravar na regra");
-  const linhas = {};
-  const passos = [["normal", "1. Normal", "Deixe o botão colorido (normal) e à vista."], ["cinza", "2. Cinza", "Deixe o botão cinza (como fica quando não dá para usar)."], ["hover", "3. Hover (opcional)", "Ponha o mouse em cima do botão normal depois de clicar: você tem a espera para isso."]];
-  async function recalcular() {
-    botaoGravar.disabled = true;
-    if (med.normal == null || med.cinza == null) { saida.replaceChildren(); return; }
-    const r = await api.ferrQueda(nomeCal, med.normal, med.cinza, med.hover, false);
-    saida.replaceChildren(r.valor == null ? false : h("div", { class: "ferr-bom" }, `Recomendado: queda_saturacao = ${String(r.valor).replace(".", ",")}`), ...r.avisos.map((a) => h("div", { class: "ferr-aviso" }, "⚠ ", a)));
-    botaoGravar.disabled = r.valor == null || !parado;
-  }
-  const botoesPasso = passos.map(([id, titulo, dica]) => {
-    const valor = h("span", { class: "mudo" }, "—");
-    linhas[id] = valor;
-    const b = h("button", { class: "btn leve", type: "button", disabled: !parado, title: dica, onclick: () => ocupado(b, async () => {
-      if (!nomeCal) throw new Error("Escolha o botão.");
-      if (id !== "normal" && med.normal == null) throw new Error("Meça primeiro o passo 1 (normal).");
-      const r = await api.ferrMedir(nomeCal, id, atraso);
-      med[id] = r.saturacao; valor.textContent = `saturação ${String(r.saturacao).replace(".", ",")}`;
-      if (id === "normal") { med.cinza = null; med.hover = null; linhas.cinza.textContent = "—"; linhas.hover.textContent = "—"; }
-      await recalcular();
-    }) }, "Medir");
-    return h("div", { class: "ferr-passo" }, h("div", {}, h("strong", {}, titulo), h("div", { class: "mudo" }, dica)), valor, b);
-  });
-  botaoGravar.onclick = async () => {
-    try { const r = await api.ferrQueda(nomeCal, med.normal, med.cinza, med.hover, true); aviso.textContent = r.gravado ? `Gravado em “${nomeCal}”.` : "Nada para gravar."; } catch (e) { aviso.textContent = erroTexto(e); }
-  };
+  const cal = painelCalibrar({ nome: () => nomeCal, atraso: () => atraso, parado, aviso, ocupado });
   const cCal = cartao("Calibrar o cinza", `Mede a cor do botão normal e cinza para achar o valor de queda_saturacao da regra. ${dicaEspera}`,
-    listaDe("ferr-pngs", info.pngs), campoNome("Botão (com imagem)", "ferr-pngs", nomeCal, (v) => { nomeCal = v; med.normal = med.cinza = med.hover = null; Object.values(linhas).forEach((l) => { l.textContent = "—"; }); saida.replaceChildren(); botaoGravar.disabled = true; }),
-    ...botoesPasso, saida, h("div", { class: "rod" }, botaoGravar));
+    listaDe("ferr-pngs", info.pngs), campoNome("Botão (com imagem)", "ferr-pngs", nomeCal, (v) => { nomeCal = v; cal.zerar(); }),
+    ...cal.passos, cal.saida, h("div", { class: "rod" }, cal.gravar));
 
   // ---- Mapa de regras
   const bMapa = h("button", { class: "btn pri", type: "button", disabled: !parado, onclick: () => ocupado(bMapa, async () => { janelaDoMapa(await api.ferrMapa(atraso)); }) }, "Capturar e mostrar o mapa…");

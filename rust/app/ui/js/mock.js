@@ -7,6 +7,15 @@ function pngMock(cor, w = 640, h = 360) {
   return c.toDataURL();
 }
 
+
+function vistaEdicao(eventos) {
+  const rot = { clique: "Clique", tecla: "Tecla", arrasto: "Arrasto", aguardar: "Marcador" };
+  const det = (e) => e.tipo === "clique" ? `esquerdo em (${e.x}, ${e.y})${e.botao ? ` [${e.botao}]` : ""}` : e.tipo === "tecla" ? `${e.tecla} ${e.estado === "baixo" ? "↓" : "↑"}`
+    : e.tipo === "arrasto" ? `(${e.x}, ${e.y}) até (${e.x2}, ${e.y2}) [${e.botao}]` : `esperar [${e.botao}] ${e.ate} (até ${e.timeout}s; se estourar: ${e.ao_estourar})`;
+  return { eventos, linhas: eventos.map((e) => ({ t: e.t.toFixed(2), tipo: rot[e.tipo], det: det(e), classe: e.tipo === "aguardar" ? "marcador" : e.tipo === "tecla" ? "tecla" : "" })),
+    duracao: Math.max(0, ...eventos.map((e) => e.t)), problemas: [] };
+}
+
 export function criarMock() {
   let scripts = [
     { nome: "coleta", eventos: 47, segundos: 38 },
@@ -133,6 +142,25 @@ export function criarMock() {
       scripts = scripts.filter((x) => x.nome !== nome);
       return pronto();
     },
+    editCarregar(nome) {
+      const eventos = [{ t: 0, tipo: "clique", x: 640, y: 360, mouse: "esquerdo" }, { t: 0.42, tipo: "tecla", tecla: "e", vk: 69, estado: "baixo" }, { t: 0.55, tipo: "tecla", tecla: "e", vk: 69, estado: "cima" },
+        { t: 1.1, tipo: "clique", x: 812, y: 440, mouse: "esquerdo", botao: "maximo" }, { t: 1.8, tipo: "aguardar", botao: "maximo", timeout: 30, ate: "aparecer", ao_estourar: "avisar" }, { t: 2.35, tipo: "clique", x: 700, y: 520, mouse: "esquerdo" },
+        { t: 3, tipo: "arrasto", x: 200, y: 500, x2: 640, y2: 300, botao: "torre" }, { t: 4.2, tipo: "clique", x: 640, y: 360, mouse: "esquerdo" }];
+      return pronto({ ...vistaEdicao(eventos), nome, caminho: `jogos/caramel/gravacoes/${nome}.json`, cauda: 2, botoes: ["maximo", "proxima", "torre"] });
+    },
+    editOperar(op, eventos, indices, params) {
+      const idx = [...indices].sort((a, b) => a - b), i = idx[0];
+      let n = eventos.map((e) => ({ ...e })), selecao = idx, aviso = null;
+      if (op === "apagar") { n = n.filter((_, k) => !idx.includes(k)); selecao = [i]; }
+      else if (op === "duplicar") { n = [...n, ...idx.map((k) => ({ ...eventos[k], t: Math.round((eventos.at(-1).t + 0.3 + k * 0.1) * 100) / 100 }))]; selecao = []; }
+      else if (op === "espera") { if (!Number.isFinite(params.valor)) return Promise.reject(new Error("Digite um número (ex.: 2,5).")); n.slice(i).forEach((e) => { e.t = Math.round((e.t + params.valor) * 1e4) / 1e4; }); selecao = [i]; }
+      else if (op === "ajustar") { n[i].t = params.valor; n.sort((a, b) => a.t - b.t); selecao = [i]; }
+      else if (op === "marcador") { if (!params.botao) return Promise.reject(new Error("Escolha o botão a verificar.")); const p = i ?? n.length; n.splice(p, 0, { t: n[p]?.t ?? 0, tipo: "aguardar", ...params }); selecao = [p]; }
+      else if (op === "cortar_antes") { const b = n[i].t; n = n.slice(i).map((e) => ({ ...e, t: Math.round((e.t - b) * 100) / 100 })); selecao = [0]; }
+      else if (op === "cortar_depois") { n = n.slice(0, idx.at(-1) + 1); selecao = []; }
+      return pronto({ ...vistaEdicao(n), selecao, aviso });
+    },
+    editSalvar(nome) { return pronto({ caminho: `jogos/caramel/gravacoes/${nome}.json`, bak: `jogos/caramel/gravacoes/${nome}.bak.json` }); },
     importar() {
       const n = unico("importado");
       scripts.push({ nome: n, eventos: 9, segundos: 7 });

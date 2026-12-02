@@ -3,7 +3,7 @@
 //! Se a nova não confirmar a tempo, volta tudo como estava.
 
 use crate::comandos::{avisar, Estado};
-use autoclick_core::atualizacao::{avaliar, conferir_pacote, Oferta};
+use autoclick_core::atualizacao::{avaliar, conferir_pacote, escolher_oferta, Oferta};
 use autoclick_win::controle::Fase;
 use autoclick_win::{instalar, rede};
 use serde_json::{json, Value};
@@ -86,20 +86,16 @@ pub async fn atualizacao_verificar() -> Result<Value, String> {
 }
 
 fn consultar() -> Result<Oferta, String> {
-    let mut falhas = Vec::new();
+    // Pergunta ao site E ao GitHub: o site pode responder (certo) que não há versão nova para este programa
+    // enquanto a Release do GitHub já tem.
+    let mut respostas = Vec::new();
     if !SERVIDOR.is_empty() {
-        match pelo_site() {
-            Ok(o) => return Ok(o),
-            Err(x) => falhas.push(format!("site: {x}")),
-        }
+        respostas.push(pelo_site().map_err(|x| format!("site: {x}")));
     }
     if !REPO.is_empty() {
-        match pelo_github() {
-            Ok(o) => return Ok(o),
-            Err(x) => falhas.push(format!("GitHub: {x}")),
-        }
+        respostas.push(pelo_github().map_err(|x| format!("GitHub: {x}")));
     }
-    Err(format!("Não consegui consultar atualizações ({}).", falhas.join("; ")))
+    escolher_oferta(respostas).map_err(|falhas| format!("Não consegui consultar atualizações ({}).", falhas.join("; ")))
 }
 
 fn texto_de(url: &str, limite: u64) -> Result<String, String> {

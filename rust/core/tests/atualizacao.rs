@@ -79,3 +79,19 @@ fn partes_de_urls() {
     assert_eq!(partes_da_url("https:///x"), None);
     assert_eq!(partes_da_url("https://h.com:abc/"), None);
 }
+
+#[test]
+fn site_sem_novidade_nao_esconde_a_release_do_github() {
+    let sem = Oferta { versao_atual: "0.27.0".into(), mensagem: "do site".into(), ..Oferta::default() };
+    let nova = Oferta { nova: true, versao: "0.28.0".into(), versao_atual: "0.27.0".into(), ..Oferta::default() };
+    // Site responde "nada novo", GitHub tem a 0.28.0: vale o GitHub.
+    let r = escolher_oferta(vec![Ok(sem.clone()), Ok(nova.clone())]).unwrap();
+    assert!(r.nova && r.versao == "0.28.0");
+    // Site novo vence, mesmo com o GitHub falhando.
+    assert_eq!(escolher_oferta(vec![Ok(nova.clone()), Err("GitHub: fora do ar".into())]).unwrap().versao, "0.28.0");
+    // Nada novo em lugar nenhum: fica a primeira resposta (com o recado do site); uma falha não vira erro.
+    let r = escolher_oferta(vec![Ok(sem), Err("GitHub: sem Release".into())]).unwrap();
+    assert!(!r.nova && r.mensagem == "do site");
+    // Tudo falhou: devolve os motivos.
+    assert_eq!(escolher_oferta(vec![Err("a".into()), Err("b".into())]).unwrap_err(), ["a", "b"]);
+}

@@ -2,6 +2,9 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.33.1
+- Rotinas: o "durante:" de cada espera virou um botão único ("loja, plantar ▾", "nenhum" ou "3 scripts") que abre uma lista com caixas de marcar; a lista continua aberta enquanto você marca e fecha com Esc ou clicando fora. O formato salvo não mudou.
+
 ## 0.33.0
 - Publicação sem Python: novo programa de bastidores `xtask` (em `rust/xtask`, não vai dentro do Autoclick) que gera a chave, confere a tag e monta a Release (zip, .exe, assinaturas, SHA256SUMS, `manifesto-rust.json` e notas). O fluxo `publicar-rust` passou a usá-lo e não instala mais o Python.
 - A assinatura Ed25519 agora também existe no núcleo em Rust (testada com os vetores oficiais do RFC 8032). A saída é idêntica à dos scripts Python (assinaturas, manifesto e notas) e o verificador em Python aceita a assinatura do Rust.

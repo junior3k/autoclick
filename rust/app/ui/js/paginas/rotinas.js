@@ -20,6 +20,7 @@ export async function montar(raiz) {
   const scripts = (await api.scripts()).map((s) => s.nome);
   let sel = rot.itens.length ? 0 : -1;
   let menu = null;
+  let menuDur = null; // índice da espera cuja lista "durante" está aberta
   let previa = [];
   let problemas = [];
   let timer = null;
@@ -55,6 +56,11 @@ export async function montar(raiz) {
     return h("b", {}, `espera o botão [${it.botao ?? "?"}]`);
   }
 
+  function resumoDurante(lista) {
+    if (lista.length === 0) return "nenhum";
+    return lista.length <= 2 ? lista.join(", ") : `${lista.length} scripts`;
+  }
+
   function celulaQuando(it, i) {
     if (it.tipo === "script") {
       return h("span", { class: "quando" },
@@ -67,11 +73,18 @@ export async function montar(raiz) {
         h("input", { class: "campo peq", type: "number", min: 1, value: it.segundos ?? 0, "aria-label": `Segundos do item ${i + 1}`, disabled: !parado(),
           onchange: (e) => mudar(() => { it.segundos = num(e.target.value, 1, 60); }) }), "s",
         h("span", { class: "mudo" }, "durante:"),
-        outros.map((n) => h("label", { class: "chip" },
-          h("input", { type: "checkbox", checked: (it.durante ?? []).includes(n), disabled: !parado(),
-            onchange: (e) => mudar(() => {
-              const s = new Set(it.durante ?? []); e.target.checked ? s.add(n) : s.delete(n); it.durante = [...s];
-            }) }), n)));
+        h("span", { class: "dur", onclick: (e) => e.stopPropagation() },
+          h("button", { class: "btn peq", type: "button", "aria-haspopup": "true", "aria-expanded": menuDur === i, disabled: !parado(),
+            "aria-label": `Scripts durante a espera do item ${i + 1}`,
+            onclick: () => { menuDur = menuDur === i ? null : i; menu = null; sel = i; desenhar(); } }, `${resumoDurante(it.durante ?? [])}  ▾`),
+          menuDur === i && h("div", { class: "menu dur-menu", role: "group", "aria-label": "Scripts durante a espera" },
+            outros.length === 0 ? h("div", { class: "mudo", style: "padding:8px 12px" }, "Nenhum script ainda.") :
+            outros.map((n) => h("label", { class: "dur-item" },
+              h("input", { type: "checkbox", checked: (it.durante ?? []).includes(n), disabled: !parado(),
+                onchange: (e) => mudar(() => {
+                  const s = new Set(it.durante ?? []); e.target.checked ? s.add(n) : s.delete(n); it.durante = [...s];
+                  desenhar();
+                }) }), n)))));
     }
     return h("span", { class: "mudo" }, `até ${it.timeout ?? 60} s · ${it.ate === "sumir" ? "sumir" : "aparecer"}`);
   }
@@ -125,7 +138,8 @@ export async function montar(raiz) {
     raiz.replaceChildren(pg);
   }
 
-  document.addEventListener("click", () => { if (menu !== null) { menu = null; desenhar(); } });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && (menu !== null || menuDur !== null)) { menu = null; menuDur = null; desenhar(); } });
+  document.addEventListener("click", () => { if (menu !== null || menuDur !== null) { menu = null; menuDur = null; desenhar(); } });
   aoMudar(desenhar);
   problemas = (await api.rotinaSalvar(rot)) ?? [];
   previa = await api.rotinaSimular(rot);

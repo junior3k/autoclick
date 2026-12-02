@@ -89,7 +89,9 @@ pub async fn ferr_capturar(app: AppHandle, e: State<'_, Estado>, atraso: Option<
     Ok(resposta)
 }
 
-fn foto_atual() -> Result<(png::Img, (i64, i64), Option<Regiao>), String> {
+type FotoAtual = (png::Img, (i64, i64), Option<Regiao>);
+
+fn foto_atual() -> Result<FotoAtual, String> {
     let f = FOTO.lock().map_err(|_| "erro interno".to_string())?;
     f.as_ref().map(|f| (f.img.clone(), f.origem, f.janela)).ok_or_else(|| "Tire a foto primeiro.".to_string())
 }
@@ -97,6 +99,7 @@ fn foto_atual() -> Result<(png::Img, (i64, i64), Option<Regiao>), String> {
 /// Salva o retângulo escolhido como `<nome>.png` na pasta de botões do jogo e confere se ele presta.
 /// Se o arquivo já existe e `substituir` é falso, não grava e devolve `existe: true`.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn ferr_recortar(app: AppHandle, e: State<'_, Estado>, nome: String, x: i64, y: i64, w: i64, h: i64, substituir: bool) -> Result<Value, String> {
     let nome = nome.trim().to_string();
     if !nome_valido(&nome) {

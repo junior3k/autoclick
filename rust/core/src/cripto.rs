@@ -433,6 +433,101 @@ pub fn ed25519_verificar_hex(publica_hex: &str, mensagem: &[u8], assinatura_hex:
     }
 }
 
+fn para_bytes(f: &Fe) -> [u8; 32] {
+    let mut b = [0u8; 32];
+    for (i, w) in f.iter().enumerate() {
+        b[8 * i..8 * i + 8].copy_from_slice(&w.to_le_bytes());
+    }
+    b
+}
+
+impl Curva {
+    fn comprimir(&self, p: &Ponto) -> [u8; 32] {
+        let zi = inverso(&p.z);
+        let (x, mut y) = (mult(&p.x, &zi), mult(&p.y, &zi));
+        y[3] |= (x[0] & 1) << 63;
+        para_bytes(&y)
+    }
+}
+
+/// Soma módulo Q (os dois lados já são menores que Q).
+fn soma_q(a: &Fe, b: &Fe) -> Fe {
+    let mut r: Fe = [0; 4];
+    let mut c = false;
+    for i in 0..4 {
+        let (v1, c1) = a[i].overflowing_add(b[i]);
+        let (v2, c2) = v1.overflowing_add(u64::from(c));
+        r[i] = v2;
+        c = c1 || c2;
+    }
+    if maior_igual(&r, &Q) {
+        r = sub_cru(&r, &Q);
+    }
+    r
+}
+
+/// (a · b) módulo Q; `a` e `b` já reduzidos.
+fn mult_q(a: &Fe, b: &Fe) -> Fe {
+    let mut r: Fe = [0; 4];
+    for palavra in a.iter().rev() {
+        for bit in (0..64).rev() {
+            r = soma_q(&r, &r);
+            if (palavra >> bit) & 1 == 1 {
+                r = soma_q(&r, b);
+            }
+        }
+    }
+    r
+}
+
+/// (segredo `a` já "preso" como manda o RFC 8032, prefixo de 32 bytes) a partir da semente de 32 bytes.
+fn expandir(semente: &[u8]) -> (Fe, [u8; 32]) {
+    let h = sha512(semente);
+    let mut a = de_bytes(&h[..32]);
+    a[0] &= !7;
+    a[3] = (a[3] & 0x3fff_ffff_ffff_ffff) | 0x4000_0000_0000_0000;
+    let mut prefixo = [0u8; 32];
+    prefixo.copy_from_slice(&h[32..]);
+    (a, prefixo)
+}
+
+/// Chave pública (32 bytes) da chave privada (semente de 32 bytes). Só para quem publica versões:
+/// o programa dos usuários apenas verifica.
+pub fn ed25519_chave_publica(semente: &[u8]) -> Option<[u8; 32]> {
+    if semente.len() != 32 {
+        return None;
+    }
+    let c = Curva::nova();
+    let (a, _) = expandir(semente);
+    Some(c.comprimir(&c.multiplicar(&a, &c.g)))
+}
+
+/// Assina `mensagem` (RFC 8032). `None` se a semente não tem 32 bytes.
+pub fn ed25519_assinar(semente: &[u8], mensagem: &[u8]) -> Option<[u8; 64]> {
+    if semente.len() != 32 {
+        return None;
+    }
+    let c = Curva::nova();
+    let (a, prefixo) = expandir(semente);
+    let publica = c.comprimir(&c.multiplicar(&a, &c.g));
+    let mut e1 = prefixo.to_vec();
+    e1.extend(mensagem);
+    let r = hash_mod_q(&sha512(&e1));
+    let grande_r = c.comprimir(&c.multiplicar(&r, &c.g));
+    let mut e2 = grande_r.to_vec();
+    e2.extend(publica);
+    e2.extend(mensagem);
+    let h = hash_mod_q(&sha512(&e2));
+    let mut a_bytes = [0u8; 64];
+    a_bytes[..32].copy_from_slice(&para_bytes(&a));
+    let a_q = hash_mod_q(&a_bytes);
+    let s = soma_q(&r, &mult_q(&h, &a_q));
+    let mut saida = [0u8; 64];
+    saida[..32].copy_from_slice(&grande_r);
+    saida[32..].copy_from_slice(&para_bytes(&s));
+    Some(saida)
+}
+
 #[cfg(test)]
 mod testes_internos {
     use super::*;
@@ -445,6 +540,23 @@ mod testes_internos {
         assert_eq!(mult(&raiz, &raiz), subtrai(&P, &[1, 0, 0, 0]), "raiz de -1 ao quadrado é -1");
         assert_eq!(soma(&subtrai(&P, &[1, 0, 0, 0]), &[1, 0, 0, 0]), [0; 4]);
         assert_eq!(subtrai(&[0; 4], &[1, 0, 0, 0]), subtrai(&P, &[1, 0, 0, 0]));
+    }
+
+    #[test]
+    fn assinatura_bate_com_os_vetores_do_rfc_8032() {
+        let casos = [
+            ("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60", "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a", "", "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b"),
+            ("4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb", "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c", "72", "92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c387b2eaeb4302aeeb00d291612bb0c00"),
+        ];
+        for (semente, publica, msg, assin) in casos {
+            let semente = de_hex(semente).unwrap();
+            let msg = de_hex(msg).unwrap();
+            assert_eq!(hex(&ed25519_chave_publica(&semente).unwrap()), publica);
+            let a = ed25519_assinar(&semente, &msg).unwrap();
+            assert_eq!(hex(&a), assin);
+            assert!(ed25519_verificar_hex(publica, &msg, assin));
+        }
+        assert!(ed25519_assinar(&[1, 2, 3], b"x").is_none());
     }
 
     #[test]

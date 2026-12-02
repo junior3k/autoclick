@@ -115,3 +115,7 @@ Botões › Mais › "Testar texto (OCR)…" chama `visao_texto(textos)`: captur
 ## 20. Mapa de regras e Diagnóstico (0.32.0)
 - `ferr_mapa(atraso?)` → `{largura, altura, origem, vista_largura, vista_altura, imagem, achados:[{nome,x,y,w,h,certeza,acao,auto}], destinos:[{nome, visivel, de?, x?, y?, motivo?}]}`. Coordenadas em pixels da foto real; a página desenha caixas, setas e rótulos num canvas.
 - `ferr_diagnostico()` → `{linhas:[{nivel:"ok"|"aviso"|"erro", texto}], arquivo}`; grava `diagnostico.txt` na pasta do programa.
+
+## 21. Publicação em Rust (0.33.0)
+- `rust/xtask` (não faz parte do programa): `gerar-chave [--escrever] [--url U]`, `conferir-tag --tag vX.Y.Z`, `montar-release --tag vX.Y.Z --exe CAMINHO [--saida PASTA] [--repo USUARIO/REPO]`. A chave privada vem de `AC_CHAVE_PRIVADA`. A lógica pura está em `core/src/lancamento.rs` e a assinatura Ed25519 em `core/src/cripto.rs` (`ed25519_chave_publica`, `ed25519_assinar`).
+- `gerar-chave --escrever` ainda grava `autoclick/chave_publica.py` e `servidor_padrao.py`: o `build.rs` do app lê esses arquivos.

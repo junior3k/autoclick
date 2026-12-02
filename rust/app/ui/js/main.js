@@ -7,7 +7,7 @@ import { h } from "./util.js";
 const PAGINAS = {
   gravar: { titulo: "Gravar", modulo: () => import("./paginas/gravar.js") },
   rotinas: { titulo: "Rotinas", modulo: () => import("./paginas/rotinas.js") },
-  automatico: { titulo: "Automático" },
+  automatico: { titulo: "Automático", modulo: () => import("./paginas/automatico.js") },
   botoes: { titulo: "Botões", modulo: () => import("./paginas/botoes.js") },
   historico: { titulo: "Histórico", modulo: () => import("./paginas/historico.js") },
   config: { titulo: "Configurações", modulo: () => import("./paginas/config.js") },

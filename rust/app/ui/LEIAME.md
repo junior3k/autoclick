@@ -88,3 +88,10 @@ Botões › Mais › "Testar visão…" chama `visao_testar`: captura a janela d
 
 ## 15. Testar texto (0.27.0)
 Botões › Mais › "Testar texto (OCR)…" chama `visao_texto(textos)`: captura a janela, lê com `autoclick_win::ocr::ler_linhas` (Windows.Media.Ocr, duas passadas: normal e invertida, ampliando 2×) e procura com `core::texto::procurar`. Devolve a foto com caixas verdes, os achados, os não achados e as palavras lidas.
+
+## 16. Automático (0.28.0)
+- `auto_iniciar` → liga o laço do modo Automático numa thread (mesma fase "reproduzindo": Pausar/Parar/F8/F9 valem). Lê do `autoclick_gui.json`: `modo_auto` (`imagem`|`texto`|`auto`), `confianca`, `intervalo`, `cooldown`, `variacao`, `escala`, `palavras`, `max_cliques`, `duracao_auto`, `janela_max`, `inatividade`, `ao_travar`, `log`, `janela`; regras e `_fluxo` do `botoes.json` do jogo (somadas às do geral).
+- `auto_previsualizar` → uma foto, sem clicar: `{origem, modo, largura, altura, ms, escala, achados:[{nome, confianca, x, y, acao, escala}], imagem}`.
+- Eventos do `motor` (ouvidos por `estado.js` › `aoAuto`, sem mexer no console): `auto_status` (~1/s: `segundos, partida, acoes, ultimo, etapa, escala, avisos`), `auto_previa` (~1/s, foto de 640 px com os achados em verde) e `auto_fim` (`motivo, acoes, partidas, cliques, arrastos, falhas, avisos`).
+- A página `paginas/automatico.js` guarda o layout (`simples`|`completo`) em `localStorage`; cada controle grava na hora com `config_definir`.
+- Núcleo: `core/condicoes.rs`, `core/varredura.rs` (trait `Cenario`, testado com um cenário falso em `core/tests/varredura.rs`) e `win/auto.rs` (captura GDI, OCR, mouse real).

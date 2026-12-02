@@ -8,7 +8,12 @@ export function avisar() { ouvintes.forEach((f) => f(estado)); }
 const ouvintesMouse = new Set();
 export function aoMouse(f) { ouvintesMouse.add(f); return () => ouvintesMouse.delete(f); }
 
+// Andamento do modo Automático (status, foto ao vivo, fim): chega ~1 vez por segundo e não mexe no console.
+const ouvintesAuto = new Set();
+export function aoAuto(f) { ouvintesAuto.add(f); return () => ouvintesAuto.delete(f); }
+
 export function aplicar(ev) {
+  if (typeof ev.tipo === "string" && ev.tipo.startsWith("auto_")) { ouvintesAuto.forEach((f) => f(ev)); return; }
   // O mouse chega ~15 vezes por segundo: só atualiza os números, sem redesenhar páginas.
   if (ev.tipo === "mouse") { ouvintesMouse.forEach((f) => f(ev.x, ev.y)); return; }
   if (ev.tipo === "estado") estado.atual = ev.estado;

@@ -1,5 +1,12 @@
 // Dados de exemplo para ver e testar a interface fora do app.
 // Imita o motor: gravar, reproduzir, parar, renomear, duplicar, apagar.
+function pngMock(cor, w = 640, h = 360) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const x = c.getContext("2d"); x.fillStyle = cor; x.fillRect(0, 0, w, h);
+  x.strokeStyle = "#00dc00"; x.lineWidth = 2; x.strokeRect(w * 0.45, h * 0.5, w * 0.1, h * 0.07);
+  return c.toDataURL();
+}
+
 export function criarMock() {
   let scripts = [
     { nome: "coleta", eventos: 47, segundos: 38 },
@@ -160,6 +167,21 @@ export function criarMock() {
     pronto() { return pronto(null); },
     novidades() { return pronto(location.search.includes("novidades") ? { versao: "0.25.1", notas: "- Atualização do programa dentro dele\n- Botão Voltar à versão anterior" } : null); },
     ...botoesMock(),
+    autoIniciar() {
+      estado("reproduzindo"); log("▶ Automático (imagem) ligado.");
+      let seg = 0, acoes = 0;
+      clearInterval(timer);
+      timer = setInterval(() => {
+        seg++; if (seg % 3 === 0) acoes++;
+        emitir({ tipo: "auto_status", segundos: seg, partida: 1 + Math.floor(seg / 20), acoes, ultimo: acoes ? "clique em maximo" : "-", etapa: "fase1", escala: 0.85, avisos: 0 });
+        emitir({ tipo: "auto_previa", imagem: pngMock("#2b3a55"), largura: 1280, altura: 720, achados: ["maximo", "proxima"] });
+      }, 1000);
+      return pronto();
+    },
+    autoPrevisualizar() {
+      return new Promise((ok) => setTimeout(() => ok({ origem: "janela do jogo", modo: "imagem", largura: 1280, altura: 720, ms: 140, escala: 0.85, imagem: pngMock("#2b3a55", 900, 506),
+        achados: [{ nome: "maximo", confianca: 0.93, x: 640, y: 400, acao: "clicar", escala: 0.85 }, { nome: "proxima", confianca: 0.88, x: 900, y: 610, acao: "clicar", escala: 0.85 }] }), 400));
+    },
     somOuvir(evento) { console.log("som:", evento); return pronto(null); },
     somArquivo() { return pronto("C:\\Sons\\meu_aviso.wav"); },
     configDefinir(chave, valor) {

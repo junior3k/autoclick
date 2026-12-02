@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use tauri::State;
 
 /// Contorno de 2 px de uma caixa na imagem.
-fn caixa(img: &mut png::Img, x: i64, y: i64, w: i64, h: i64, cor: [u8; 3]) {
+pub(crate) fn caixa(img: &mut png::Img, x: i64, y: i64, w: i64, h: i64, cor: [u8; 3]) {
     let (iw, ih) = (img.w as i64, img.h as i64);
     for t in 0..2 {
         for i in 0..w {
@@ -30,7 +30,7 @@ fn caixa(img: &mut png::Img, x: i64, y: i64, w: i64, h: i64, cor: [u8; 3]) {
 }
 
 /// Reduz para caber na tela de visualização (vizinho mais próximo; só para mostrar).
-fn encolher(img: &png::Img, largura: usize) -> png::Img {
+pub(crate) fn encolher(img: &png::Img, largura: usize) -> png::Img {
     if img.w <= largura {
         return img.clone();
     }

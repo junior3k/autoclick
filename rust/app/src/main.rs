@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod atualizador;
+mod pag_auto;
 mod bandeja;
 mod comandos;
 mod pag_botoes;
@@ -42,6 +43,8 @@ fn main() {
             pag_botoes::botoes_validar,
             pag_botoes::botoes_fluxo_salvar,
             pag_botoes::botoes_abrir_pasta,
+            pag_auto::auto_iniciar,
+            pag_auto::auto_previsualizar,
             pag_visao::visao_testar,
             pag_visao::visao_texto,
             comandos::historico_obter,

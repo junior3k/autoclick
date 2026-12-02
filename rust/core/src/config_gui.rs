@@ -44,6 +44,21 @@ fn tipo_de(chave: &str) -> Option<Tipo> {
         "atraso" => Tipo::Inteiro(0, 60),
         "velocidade" => Tipo::Real(0.1, 5.0),
         "pausa_loop" => Tipo::Real(0.0, 3600.0),
+        // Página Automático.
+        "modo_auto" => Tipo::Opcoes(&["imagem", "texto", "auto"]),
+        "confianca" => Tipo::Real(0.3, 1.0),
+        "intervalo" => Tipo::Real(0.1, 60.0),
+        "cooldown" => Tipo::Real(0.0, 3600.0),
+        "variacao" => Tipo::Real(0.0, 0.9),
+        "escala" => Tipo::Texto(30),
+        "palavras" => Tipo::Texto(500),
+        "max_cliques" => Tipo::Inteiro(0, 1_000_000),
+        "duracao_auto" => Tipo::Real(0.0, 604_800.0),
+        "janela_max" => Tipo::Real(0.0, 86_400.0),
+        "inatividade" => Tipo::Real(0.0, 604_800.0),
+        "tela_parada" => Tipo::Real(0.0, 86_400.0),
+        "ao_travar" => Tipo::Opcoes(&["avisar", "parar"]),
+        "log" | "relatorio" => Tipo::Texto(500),
         _ => return None,
     })
 }

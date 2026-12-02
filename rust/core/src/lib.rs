@@ -6,6 +6,7 @@
 
 pub mod atalho;
 pub mod botoes;
+pub mod condicoes;
 pub mod historico;
 pub mod png;
 pub mod texto;
@@ -22,4 +23,5 @@ pub mod rotina_exec;
 pub mod pastas;
 pub mod scripts;
 pub mod som;
+pub mod varredura;
 pub mod rotina;

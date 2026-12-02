@@ -113,7 +113,7 @@ table.sessoes{width:100%;border-collapse:collapse;font-size:13px}
 .barra-prog{height:6px;border-radius:3px;background:var(--botao);overflow:hidden;width:260px}
 .barra-prog>i{display:block;height:100%;width:0;background:var(--destaque,#4c8bf5);transition:width .15s}
 .modal-fundo{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:50}
-.modal{background:var(--painel,#1f2330);color:var(--texto);border-radius:10px;padding:20px 22px;max-width:420px;width:calc(100% - 32px);box-shadow:0 12px 40px rgba(0,0,0,.4)}
+.modal{background:var(--cartao);color:var(--texto);border-radius:10px;padding:20px 22px;max-width:420px;width:calc(100% - 32px);max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;box-shadow:0 12px 40px rgba(0,0,0,.4)}
 .modal h2{margin:0 0 10px;font-size:16px;font-weight:600}
 .modal ul{margin:0 0 14px;padding-left:18px;font-size:13px;line-height:1.5}
 .modal-fim{display:flex;justify-content:flex-end}
@@ -178,8 +178,11 @@ select.campo.largo{width:260px}
 .blista{position:sticky;top:0}
 
 /* Testar visão */
-.modal.visao{max-width:960px}
-.visao-img{display:block;width:100%;height:auto;border:1px solid var(--borda);border-radius:6px;margin:8px 0 12px}
+.modal.visao{max-width:960px;display:flex;flex-direction:column;overflow:hidden}
+.modal.visao>h2,.modal.visao>input.campo,.modal.visao>.modal-fim{flex:none}
+.modal.visao>.modal-fim{padding-top:10px}
+.visao-corpo{flex:1 1 auto;min-height:0;overflow:auto;padding-right:2px}
+.visao-img{display:block;width:100%;height:auto;max-height:42vh;object-fit:contain;background:var(--campo);border:1px solid var(--borda);border-radius:6px;margin:8px 0 12px}
 .modal .problemas li.ok{color:var(--ok)}
 .modal.visao input.campo{width:100%;box-sizing:border-box;margin:0 0 8px;padding:8px 10px;background:var(--campo);color:var(--texto);border:1px solid var(--borda);border-radius:6px}
 .modal.visao details{margin:8px 0}

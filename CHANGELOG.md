@@ -2,6 +2,10 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.28.1
+- Correção da atualização do programa: quando o site respondia "você já está na versão mais recente" (certo para o site), o programa nem olhava a Release do GitHub e nunca achava versões novas publicadas só lá. Agora consulta o site e o GitHub e oferece a mais nova.
+- Quem está na 0.27.0 ou 0.28.0 precisa instalar esta versão uma vez à mão (baixando o programa da Release do GitHub); daí em diante a atualização automática funciona.
+
 ## 0.28.0
 - Página Automático: o programa olha a janela do jogo e clica sozinho nos botões. Três modos: Imagem (procura os PNG da página Botões), Texto (OCR) e Automático (OCR). Layout simples por padrão (modo, varredura, "Mais opções", Pré-visualizar, Iniciar, painel Partidas) e botão para o layout completo (acrescenta variação dos tempos, tamanho dos botões, limites de parada, segurança/registro e a visão ao vivo).
 - Segue as regras da página Botões: vezes por partida, intervalo, requer / ignorar se, etapas do jogo, escolher um entre vários, arrastar com destino (fixo, fração da janela ou âncora) e confirmação de que o botão ficou cinza, marcador de início de partida, telas de erro (avisar, parar ou reconectar com limite de tentativas).

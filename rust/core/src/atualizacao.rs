@@ -90,6 +90,25 @@ fn texto(v: &Value, k: &str) -> Option<String> {
     }
 }
 
+/// Junta as respostas das fontes de atualização (na ordem de preferência: site, GitHub). A primeira que
+/// traz versão nova vence; se nenhuma traz, vale a primeira resposta válida ("já está na mais recente");
+/// se todas falharam, devolve as falhas. Antes, uma resposta válida do site SEM versão nova encerrava a
+/// consulta e o GitHub nunca era perguntado.
+pub fn escolher_oferta(respostas: Vec<Result<Oferta, String>>) -> Result<Oferta, Vec<String>> {
+    let mut sem_novidade: Option<Oferta> = None;
+    let mut falhas = Vec::new();
+    for r in respostas {
+        match r {
+            Ok(o) if o.nova => return Ok(o),
+            Ok(o) => {
+                sem_novidade.get_or_insert(o);
+            }
+            Err(x) => falhas.push(x),
+        }
+    }
+    sem_novidade.ok_or(falhas)
+}
+
 /// Lê o manifesto e diz se há versão nova. A assinatura é conferida AQUI; se não bater, é erro e nada
 /// é oferecido. `chave_hex` vazia (programa sem a chave embutida) também é erro, mas só quando há versão nova.
 pub fn avaliar(manifesto: &str, versao_atual: &str, chave_hex: &str, servidor: &str) -> Result<Oferta, String> {

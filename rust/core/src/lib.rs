@@ -12,6 +12,7 @@ pub mod png;
 pub mod texto;
 pub mod visao;
 pub mod jogos;
+pub mod lancamento;
 pub mod atualizacao;
 pub mod config_gui;
 pub mod cripto;

@@ -337,7 +337,7 @@ pub fn ler(dados: &[u8]) -> Result<Img, String> {
 // --------------------------------------------------------------------------- //
 // escrita (sem compressão: serve para miniaturas e capturas mostradas na tela)
 // --------------------------------------------------------------------------- //
-fn crc32(dados: &[u8]) -> u32 {
+pub(crate) fn crc32(dados: &[u8]) -> u32 {
     let mut c = 0xFFFF_FFFFu32;
     for &b in dados {
         c ^= u32::from(b);

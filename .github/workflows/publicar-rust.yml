@@ -12,8 +12,6 @@ permissions:
 concurrency:
   group: publicar-rust
   cancel-in-progress: false
-env:
-  PYTHONUTF8: "1"
 jobs:
   publicar:
     runs-on: windows-latest
@@ -22,19 +20,17 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.13"
-      - name: Confere a tag e a chave
-        env:
-          AC_CHAVE_PRIVADA: ${{ secrets.AC_CHAVE_PRIVADA }}
-        run: |
-          python tools/montar_release_rust.py --tag "$GITHUB_REF_NAME" --so-conferir-tag
-          if [ -z "$AC_CHAVE_PRIVADA" ]; then echo "::error::falta o segredo AC_CHAVE_PRIVADA (Settings > Secrets and variables > Actions)"; exit 1; fi
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
+      - name: Confere a tag e a chave
+        working-directory: rust
+        env:
+          AC_CHAVE_PRIVADA: ${{ secrets.AC_CHAVE_PRIVADA }}
+        run: |
+          cargo run -q -p xtask -- conferir-tag --tag "$GITHUB_REF_NAME"
+          if [ -z "$AC_CHAVE_PRIVADA" ]; then echo "::error::falta o segredo AC_CHAVE_PRIVADA (Settings > Secrets and variables > Actions)"; exit 1; fi
       - name: Testes
         working-directory: rust
         run: cargo test --workspace
@@ -47,7 +43,7 @@ jobs:
         id: montar
         env:
           AC_CHAVE_PRIVADA: ${{ secrets.AC_CHAVE_PRIVADA }}
-        run: python tools/montar_release_rust.py --tag "$GITHUB_REF_NAME" --exe rust/target/release/autoclick-app.exe --saida _release_rust
+        run: cargo run -q --manifest-path rust/Cargo.toml -p xtask -- montar-release --tag "$GITHUB_REF_NAME" --exe rust/target/release/autoclick-app.exe --saida _release_rust
       - name: Cria a Release (pré-lançamento)
         env:
           GH_TOKEN: ${{ github.token }}

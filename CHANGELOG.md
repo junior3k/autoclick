@@ -2,6 +2,13 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.33.0
+- Publicação sem Python: novo programa de bastidores `xtask` (em `rust/xtask`, não vai dentro do Autoclick) que gera a chave, confere a tag e monta a Release (zip, .exe, assinaturas, SHA256SUMS, `manifesto-rust.json` e notas). O fluxo `publicar-rust` passou a usá-lo e não instala mais o Python.
+- A assinatura Ed25519 agora também existe no núcleo em Rust (testada com os vetores oficiais do RFC 8032). A saída é idêntica à dos scripts Python (assinaturas, manifesto e notas) e o verificador em Python aceita a assinatura do Rust.
+- Os scripts Python de release continuam no repositório (o Python ainda existe); só o fluxo do Rust deixou de depender deles.
+- Uso (só quem publica): `cargo run -p xtask -- gerar-chave [--escrever --url https://ac.cabro.me]`, `conferir-tag --tag vX.Y.Z`, `montar-release --tag vX.Y.Z --exe ... --saida ...`.
+- O zip da Release agora é montado sem compressão (o .exe puro continua sendo o que o atualizador baixa).
+
 ## 0.32.0
 - Jogos e ferramentas › Ferramentas ganha **Mapa de regras** e **Diagnóstico**.
 - Mapa de regras: tira a foto do jogo e mostra, numa janela, a caixa de cada botão reconhecido (cor pela ação: clicar, arrastar, início, âncora, marcador), com setas até o destino dos arrastos; destinos que não dá para calcular aparecem com o motivo.

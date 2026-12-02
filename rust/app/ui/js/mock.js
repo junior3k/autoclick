@@ -59,10 +59,25 @@ export function criarMock() {
     return ev.map(([s, x]) => [s, x]);
   };
 
+  // Jogos (prévia no navegador): lista na memória.
+  const jogosMock = [
+    { slug: "geral", nome: "Roblox (geral)", ids: [], assinatura: [], botoes: null, geral: true, opcoes: 0 },
+    { slug: "caramel", nome: "Caramel", ids: ["123456", "789012"], assinatura: ["logo_caramel"], botoes: 12, geral: false, opcoes: 3 },
+    { slug: "blox-fruits", nome: "Blox Fruits", ids: [], assinatura: [], botoes: 3, geral: false, opcoes: 0 },
+  ];
+  let atualMock = "caramel";
+  const listaJogos = () => ({ atual: atualMock, nome_atual: jogosMock.find((j) => j.slug === atualMock).nome, jogos: structuredClone(jogosMock), detectar_jogo: !!cfg.detectar_jogo });
+  const trocarJogo = (slug) => {
+    if (!jogosMock.some((j) => j.slug === slug)) return Promise.reject(new Error("Esse jogo não existe."));
+    atualMock = slug; const nome = jogosMock.find((j) => j.slug === slug).nome;
+    log(`🎮 Jogo: ${nome}`); emitir({ tipo: "jogo", nome });
+    return pronto(listaJogos());
+  };
+
   return {
     mock: true,
     scripts: () => pronto(scripts.map((s) => ({ ...s }))),
-    jogo: () => pronto({ nome: "Caramel" }),
+    jogo: () => pronto({ nome: jogosMock.find((j) => j.slug === atualMock).nome }),
     versao: () => pronto("0.16.0 (prévia)"),
     atalhos: () => pronto({ pausar: cfg.atalho_pausar ?? "F8", parar: cfg.atalho_parar ?? "F9", gravar: cfg.atalho_gravar ?? "F10", reproduzir: cfg.atalho_reproduzir ?? "F11" }),
     gravar(nome) {
@@ -188,6 +203,34 @@ export function criarMock() {
       return new Promise((ok) => setTimeout(() => ok({ origem: "janela do jogo", modo: "imagem", largura: 1280, altura: 720, ms: 140, escala: 0.85, imagem: pngMock("#2b3a55", 900, 506),
         achados: [{ nome: "maximo", confianca: 0.93, x: 640, y: 400, acao: "clicar", escala: 0.85 }, { nome: "proxima", confianca: 0.88, x: 900, y: 610, acao: "clicar", escala: 0.85 }] }), 400));
     },
+    jogosListar: () => pronto(listaJogos()),
+    jogosUsar: (slug) => trocarJogo(slug),
+    jogosNovo(nome, ids) {
+      const slug = nome.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "jogo";
+      jogosMock.push({ slug, nome, ids: ids ?? [], assinatura: [], botoes: 0, geral: false, opcoes: 0 });
+      return trocarJogo(slug);
+    },
+    jogosApagar(slug) {
+      if (slug === "geral") return Promise.reject(new Error("O Roblox (geral) não pode ser apagado."));
+      if (slug === atualMock) atualMock = "geral";
+      jogosMock.splice(jogosMock.findIndex((j) => j.slug === slug), 1);
+      emitir({ tipo: "jogo", nome: jogosMock.find((j) => j.slug === atualMock).nome });
+      return pronto(listaJogos());
+    },
+    jogosOpcoesSalvar() { log("✔ Opções guardadas no jogo em uso."); return pronto(null); },
+    jogosIdsSalvar(slug, ids, assinatura) {
+      const j = jogosMock.find((x) => x.slug === slug);
+      j.ids = ids.split(/[,;]/).map((x) => x.trim()).filter(Boolean); j.assinatura = assinatura.split(/[,;]/).map((x) => x.trim()).filter(Boolean);
+      return pronto(listaJogos());
+    },
+    jogosDetectarLogs: () => pronto({ mensagem: "Os logs mostram o id 555555, que nenhum jogo cadastrado tem. Use “Cadastrar o jogo detectado”.", lista: listaJogos() }),
+    jogosDetectarTela: () => pronto({ mensagem: "Nenhum jogo cadastrado foi reconhecido pela tela (ponha PNGs da pasta do jogo na “assinatura”).", lista: listaJogos() }),
+    jogosNomeSugerido: () => new Promise((ok) => setTimeout(() => ok({ ids: ["555555", "999000"], nome: "Meu jogo novo" }), 500)),
+    jogosPistas: () => pronto({ arquivo: "C:\\Autoclick\\pistas_roblox.txt", resumo: "Ids encontrados: 555555" }),
+    jogosEstatisticas: () => pronto({ linhas: [
+      { jogo: "caramel", nome: "Caramel", sessoes: 14, segundos: 18240, voltas: 96, acoes: 410, voltas_hora: 18.9, seg_por_volta: 190 },
+      { jogo: "geral", nome: "Roblox (geral)", sessoes: 3, segundos: 900, voltas: 0, acoes: 22, voltas_hora: 0, seg_por_volta: 0 }], top: [["maximo", 210], ["proxima", 120]] }),
+    jogosExportar: () => pronto("C:\\estatisticas.csv"),
     somOuvir(evento) { console.log("som:", evento); return pronto(null); },
     somArquivo() { return pronto("C:\\Sons\\meu_aviso.wav"); },
     configDefinir(chave, valor) {

@@ -2,6 +2,15 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.30.0
+- Nova página "Jogos e ferramentas" (aba Jogos; a aba Ferramentas chega na próxima versão). Layout simples por padrão e botão para o completo.
+- Seus jogos: lista com os ids e o número de botões; Usar este jogo, Novo jogo… e Apagar. Trocar de jogo muda a pasta usada pelas páginas Gravar, Botões e Automático e aplica as opções guardadas no jogo. O jogo em uso fica lembrado ao reabrir (campo "jogo" do autoclick_gui.json, o mesmo do Python). Só troca com o programa parado.
+- Apagar um jogo move a pasta para jogos/_apagados (não some de vez; o Python apagava na hora).
+- O seletor "Jogo" do topo agora lista os jogos e também troca o jogo.
+- Layout completo: Reconhecer o jogo — ids e assinatura visual (PNGs que só existem naquele jogo), "Detectar pelos logs" do Roblox, "Detectar pela tela", "Cadastrar o jogo detectado" (pergunta o nome ao Roblox pela internet; se não conseguir, você digita), "Coletar pistas dos logs" (salva pistas_roblox.txt só com as linhas úteis) e "Trocar de jogo sozinho pelos logs" (confere a cada 10 s, só com o programa parado). "Salvar minhas opções neste jogo" guarda intervalo, variação, rigor, som…
+- Estatísticas por jogo (sessões, tempo ativo, voltas, voltas por hora, segundos por volta, cliques por botão) e Exportar CSV.
+- Diferenças em relação ao Python: "Detectar pela tela" usa o motor de visão do Rust (a assinatura precisa de PNGs na pasta de botões do jogo); opções do jogo que a versão em Rust ainda não tem (repetição, voltas) ficam guardadas mas não são aplicadas.
+
 ## 0.29.1
 - Atualização do programa: quando o site diz "nada novo" mas a consulta ao GitHub falha (sem rede, assinatura que não confere, Release sem o manifesto...), o programa agora mostra esse motivo em vez de só "Você já está na versão mais recente".
 

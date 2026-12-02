@@ -441,3 +441,86 @@ pub fn csv_estatisticas(sessoes: &[Value], nomes: &HashMap<String, String>) -> S
     }
     linhas.join("\n") + "\n"
 }
+
+// ------------------------------------------------------------------------- //
+// Ajudas da página Jogos
+// ------------------------------------------------------------------------- //
+
+/// "123, 456; 789" → ["123", "456", "789"] (sem vazios nem repetidos).
+pub fn lista_de_texto(t: &str) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for x in t.replace(';', ",").split(',').map(str::trim).filter(|x| !x.is_empty()) {
+        if !out.iter().any(|o| o == x) {
+            out.push(x.to_string());
+        }
+    }
+    out
+}
+
+/// Em vez de apagar de vez, move `jogos/<slug>` para `jogos/_apagados/<slug>` (com número se já houver).
+/// O jogo "geral" não sai. Devolve onde a pasta ficou.
+pub fn mover_para_lixeira(slug: &str, raiz: &Path) -> std::io::Result<PathBuf> {
+    if slug.is_empty() || slug == GERAL || slug.starts_with('_') || slug.contains(['/', '\\']) || slug.contains("..") {
+        return Err(std::io::Error::other("esse jogo não pode ser apagado"));
+    }
+    let origem = pasta_do(slug, raiz);
+    if !origem.is_dir() {
+        return Err(std::io::Error::other("a pasta do jogo não existe"));
+    }
+    let lixo = raiz.join("_apagados");
+    fs::create_dir_all(&lixo)?;
+    let (mut destino, mut n) = (lixo.join(slug), 2);
+    while destino.exists() {
+        destino = lixo.join(format!("{slug}-{n}"));
+        n += 1;
+    }
+    fs::rename(&origem, &destino)?;
+    Ok(destino)
+}
+
+/// Endereços da API pública do Roblox (sem login), só para sugerir o nome do jogo.
+pub fn url_universo(id: &str) -> String {
+    format!("https://apis.roblox.com/universes/v1/places/{id}/universe")
+}
+pub fn url_jogos(universo: &str) -> String {
+    format!("https://games.roblox.com/v1/games?universeIds={universo}")
+}
+
+/// `{"universeId": 123}` → "123".
+pub fn universo_da_resposta(json_texto: &str) -> Option<String> {
+    let v: Value = serde_json::from_str(json_texto).ok()?;
+    match v.get("universeId")? {
+        Value::Number(n) => Some(n.to_string()),
+        Value::String(s) if !s.trim().is_empty() => Some(s.trim().to_string()),
+        _ => None,
+    }
+}
+
+/// `{"data": [{"name": "Meu jogo"}]}` → "Meu jogo".
+pub fn nome_da_resposta(json_texto: &str) -> Option<String> {
+    let v: Value = serde_json::from_str(json_texto).ok()?;
+    let n = v.get("data")?.as_array()?.first()?.get("name")?.as_str()?.trim().to_string();
+    (!n.is_empty()).then_some(n)
+}
+
+/// Reconhece o jogo pela tela. `ver(jogo)` devolve (rótulo, confiança) dos PNGs de assinatura achados;
+/// vence quem tem mais sinais e, no empate, a maior soma de confiança. Devolve (slug, nome, sinais).
+pub fn reconhecer_pela_tela(jogos: &[Jogo], mut ver: impl FnMut(&Jogo) -> Vec<(String, f64)>) -> Option<(String, String, usize)> {
+    let mut melhor: Option<(usize, f64, &Jogo)> = None;
+    for j in jogos.iter().filter(|j| !j.geral() && !j.assinatura.is_empty()) {
+        let mut vistos: Vec<(String, f64)> = vec![];
+        for (r, s) in ver(j).into_iter().filter(|(r, _)| j.assinatura.contains(r)) {
+            if !vistos.iter().any(|(v, _)| *v == r) {
+                vistos.push((r, s));
+            }
+        }
+        if vistos.is_empty() {
+            continue;
+        }
+        let cand = (vistos.len(), vistos.iter().map(|(_, s)| s).sum::<f64>(), j);
+        if melhor.as_ref().is_none_or(|m| (cand.0, cand.1) > (m.0, m.1)) {
+            melhor = Some(cand);
+        }
+    }
+    melhor.map(|(n, _, j)| (j.slug.clone(), j.nome.clone(), n))
+}

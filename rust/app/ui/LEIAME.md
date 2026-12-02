@@ -100,3 +100,10 @@ Botões › Mais › "Testar texto (OCR)…" chama `visao_texto(textos)`: captur
 - Novas chaves do `autoclick_gui.json`: `tela_parada` (segundos, 0 = desligado; segue `ao_travar`), `relatorio` (caminho; `.json` = dados, outro = texto), `notificar_windows` (bool, padrão ligado), `webhook` (URL http(s) ou `telegram:TOKEN@CHAT_ID`).
 - `auto_testar_aviso` → manda um teste pelos canais ligados e devolve `{windows, webhook}`, cada um `{usado, ok, mensagem}`.
 - Motivo de fim novo: `tela parada`. O relatório é gravado ao fim de qualquer sessão.
+
+## 18. Jogos (0.30.0)
+- `jogos_listar` → `{atual, nome_atual, jogos:[{slug,nome,ids,assinatura,botoes,geral,opcoes}], detectar_jogo}`. `jogos_usar(slug)`, `jogos_novo(nome, ids?)` (cria e usa), `jogos_apagar(slug)` (move para `jogos/_apagados`) devolvem a lista nova; só funcionam com o programa parado.
+- `jogos_ids_salvar(slug, ids, assinatura)` (textos separados por vírgula), `jogos_opcoes_salvar`, `jogos_detectar_logs` / `jogos_detectar_tela` → `{mensagem, lista}`, `jogos_nome_sugerido` → `{ids, nome?}`, `jogos_pistas`, `jogos_estatisticas` → `{linhas, top}`, `jogos_exportar` (diálogo de salvar).
+- Evento `{tipo:"jogo", nome}` quando o jogo em uso muda (inclusive pela detecção automática): o topo e a página Jogos se atualizam.
+- Chaves novas do `autoclick_gui.json`: `jogo` ("" = Roblox geral) e `detectar_jogo` (bool).
+

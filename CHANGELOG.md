@@ -2,6 +2,9 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.29.1
+- Atualização do programa: quando o site diz "nada novo" mas a consulta ao GitHub falha (sem rede, assinatura que não confere, Release sem o manifesto...), o programa agora mostra esse motivo em vez de só "Você já está na versão mais recente".
+
 ## 0.29.0
 - Automático: quatro proteções novas, todas em "Segurança e registro" (layout completo).
 - Tela parada: se a imagem do jogo não mudar pelo tempo escolhido (0 = desligado), o programa avisa; com "Ao travar: Parar", encerra. Compara quadros pequenos a cada 2 s e não conta o tempo em que você deixou em pausa.

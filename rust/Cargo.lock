@@ -84,7 +84,7 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
 name = "autoclick-app"
-version = "0.29.0"
+version = "0.29.1"
 dependencies = [
  "autoclick-core",
  "autoclick-win",
@@ -98,7 +98,7 @@ dependencies = [
 
 [[package]]
 name = "autoclick-core"
-version = "0.29.0"
+version = "0.29.1"
 dependencies = [
  "chrono",
  "indexmap 2.14.2",
@@ -110,7 +110,7 @@ dependencies = [
 
 [[package]]
 name = "autoclick-win"
-version = "0.29.0"
+version = "0.29.1"
 dependencies = [
  "autoclick-core",
  "serde_json",

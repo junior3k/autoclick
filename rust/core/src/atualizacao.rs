@@ -106,7 +106,17 @@ pub fn escolher_oferta(respostas: Vec<Result<Oferta, String>>) -> Result<Oferta,
             Err(x) => falhas.push(x),
         }
     }
-    sem_novidade.ok_or(falhas)
+    match sem_novidade {
+        // Uma fonte respondeu "nada novo" mas outra falhou: mostra a falha, para não esconder o motivo de uma versão não aparecer.
+        Some(mut o) => {
+            if !falhas.is_empty() {
+                let aviso = format!("(Atenção: não consegui consultar tudo: {}.)", falhas.join("; "));
+                o.mensagem = if o.mensagem.is_empty() { aviso } else { format!("{} {aviso}", o.mensagem) };
+            }
+            Ok(o)
+        }
+        None => Err(falhas),
+    }
 }
 
 /// Lê o manifesto e diz se há versão nova. A assinatura é conferida AQUI; se não bater, é erro e nada

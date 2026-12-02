@@ -40,17 +40,22 @@ pub struct Deteccao {
     pub palavras: Vec<String>,
 }
 
+/// Quem recebe o que o laço mostra: linhas do registro, andamento e foto ao vivo.
+pub type AoTexto = Box<dyn FnMut(&str) + Send>;
+pub type AoStatus = Box<dyn FnMut(&Status) + Send>;
+pub type AoPrevia = Box<dyn FnMut(&Img, &[Hit]) + Send>;
+
 pub struct CenarioWin {
     ctl: Arc<Controle>,
     det: Deteccao,
     t0: Instant,
-    saida: Box<dyn FnMut(&str) + Send>,
-    ao_status: Box<dyn FnMut(&Status) + Send>,
-    ao_previa: Box<dyn FnMut(&Img, &[Hit]) + Send>,
+    saida: AoTexto,
+    ao_status: AoStatus,
+    ao_previa: AoPrevia,
 }
 
 impl CenarioWin {
-    pub fn novo(ctl: Arc<Controle>, det: Deteccao, saida: Box<dyn FnMut(&str) + Send>, ao_status: Box<dyn FnMut(&Status) + Send>, ao_previa: Box<dyn FnMut(&Img, &[Hit]) + Send>) -> Self {
+    pub fn novo(ctl: Arc<Controle>, det: Deteccao, saida: AoTexto, ao_status: AoStatus, ao_previa: AoPrevia) -> Self {
         CenarioWin { ctl, det, t0: Instant::now(), saida, ao_status, ao_previa }
     }
 

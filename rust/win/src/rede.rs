@@ -96,3 +96,36 @@ pub fn baixar(url: &str, limite: u64, progresso: &mut dyn FnMut(u64, u64), cance
         Ok(dados)
     }
 }
+
+/// Envia `corpo` (JSON) por POST e devolve o código HTTP. Tempo curto: um aviso não pode travar nada.
+pub fn enviar_json(url: &str, corpo: &str, limite_ms: i32) -> Result<u16, String> {
+    let (https, host, porta, caminho) = partes_da_url(url).ok_or("endereço inválido")?;
+    let agente = largo("Autoclick");
+    let cabecalho = largo("Content-Type: application/json\r\n");
+    let dados = corpo.as_bytes();
+    // SAFETY (todo o bloco): igual a `baixar`; `dados` e `cabecalho` vivem até o fim da função
+    // e os tamanhos informados são os reais.
+    unsafe {
+        let sessao = Alca(WinHttpOpen(agente.as_ptr(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, null(), null(), 0));
+        if sessao.0.is_null() {
+            return Err("não consegui iniciar a conexão".into());
+        }
+        WinHttpSetTimeouts(sessao.0, limite_ms, limite_ms, limite_ms, limite_ms);
+        let servidor = largo(&host);
+        let con = Alca(WinHttpConnect(sessao.0, servidor.as_ptr(), porta, 0));
+        if con.0.is_null() {
+            return Err("não consegui conectar ao servidor".into());
+        }
+        let (verbo, obj) = (largo("POST"), largo(&caminho));
+        let req = Alca(WinHttpOpenRequest(con.0, verbo.as_ptr(), obj.as_ptr(), null(), null(), null(), if https { WINHTTP_FLAG_SECURE } else { 0 }));
+        if req.0.is_null() {
+            return Err("não consegui preparar o pedido".into());
+        }
+        let enviado = WinHttpSendRequest(req.0, cabecalho.as_ptr(), u32::MAX, dados.as_ptr() as *const c_void, dados.len() as u32, dados.len() as u32, 0);
+        if enviado == 0 || WinHttpReceiveResponse(req.0, null_mut()) == 0 {
+            return Err("sem conexão com o servidor".into());
+        }
+        let status = numero_do_cabecalho(&req, WINHTTP_QUERY_STATUS_CODE).unwrap_or(0);
+        Ok(status as u16)
+    }
+}

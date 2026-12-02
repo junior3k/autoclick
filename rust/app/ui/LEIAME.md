@@ -95,3 +95,8 @@ Botões › Mais › "Testar texto (OCR)…" chama `visao_texto(textos)`: captur
 - Eventos do `motor` (ouvidos por `estado.js` › `aoAuto`, sem mexer no console): `auto_status` (~1/s: `segundos, partida, acoes, ultimo, etapa, escala, avisos`), `auto_previa` (~1/s, foto de 640 px com os achados em verde) e `auto_fim` (`motivo, acoes, partidas, cliques, arrastos, falhas, avisos`).
 - A página `paginas/automatico.js` guarda o layout (`simples`|`completo`) em `localStorage`; cada controle grava na hora com `config_definir`.
 - Núcleo: `core/condicoes.rs`, `core/varredura.rs` (trait `Cenario`, testado com um cenário falso em `core/tests/varredura.rs`) e `win/auto.rs` (captura GDI, OCR, mouse real).
+
+## 17. Segurança do Automático (0.29.0)
+- Novas chaves do `autoclick_gui.json`: `tela_parada` (segundos, 0 = desligado; segue `ao_travar`), `relatorio` (caminho; `.json` = dados, outro = texto), `notificar_windows` (bool, padrão ligado), `webhook` (URL http(s) ou `telegram:TOKEN@CHAT_ID`).
+- `auto_testar_aviso` → manda um teste pelos canais ligados e devolve `{windows, webhook}`, cada um `{usado, ok, mensagem}`.
+- Motivo de fim novo: `tela parada`. O relatório é gravado ao fim de qualquer sessão.

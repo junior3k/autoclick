@@ -300,6 +300,47 @@ fn inatividade_com_ao_travar_parar() {
 }
 
 #[test]
+fn tela_parada_com_ao_travar_parar() {
+    // A imagem do cenário nunca muda: depois de 10 s o vigia dispara e encerra.
+    let quadros = (0..200).map(|_| vec![]).collect();
+    let mut c = Falso::novo(quadros);
+    let mut v = varredura(Opcoes { tela_parada: 10.0, ao_travar: "parar".into(), ..opcoes() }, Regras::new(), None);
+    let res = v.rodar(&mut c);
+    assert_eq!(res.motivo, "tela parada");
+    assert!(c.capturas < 20, "{}", c.capturas);
+    assert!(res.telemetria.avisos.iter().any(|a| a.contains("tela parada")));
+}
+
+#[test]
+fn tela_parada_so_avisa_uma_vez() {
+    let quadros = (0..60).map(|_| vec![]).collect();
+    let mut c = Falso::novo(quadros);
+    let mut v = varredura(Opcoes { tela_parada: 10.0, ..opcoes() }, Regras::new(), None);
+    let res = v.rodar(&mut c);
+    assert_eq!(res.motivo, "parado");
+    assert_eq!(c.textos.iter().filter(|t| t.contains("[ALERTA] tela parada")).count(), 1);
+}
+
+#[test]
+fn tela_parada_desligada_por_padrao() {
+    let quadros = (0..60).map(|_| vec![]).collect();
+    let mut c = Falso::novo(quadros);
+    let mut v = varredura(opcoes(), Regras::new(), None);
+    v.rodar(&mut c);
+    assert!(c.textos.iter().all(|t| !t.contains("tela parada")));
+}
+
+#[test]
+fn resultado_traz_a_duracao() {
+    let quadros = (0..10).map(|_| vec![]).collect();
+    let mut c = Falso::novo(quadros);
+    let mut v = varredura(opcoes(), Regras::new(), None);
+    let res = v.rodar(&mut c);
+    assert!(res.duracao >= 9.0 && res.duracao <= 12.0, "{}", res.duracao);
+    assert_eq!(res.pausado, 0.0);
+}
+
+#[test]
 fn duracao_maxima() {
     let quadros = (0..100).map(|_| vec![]).collect();
     let mut c = Falso::novo(quadros);

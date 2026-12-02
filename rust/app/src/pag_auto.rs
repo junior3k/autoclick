@@ -4,6 +4,7 @@
 use crate::comandos::{avisar, em_segundo_plano, Estado};
 use crate::pag_visao::{caixa, encolher};
 use autoclick_core::condicoes::{carregar_fluxo, Fluxo};
+use autoclick_core::robustez::{pedido_webhook, Relatorio};
 use autoclick_core::regras::{carregar_regras, Hit, Regras, Registro};
 use autoclick_core::varredura::{detectar_uma, ponto_de_clique, Cenario, Opcoes, Status, Varredura};
 use autoclick_core::visao::ConfigEscala;
@@ -25,6 +26,10 @@ struct Preparo {
     det: Deteccao,
     log: Option<PathBuf>,
     avisos: Vec<String>,
+    relatorio: Option<PathBuf>,
+    /// Balão do Windows e webhook (vazio = sem webhook).
+    notificar: bool,
+    webhook: String,
 }
 
 /// "ok aceitar" (separa por espaço) ou "Novo jogo, Continuar" (separa por vírgula, ponto e vírgula ou linha).
@@ -96,6 +101,12 @@ fn preparar(e: &Estado) -> Result<Preparo, String> {
     }
     let janela = config_gui::livre(&c, "janela").trim().to_string();
     let log = Some(config_gui::livre(&c, "log").trim().to_string()).filter(|t| !t.is_empty()).map(PathBuf::from);
+    let relatorio = Some(config_gui::livre(&c, "relatorio").trim().to_string()).filter(|t| !t.is_empty()).map(|t| e.base.join(t));
+    let notificar = config_gui::booleano(&c, "notificar_windows", true);
+    let webhook = config_gui::livre(&c, "webhook").trim().to_string();
+    if !webhook.is_empty() {
+        pedido_webhook(&webhook, "teste", "teste").map_err(|x| format!("Webhook: {x}."))?;
+    }
     let opcoes = Opcoes {
         titulo_janela: (!janela.is_empty()).then_some(janela),
         intervalo: config_gui::numero(&c, "intervalo", 1.5),
@@ -106,11 +117,12 @@ fn preparar(e: &Estado) -> Result<Preparo, String> {
         janela_max: config_gui::numero(&c, "janela_max", 120.0),
         inatividade: config_gui::numero(&c, "inatividade", 0.0),
         ao_travar: config_gui::texto(&c, "ao_travar", "avisar").to_string(),
+        tela_parada: config_gui::numero(&c, "tela_parada", 0.0),
         imagem: modo == Modo::Imagem,
         ..Opcoes::default()
     };
     let det = Deteccao { modo, confianca: config_gui::numero(&c, "confianca", 0.8).clamp(0.3, 1.0), escala: escala_de(config_gui::texto(&c, "escala", "auto"))?, modelos: lista, palavras };
-    Ok(Preparo { modo_nome, opcoes, regras, fluxo, det, log, avisos })
+    Ok(Preparo { modo_nome, opcoes, regras, fluxo, det, log, avisos, relatorio, notificar, webhook })
 }
 
 fn emitir(app: &AppHandle, v: Value) {
@@ -131,10 +143,55 @@ fn data_url(img: &png::Img) -> String {
     format!("data:image/png;base64,{}", botoes::base64(&png::escrever(img)))
 }
 
+/// Balão do Windows e webhook, cada um em sua própria thread (a rede lenta não trava a varredura).
+/// Falhas viram uma linha no registro; a URL do webhook nunca aparece.
+fn enviar_aviso(app: &AppHandle, notificar: bool, webhook: &str, titulo: &str, texto: &str) {
+    if notificar {
+        let a = app.clone();
+        let (t, x) = (titulo.to_string(), texto.to_string());
+        std::thread::spawn(move || {
+            if let Err(e) = autoclick_win::aviso::notificar(&t, &x) {
+                avisar(&a, &format!("⚠ {e}"));
+            }
+        });
+    }
+    if !webhook.is_empty() {
+        let (a, w, t, x) = (app.clone(), webhook.to_string(), titulo.to_string(), texto.to_string());
+        std::thread::spawn(move || {
+            if let Err(e) = autoclick_win::aviso::webhook(&w, &t, &x) {
+                avisar(&a, &format!("⚠ Aviso externo falhou: {e}"));
+            }
+        });
+    }
+}
+
+/// "Testar aviso": manda uma mensagem de teste pelos canais ligados e conta o que aconteceu.
+#[tauri::command]
+pub async fn auto_testar_aviso(e: State<'_, Estado>) -> Result<Value, String> {
+    let c = config_gui::ler(&e.config_json());
+    let notificar = config_gui::booleano(&c, "notificar_windows", true);
+    let webhook = config_gui::livre(&c, "webhook").trim().to_string();
+    if !notificar && webhook.is_empty() {
+        return Err("Ligue o aviso do Windows ou informe um webhook para testar.".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let balao = notificar.then(|| autoclick_win::aviso::notificar("Autoclick: teste", "Se você está vendo isto, o aviso do Windows funciona.").map(|_| "enviado".to_string()));
+        let hook = (!webhook.is_empty()).then(|| autoclick_win::aviso::webhook(&webhook, "Autoclick: teste", "Se você está vendo isto, o webhook funciona."));
+        let ver = |r: Option<Result<String, String>>| match r {
+            None => json!({"usado": false}),
+            Some(Ok(m)) => json!({"usado": true, "ok": true, "mensagem": m}),
+            Some(Err(m)) => json!({"usado": true, "ok": false, "mensagem": m}),
+        };
+        json!({"windows": ver(balao), "webhook": ver(hook)})
+    })
+    .await
+    .map_err(|x| x.to_string())
+}
+
 /// Liga o modo Automático (pausar e parar valem como nas outras funções).
 #[tauri::command]
 pub fn auto_iniciar(app: AppHandle, e: State<Estado>) -> Result<(), String> {
-    let Preparo { modo_nome, opcoes, regras, fluxo, det, log, avisos } = preparar(&e)?;
+    let Preparo { modo_nome, opcoes, regras, fluxo, det, log, avisos, relatorio, notificar, webhook } = preparar(&e)?;
     let registro = Registro::novo(log.as_deref(), Registro::horario_local).map_err(|x| format!("Não consegui abrir o arquivo de registro: {x}"))?;
     let ctl = e.ctl.clone();
     let reg = e.registro(modo_nome);
@@ -163,10 +220,41 @@ pub fn auto_iniciar(app: AppHandle, e: State<Estado>) -> Result<(), String> {
                 emitir(&a_previa, json!({"tipo": "auto_previa", "imagem": data_url(&v), "largura": img.w, "altura": img.h, "achados": hits.iter().map(|h| h.rotulo.clone()).collect::<Vec<_>>()}));
             }),
         );
+        let a_alerta = app2.clone();
+        let (alvo_aviso, alvo_aviso2) = (webhook.clone(), webhook.clone());
+        cen = cen.com_alerta(Box::new(move |motivo, texto| enviar_aviso(&a_alerta, notificar, &alvo_aviso, &format!("Autoclick: {motivo}"), texto)));
+        let inicio = Registro::horario_local().chars().take(19).collect::<String>();
         let agora = cen.agora();
         let mut varredura = Varredura::nova(opcoes, regras, registro, fluxo, agora);
         let r = varredura.rodar(&mut cen);
         let t = &r.telemetria;
+        if let Some(caminho) = &relatorio {
+            let rel = Relatorio {
+                inicio,
+                duracao: r.duracao,
+                pausado: r.pausado,
+                partidas: t.partidas,
+                total_acoes: r.acoes,
+                cliques: t.cliques.clone(),
+                arrastos: t.arrastos.clone(),
+                falhas: t.falhas.clone(),
+                avisos: t.avisos.clone(),
+                motivo: r.motivo.clone(),
+            };
+            let gravar = || -> std::io::Result<()> {
+                if let Some(pai) = caminho.parent() {
+                    std::fs::create_dir_all(pai)?;
+                }
+                std::fs::write(caminho, rel.conteudo(&caminho.to_string_lossy()))
+            };
+            match gravar() {
+                Ok(()) => avisar(&app2, &format!("Relatório salvo em {}", caminho.display())),
+                Err(x) => avisar(&app2, &format!("⚠ Não consegui salvar o relatório ({x})")),
+            }
+        }
+        if matches!(r.motivo.as_str(), "concluído" | "travado" | "erros seguidos") {
+            enviar_aviso(&app2, notificar, &alvo_aviso2, "Autoclick: terminou", &format!("Automático terminou ({}). Ações: {}.", r.motivo, r.acoes));
+        }
         emitir(&app2, json!({"tipo": "auto_fim", "motivo": r.motivo, "acoes": r.acoes, "partidas": t.partidas, "cliques": t.cliques, "arrastos": t.arrastos, "falhas": t.falhas, "avisos": t.avisos}));
         match r.motivo.as_str() {
             "concluído" | "parado" => Ok(Some(r.acoes)),

@@ -11,6 +11,9 @@ pub mod trajeto;
 pub mod auto;
 
 #[cfg(windows)]
+pub mod aviso;
+
+#[cfg(windows)]
 pub mod captura;
 
 #[cfg(windows)]

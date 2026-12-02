@@ -178,6 +178,12 @@ export function criarMock() {
       }, 1000);
       return pronto();
     },
+    autoTestarAviso() {
+      const webhook = (cfg.webhook ?? "").trim(), win = cfg.notificar_windows ?? true;
+      if (!win && !webhook) return Promise.reject(new Error("Ligue o aviso do Windows ou informe um webhook para testar."));
+      const ok = { usado: true, ok: true, mensagem: "enviado" };
+      return new Promise((r) => setTimeout(() => r({ windows: win ? ok : { usado: false }, webhook: webhook ? { usado: true, ok: false, mensagem: "HTTP 404" } : { usado: false } }), 500));
+    },
     autoPrevisualizar() {
       return new Promise((ok) => setTimeout(() => ok({ origem: "janela do jogo", modo: "imagem", largura: 1280, altura: 720, ms: 140, escala: 0.85, imagem: pngMock("#2b3a55", 900, 506),
         achados: [{ nome: "maximo", confianca: 0.93, x: 640, y: 400, acao: "clicar", escala: 0.85 }, { nome: "proxima", confianca: 0.88, x: 900, y: 610, acao: "clicar", escala: 0.85 }] }), 400));

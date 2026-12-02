@@ -5,6 +5,7 @@
 use crate::condicoes::{permite, Fluxo, Visibilidade};
 use crate::png::Img;
 use crate::py::arredondar;
+use crate::robustez::VigiaTela;
 use crate::regras::{resolver_destino, Ancora, Escolhedor, Estado, Hit, Regiao, Regra, Regras, Registro, NAO_CLICAVEIS};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 
@@ -69,6 +70,8 @@ pub struct Opcoes {
     pub inatividade: f64,
     /// `avisar` ou `parar`.
     pub ao_travar: String,
+    /// Segundos com a tela sem mudar antes de avisar/parar (segue `ao_travar`); 0 = desligado.
+    pub tela_parada: f64,
     /// Mostra no registro por que cada botão está esperando.
     pub depurar: bool,
     /// Modo imagem: anuncia a escala e confere o botão antes de clicar.
@@ -94,6 +97,7 @@ impl Default for Opcoes {
             janela_max: 120.0,
             inatividade: 0.0,
             ao_travar: "avisar".into(),
+            tela_parada: 0.0,
             depurar: false,
             imagem: true,
         }
@@ -400,6 +404,9 @@ pub struct Resultado {
     pub acoes: i64,
     pub motivo: String,
     pub telemetria: Telemetria,
+    /// Segundos de trabalho (sem contar pausas) e de pausa.
+    pub duracao: f64,
+    pub pausado: f64,
 }
 
 pub struct Varredura {
@@ -420,6 +427,9 @@ pub struct Varredura {
     vig: Vigilante,
     limite_recon: LimiteReconexao,
     inicio: f64,
+    inicio_real: f64,
+    pausado: f64,
+    vigia_tela: VigiaTela,
     ultimo_status: f64,
     rect_anterior: Option<Regiao>,
     escala_anunciada: Option<f64>,
@@ -432,6 +442,7 @@ pub struct Varredura {
 impl Varredura {
     pub fn nova(op: Opcoes, regras: Regras, registro: Registro, fluxo: Option<Fluxo>, agora: f64) -> Self {
         let vig = Vigilante::novo(op.janela_max, 5, op.inatividade, agora);
+        let op_tela = op.tela_parada;
         Varredura {
             op,
             regras,
@@ -450,6 +461,9 @@ impl Varredura {
             vig,
             limite_recon: LimiteReconexao::novo(5, 600.0),
             inicio: agora,
+            inicio_real: agora,
+            pausado: 0.0,
+            vigia_tela: VigiaTela::nova(op_tela),
             ultimo_status: NUNCA,
             rect_anterior: None,
             escala_anunciada: None,
@@ -518,7 +532,8 @@ impl Varredura {
         self.registro.fechar();
         c.escrever(&format!("Fim. Total de ações: {}", self.acoes));
         self.enviar_status(c, true);
-        Resultado { acoes: self.acoes, motivo: self.motivo.clone(), telemetria: self.tel.clone() }
+        let fim = c.agora();
+        Resultado { acoes: self.acoes, motivo: self.motivo.clone(), telemetria: self.tel.clone(), duracao: (fim - self.inicio_real - self.pausado).max(0.0), pausado: self.pausado }
     }
 
     fn fim(&mut self, motivo: &str) {
@@ -580,6 +595,10 @@ impl Varredura {
             return false;
         };
         self.inicio += esperou; // tempo pausado não conta na duração
+        if esperou > 0.0 {
+            self.pausado += esperou;
+            self.vigia_tela.recomecar();
+        }
         self.vig.acao_adiada(esperou);
         let agora = c.agora();
         if self.op.duracao > 0.0 && agora - self.inicio > self.op.duracao {
@@ -655,6 +674,17 @@ impl Varredura {
         };
         self.vig.ok();
         c.previa(&img, &hits);
+        if self.vigia_tela.olhar(&img, agora) {
+            let msg = format!("a tela não muda há mais de {}s (jogo travado?)", crate::py::fmt_g(self.op.tela_parada));
+            if self.op.ao_travar == "parar" {
+                self.tel.aviso(&format!("tela parada: {msg}"));
+                self.dizer(c, &format!("{msg}; encerrando (ao travar: parar)."));
+                c.alerta("tela parada", &msg, regiao);
+                self.fim("tela parada");
+                return None;
+            }
+            self.alertar(c, "tela_parada", "tela parada", &msg, 600.0, regiao, agora);
+        }
         Some(Cena { img, origem, regiao, rect_jogo, hits })
     }
 

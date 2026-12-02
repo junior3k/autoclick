@@ -40,7 +40,7 @@ fn tipo_de(chave: &str) -> Option<Tipo> {
         "som_tipo" => Tipo::Opcoes(&["sino", "gota", "marimba", "discreto", "arquivo"]),
         "som_volume" => Tipo::Real(0.0, 100.0),
         "som_arquivo" => Tipo::Texto(500),
-        "checar_janela" | "teclado" | "atualizar_ao_abrir" | "icone_bandeja" => Tipo::Bool,
+        "checar_janela" | "teclado" | "atualizar_ao_abrir" | "icone_bandeja" | "notificar_windows" => Tipo::Bool,
         "atraso" => Tipo::Inteiro(0, 60),
         "velocidade" => Tipo::Real(0.1, 5.0),
         "pausa_loop" => Tipo::Real(0.0, 3600.0),
@@ -58,7 +58,7 @@ fn tipo_de(chave: &str) -> Option<Tipo> {
         "inatividade" => Tipo::Real(0.0, 604_800.0),
         "tela_parada" => Tipo::Real(0.0, 86_400.0),
         "ao_travar" => Tipo::Opcoes(&["avisar", "parar"]),
-        "log" | "relatorio" => Tipo::Texto(500),
+        "log" | "relatorio" | "webhook" => Tipo::Texto(500),
         _ => return None,
     })
 }

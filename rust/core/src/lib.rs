@@ -18,6 +18,7 @@ pub mod cripto;
 pub mod gravacao;
 pub mod py;
 pub mod regras;
+pub mod robustez;
 pub mod reproducao;
 pub mod rotina_exec;
 pub mod pastas;

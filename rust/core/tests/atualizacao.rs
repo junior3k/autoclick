@@ -91,7 +91,7 @@ fn site_sem_novidade_nao_esconde_a_release_do_github() {
     assert_eq!(escolher_oferta(vec![Ok(nova.clone()), Err("GitHub: fora do ar".into())]).unwrap().versao, "0.28.0");
     // Nada novo em lugar nenhum: fica a primeira resposta (com o recado do site); uma falha não vira erro.
     let r = escolher_oferta(vec![Ok(sem), Err("GitHub: sem Release".into())]).unwrap();
-    assert!(!r.nova && r.mensagem == "do site");
+    assert!(!r.nova && r.mensagem.starts_with("do site") && r.mensagem.contains("GitHub: sem Release"));
     // Tudo falhou: devolve os motivos.
     assert_eq!(escolher_oferta(vec![Err("a".into()), Err("b".into())]).unwrap_err(), ["a", "b"]);
 }

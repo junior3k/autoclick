@@ -33,3 +33,13 @@ fn procura_nas_linhas_como_o_python() {
         assert_eq!((h.x, h.y, h.w, h.h, h.rotulo.as_str()), (e[0].as_i64().unwrap(), e[1].as_i64().unwrap(), e[2].as_i64().unwrap(), e[3].as_i64().unwrap(), e[4].as_str().unwrap()));
     }
 }
+
+#[test]
+fn modo_auto_acha_o_texto_dentro_da_linha() {
+    use autoclick_core::texto::procurar_na_linha;
+    let linha = vec![Palavra::nova("Clique", 10, 20, 50, 12).unwrap(), Palavra::nova("AQUI,", 70, 20, 40, 12).unwrap(), Palavra::nova("para", 120, 20, 30, 12).unwrap(), Palavra::nova("Continuar!", 160, 20, 80, 12).unwrap()];
+    let outra = vec![Palavra::nova("Sair", 10, 100, 30, 12).unwrap()];
+    let hits = procurar_na_linha(&[linha, outra], &["continuar".to_string(), "aqui para".to_string(), "entrar".to_string()]);
+    assert_eq!(hits.len(), 1, "as duas buscas da mesma linha caem no mesmo lugar: fica uma");
+    assert_eq!((hits[0].x, hits[0].y, hits[0].w, hits[0].h), (10, 20, 230, 12));
+}

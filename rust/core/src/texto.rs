@@ -117,3 +117,26 @@ pub fn procurar(linhas: &[Vec<Palavra>], alvos: &[String]) -> Vec<Hit> {
     }
     dedupe(hits, 15)
 }
+
+/// Modo "automático": procura cada texto de `alvos` DENTRO do texto de cada linha lida (basta estar contido,
+/// sem exigir palavra inteira). O clique vai para o meio da linha. Ignora maiúsculas, acentos e pontuação.
+pub fn procurar_na_linha(linhas: &[Vec<Palavra>], alvos: &[String]) -> Vec<Hit> {
+    let mut hits = Vec::new();
+    for linha in linhas {
+        if linha.is_empty() {
+            continue;
+        }
+        let corrida = linha.iter().map(|p| p.texto.as_str()).collect::<Vec<_>>().join(" ");
+        let x = linha.iter().map(|w| w.x).min().unwrap_or(0);
+        let y = linha.iter().map(|w| w.y).min().unwrap_or(0);
+        let x2 = linha.iter().map(|w| w.x + w.w).max().unwrap_or(0);
+        let y2 = linha.iter().map(|w| w.y + w.h).max().unwrap_or(0);
+        for alvo in alvos {
+            let a = normalizar(alvo);
+            if !a.is_empty() && corrida.contains(&a) {
+                hits.push(Hit { x, y, w: x2 - x, h: y2 - y, rotulo: alvo.clone(), score: 1.0, escala: 1.0 });
+            }
+        }
+    }
+    dedupe(hits, 15)
+}

@@ -177,8 +177,10 @@ function dialogoValidar(problemas) {
 }
 
 async function dialogoVisao() {
-  const fechar = () => fundo.remove();
-  const corpo = h("div", {}, h("p", { class: "mudo" }, "Tirando uma foto da janela e procurando os botões…"));
+  const fechar = () => { document.removeEventListener("keydown", esc); fundo.remove(); };
+  const esc = (e) => { if (e.key === "Escape") fechar(); };
+  document.addEventListener("keydown", esc);
+  const corpo = h("div", { class: "visao-corpo" }, h("p", { class: "mudo" }, "Tirando uma foto da janela e procurando os botões…"));
   const fundo = h("div", { class: "modal-fundo", role: "dialog", "aria-modal": "true", onclick: (e) => { if (e.target === fundo) fechar(); } }, h("div", { class: "modal largo visao" },
     h("h2", {}, "Testar visão"), corpo,
     h("div", { class: "modal-fim" }, h("button", { class: "btn principal", type: "button", onclick: fechar }, "Fechar"))));
@@ -197,9 +199,11 @@ async function dialogoVisao() {
 }
 
 function dialogoTexto() {
-  const fechar = () => fundo.remove();
+  const fechar = () => { document.removeEventListener("keydown", esc); fundo.remove(); };
+  const esc = (e) => { if (e.key === "Escape") fechar(); };
+  document.addEventListener("keydown", esc);
   const campo = h("input", { type: "text", class: "campo", placeholder: "Ex.: Jogar, Novo jogo", "aria-label": "Texto a procurar", value: lembrar("texto") ?? "" });
-  const corpo = h("div", {}, h("p", { class: "mudo" }, "Digite o texto que aparece num botão (vários separados por vírgula) e clique em Procurar. A leitura usa o OCR do próprio Windows."));
+  const corpo = h("div", { class: "visao-corpo" }, h("p", { class: "mudo" }, "Digite o texto que aparece num botão (vários separados por vírgula) e clique em Procurar. A leitura usa o OCR do próprio Windows."));
   const procurar = h("button", { class: "btn principal", type: "button" }, "Procurar");
   const rodar = async () => {
     lembrar("texto", campo.value);

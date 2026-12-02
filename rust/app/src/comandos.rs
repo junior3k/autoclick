@@ -62,7 +62,7 @@ impl Estado {
         self.ctl.definir_atalhos(config_gui::ATALHOS.map(|(q, _, padrao, _)| empacotar_texto(config_gui::atalho(&cfg, q)).or_else(|| empacotar_texto(padrao)).unwrap_or(0)));
     }
 
-    fn registro(&self, modo: &'static str) -> Registro {
+    pub(crate) fn registro(&self, modo: &'static str) -> Registro {
         let jogo = self.slug.lock().map(|s| s.clone()).unwrap_or_default();
         Registro { arq: historico::arquivo(&self.base), modo, jogo: if jogo.is_empty() { jogos::GERAL.into() } else { jogo } }
     }
@@ -73,7 +73,7 @@ impl Estado {
         jogos::pasta_do(if slug.is_empty() { jogos::GERAL } else { &slug }, &self.raiz())
     }
 
-    fn raiz(&self) -> PathBuf {
+    pub(crate) fn raiz(&self) -> PathBuf {
         self.base.join(jogos::RAIZ)
     }
 
@@ -239,7 +239,7 @@ fn ajustes(e: &Estado) -> Ajustes {
 /// Roda `tarefa` numa thread, avisando a tela quando começa e quando termina.
 /// Roda a função em outra thread e, ao terminar, registra a sessão no histórico. A tarefa devolve
 /// `Ok(Some(n))` com o nº de ações (gravação), `Ok(None)` para usar os cliques contados, ou `Err(motivo)`.
-fn em_segundo_plano(app: &AppHandle, ctl: &Arc<Controle>, fase: Fase, reg: Registro, tarefa: impl FnOnce() -> Result<Option<i64>, String> + Send + 'static) -> Result<(), String> {
+pub(crate) fn em_segundo_plano(app: &AppHandle, ctl: &Arc<Controle>, fase: Fase, reg: Registro, tarefa: impl FnOnce() -> Result<Option<i64>, String> + Send + 'static) -> Result<(), String> {
     if !ctl.comecar(fase) {
         return Err("Já há uma gravação ou reprodução em andamento.".into());
     }

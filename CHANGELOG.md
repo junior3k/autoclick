@@ -2,6 +2,15 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.28.0
+- Página Automático: o programa olha a janela do jogo e clica sozinho nos botões. Três modos: Imagem (procura os PNG da página Botões), Texto (OCR) e Automático (OCR). Layout simples por padrão (modo, varredura, "Mais opções", Pré-visualizar, Iniciar, painel Partidas) e botão para o layout completo (acrescenta variação dos tempos, tamanho dos botões, limites de parada, segurança/registro e a visão ao vivo).
+- Segue as regras da página Botões: vezes por partida, intervalo, requer / ignorar se, etapas do jogo, escolher um entre vários, arrastar com destino (fixo, fração da janela ou âncora) e confirmação de que o botão ficou cinza, marcador de início de partida, telas de erro (avisar, parar ou reconectar com limite de tentativas).
+- Segurança: Parar (F9, botão ou mouse no canto) e Pausar valem a qualquer momento; desiste se a janela do jogo sumir por muito tempo, após erros seguidos, ou sem nenhum clique pelo tempo escolhido. Registro opcional de cada clique em CSV (o histórico também anota a sessão).
+- "Pré-visualizar" tira uma foto e mostra o que seria clicado, sem clicar em nada.
+- Correção: o modal de "Testar visão" / "Testar texto (OCR)" não cabia na janela no tamanho mínimo e escondia o resto do app; agora ele rola por dentro, o botão Fechar fica sempre à vista e Esc fecha. Também passou a respeitar o tema claro.
+- Correção: a confiança mínima escolhida passou a valer no "Testar visão" (antes usava sempre 0,8).
+- Diferenças em relação ao Python: no modo "Automático (OCR)" o programa procura as palavras dentro de cada linha lida pelo OCR (não usa o detector de contornos de botões do Python). Ainda não: "tela parada", relatório final em arquivo e avisos por webhook/notificação do Windows.
+
 ## 0.27.0
 - Visão, etapa 2: leitura de texto pelo OCR que já vem no Windows 10/11 (nada para instalar). Botões › Mais › "Testar texto (OCR)…": digite o texto de um botão e veja onde ele aparece na janela do jogo, com a lista do que o OCR leu.
 - Ignora maiúsculas, acentos e pontuação, e tolera uma ou duas letras erradas em palavras longas (mesmas regras da versão em Python, testado contra ela).

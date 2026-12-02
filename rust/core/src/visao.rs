@@ -7,22 +7,7 @@
 use crate::png::Img;
 use std::thread;
 
-#[derive(Clone, Debug, PartialEq)]
-pub struct Hit {
-    pub x: i64,
-    pub y: i64,
-    pub w: i64,
-    pub h: i64,
-    pub rotulo: String,
-    pub score: f64,
-    pub escala: f64,
-}
-
-impl Hit {
-    pub fn centro(&self) -> (i64, i64) {
-        (self.x + self.w / 2, self.y + self.h / 2)
-    }
-}
+pub use crate::regras::Hit;
 
 /// Remove acertos repetidos do mesmo lugar (fica o de maior pontuação).
 pub fn dedupe(hits: Vec<Hit>, dist: i64) -> Vec<Hit> {

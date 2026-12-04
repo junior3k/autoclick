@@ -171,7 +171,7 @@ function dialogoEtapas() {
     h("p", { class: "mudo" }, "A etapa atual é a última cujo botão apareceu. Use para só clicar certos botões em certas fases e para avisar/parar se uma fase demorar demais."),
     corpo, erro,
     h("div", { class: "modal-fim" },
-      h("button", { class: "btn leve", type: "button", onclick: () => { itens.push({ etapa: "", quando: "", timeout: "", ao_estourar: "avisar" }); desenhar(); } }, "+ Etapa"),
+      h("button", { class: "btn leve", type: "button", onclick: () => { itens.push({ etapa: "", quando: "", timeout: "", ao_estourar: "avisar" }); desenhar(); } }, "Etapa"),
       h("button", { class: "btn leve", type: "button", onclick: fechar }, "Cancelar"),
       h("button", { class: "btn principal", type: "button", onclick: async () => {
         try { dados = await api.botoesFluxoSalvar(itens); fechar(); desenhar_pagina(); } catch (e) { erro.textContent = String(e?.message ?? e); }
@@ -285,14 +285,14 @@ function botoesDeFerramenta() {
   };
   const bMapa = h("button", { class: "btn", type: "button", disabled: estado.atual !== "parado", title: "Foto do jogo com a caixa de cada botão reconhecido e os destinos dos arrastos.", onclick: () => agir(bMapa, mostrarMapa) }, "Mapa");
   const bRec = h("button", { class: "btn principal", type: "button", disabled: estado.atual !== "parado", title: "Recorta da tela a imagem de um botão novo.",
-    onclick: () => agir(bRec, () => recortarNovo(async (nome) => { dados = await api.botoesListar(); miniaturas.delete(nome); editando = nome; desenhar_pagina(); })) }, "+ Recortar novo botão");
-  return h("div", { class: "grp" }, bMapa, bRec);
+    onclick: () => agir(bRec, () => recortarNovo(async (nome) => { dados = await api.botoesListar(); miniaturas.delete(nome); editando = nome; desenhar_pagina(); })) }, "Recortar novo botão");
+  return h("div", { class: "bferr" }, bMapa, bRec);
 }
 
 async function desenhar_pagina() {
   const topo = h("div", { class: "cfg-topo" }, h("h1", {}, "Botões"), h("div", { class: "bdir" }, botoesDeFerramenta(), seletor(), menuMais()));
   const sub = h("div", { class: "mudo" }, dados.erro ? `⚠ ${dados.erro}` : `Jogo: ${dados.jogo} · ${dados.itens.length} ${dados.itens.length === 1 ? "botão" : "botões"} · pasta ${dados.pasta}`);
-  const vazio = h("div", { class: "mudo" }, "Nenhum botão ainda. Clique em “+ Recortar novo botão” para criar o primeiro a partir da tela do jogo (ou coloque PNGs em “Abrir pasta das imagens”, no menu Mais).");
+  const vazio = h("div", { class: "mudo" }, "Nenhum botão ainda. Clique em “Recortar novo botão” para criar o primeiro a partir da tela do jogo (ou coloque PNGs em “Abrir pasta das imagens”, no menu Mais).");
   const depois = async (removido) => { dados = await api.botoesListar(); if (removido) editando = modo === "completo" ? (dados.itens[0]?.nome ?? null) : null; else if (modo === "simples") editando = null; miniaturas.delete(editando); desenhar_pagina(); };
   if (modo === "simples") {
     if (editando) {

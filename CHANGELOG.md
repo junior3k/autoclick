@@ -2,6 +2,12 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.35.3
+- Interface: retirado o símbolo "+" dos botões e textos (Novo script, Importar arquivo .json, Script, Espera, Etapa, Recortar novo botão e a ajuda). Os atalhos de teclado continuam com "+" (Ctrl+Z, Ctrl + Shift + G). No editor de gravação, "+ espera final" virou ", mais espera final".
+
+## 0.35.2
+- Botões: o topo da página foi arrumado. "Mapa" e "Recortar novo botão" ficam lado a lado (antes empilhavam), todos os controles têm a mesma altura e, em janela estreita, os botões descem inteiros para baixo do título.
+
 ## 0.35.1
 - Fechar (X) com o ícone na bandeja ligado: aparece uma notificação do Windows avisando que o aplicativo foi enviado para a bandeja do sistema.
 - Gravar: trocar de página no menu lateral e voltar não muda mais o script marcado (antes voltava para o primeiro da lista). O modo (uma vez/loop/N voltas) e o número de voltas também ficam como estavam.

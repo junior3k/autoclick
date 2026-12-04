@@ -78,7 +78,7 @@ export async function abrirEditor(nome, aoSalvar) {
     tabela.querySelector(".sel-linha")?.scrollIntoView({ block: "nearest" });
     const avisos = vista.problemas;
     rodape.replaceChildren(
-      `${eventos.length} evento(s) · duração ${vista.duracao.toFixed(1).replace(".", ",")} s` + (cauda ? ` + espera final ${String(cauda).replace(".", ",")} s` : " (sem espera final)") + (sujo() ? "  ·  ● alterações não salvas" : ""),
+      `${eventos.length} evento(s) · duração ${vista.duracao.toFixed(1).replace(".", ",")} s` + (cauda ? `, mais espera final ${String(cauda).replace(".", ",")} s` : " (sem espera final)") + (sujo() ? "  ·  ● alterações não salvas" : ""),
       ...avisos.map((a) => h("div", { class: "ed-problema" }, `⚠ ${a}`)));
     bSalvar.disabled = !sujo();
   }

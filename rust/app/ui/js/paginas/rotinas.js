@@ -121,8 +121,8 @@ export async function montar(raiz) {
               h("tbody", {}, rot.itens.map(linha)))
           : h("div", { class: "vazio" }, "Rotina vazia. Adicione um script ou uma espera.")),
       h("div", { class: "grupo-btn" },
-        h("button", { class: "btn", disabled: !parado() || !scripts.length, onclick: () => inserir(novoScript()) }, "+ Script"),
-        h("button", { class: "btn", disabled: !parado(), onclick: () => inserir(novaEspera()) }, "+ Espera"),
+        h("button", { class: "btn", disabled: !parado() || !scripts.length, onclick: () => inserir(novoScript()) }, "Script"),
+        h("button", { class: "btn", disabled: !parado(), onclick: () => inserir(novaEspera()) }, "Espera"),
         h("button", { class: "btn", disabled: !parado() || sel < 0, onclick: () => mudar(() => { rot.itens.splice(sel + 1, 0, structuredClone(rot.itens[sel])); sel++; }) }, "Duplicar"),
         h("button", { class: "btn", "aria-label": "Mover para cima", disabled: !parado() || sel <= 0, onclick: () => mover(-1) }, "↑"),
         h("button", { class: "btn", "aria-label": "Mover para baixo", disabled: !parado() || sel < 0 || sel >= rot.itens.length - 1, onclick: () => mover(1) }, "↓")),

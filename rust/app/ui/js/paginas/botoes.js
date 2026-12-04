@@ -1,14 +1,9 @@
-// Página Botões: as imagens da pasta do jogo e as regras do botoes.json. Dois jeitos de mostrar:
-// "simples" (padrão, como no canvas: uma linha por botão com Editar) e "completo" (lista + formulário lado a lado).
+// Página Botões: as imagens da pasta do jogo e as regras do botoes.json. Um só layout: uma linha por botão com Editar.
 import { api } from "../api.js";
 import { estado } from "../estado.js";
 import { h } from "../util.js";
 import { calibrarCinza, escolherDestino, mostrarMapa, recortarNovo } from "./ferramentas.js";
 
-const ICONES = {
-  simples: [["path", { d: "M4 7h16M4 12h16M4 17h16" }]],
-  completo: [["rect", { x: 3, y: 4, width: 18, height: 16, rx: 2 }], ["path", { d: "M10 4v16" }]],
-};
 const ACOES = [["clicar", "clicar"], ["arrastar", "arrastar"], ["inicio", "início"], ["ancora", "âncora"], ["marcador", "marcador"], ["erro", "erro"]];
 const DESCRICAO = {
   clicar: "Clica no botão quando ele aparece.",
@@ -19,26 +14,13 @@ const DESCRICAO = {
   erro: "Tela de erro ou desconexão: avisa, para o programa ou tenta reconectar.",
 };
 
-function svg(partes) {
-  const ns = "http://www.w3.org/2000/svg";
-  const el = document.createElementNS(ns, "svg");
-  el.setAttribute("viewBox", "0 0 24 24");
-  el.setAttribute("aria-hidden", "true");
-  for (const [tag, attrs] of partes) {
-    const n = document.createElementNS(ns, tag);
-    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
-    el.append(n);
-  }
-  return el;
-}
-
 function lembrar(k, v) {
   try { if (v === undefined) return localStorage.getItem(`bot_${k}`); localStorage.setItem(`bot_${k}`, v); } catch { /* sem armazenamento */ }
   return null;
 }
 
-let raiz, dados, modo = lembrar("layout") === "completo" ? "completo" : "simples";
-let editando = null; // nome do botão em edição (layout simples: tela de edição; completo: o selecionado)
+let raiz, dados;
+let editando = null; // nome do botão em edição (tela de edição)
 const miniaturas = new Map();
 let menuAberto = null;
 document.addEventListener("click", (e) => { const m = menuAberto; if (m && m.menu.isConnected && !m.menu.contains(e.target) && e.target !== m.abrir) m.menu.hidden = true; });
@@ -245,12 +227,6 @@ function dialogoTexto() {
 }
 
 // ------------------------------------------------------------------ página
-function seletor() {
-  const b = (id, titulo) => h("button", { class: modo === id ? "on" : "", title: titulo, "aria-label": titulo, "aria-pressed": modo === id,
-    onclick: () => { modo = id; lembrar("layout", id); editando = modo === "completo" ? (editando ?? dados.itens[0]?.nome ?? null) : null; desenhar_pagina(); } }, svg(ICONES[id]));
-  return h("div", { class: "vis" }, h("div", { class: "seg" }, b("simples", "Layout simples"), b("completo", "Layout completo")));
-}
-
 function menuMais() {
   const item = (t, fn, off) => h("button", { type: "button", role: "menuitem", disabled: off, onclick: () => { menu.hidden = true; fn(); } }, t);
   const menu = h("div", { class: "menu", role: "menu", hidden: true },
@@ -266,13 +242,9 @@ function menuMais() {
   return h("div", { class: "mais" }, abrir, menu);
 }
 
-function linhaDoBotao(it, selecionado) {
+function linhaDoBotao(it) {
   const sem = !it.regra;
   const acoes = h("button", { class: "btn", type: "button", onclick: () => { editando = it.nome; desenhar_pagina(); } }, "Editar");
-  if (modo === "completo") {
-    return h("button", { class: `bitem${selecionado ? " on" : ""}${sem ? " sem" : ""}`, type: "button", onclick: () => { editando = it.nome; desenhar_pagina(); } },
-      thumb(it.nome), h("b", {}, it.nome), h("span", { class: `tag${sem || !it.imagem ? " av" : ""}` }, sem ? "sem regra" : it.acao));
-  }
   return h("div", { class: `row${sem ? " sem" : ""}` }, thumb(it.nome), h("b", {}, it.nome),
     h("span", { class: "mudo" }, it.resumo, !it.imagem && it.regra ? " · ⚠ falta a imagem" : ""), h("span", { class: "grp" }, acoes));
 }
@@ -290,22 +262,15 @@ function botoesDeFerramenta() {
 }
 
 async function desenhar_pagina() {
-  const topo = h("div", { class: "cfg-topo" }, h("h1", {}, "Botões"), h("div", { class: "bdir" }, botoesDeFerramenta(), seletor(), menuMais()));
+  const topo = h("div", { class: "cfg-topo" }, h("h1", {}, "Botões"), h("div", { class: "bdir" }, botoesDeFerramenta(), menuMais()));
   const sub = h("div", { class: "mudo" }, dados.erro ? `⚠ ${dados.erro}` : `Jogo: ${dados.jogo} · ${dados.itens.length} ${dados.itens.length === 1 ? "botão" : "botões"} · pasta ${dados.pasta}`);
   const vazio = h("div", { class: "mudo" }, "Nenhum botão ainda. Clique em “Recortar novo botão” para criar o primeiro a partir da tela do jogo (ou coloque PNGs em “Abrir pasta das imagens”, no menu Mais).");
-  const depois = async (removido) => { dados = await api.botoesListar(); if (removido) editando = modo === "completo" ? (dados.itens[0]?.nome ?? null) : null; else if (modo === "simples") editando = null; miniaturas.delete(editando); desenhar_pagina(); };
-  if (modo === "simples") {
-    if (editando) {
-      raiz.replaceChildren(h("div", { class: "pg" }, topo, await editor(editando, depois, () => { editando = null; desenhar_pagina(); })));
-      return;
-    }
-    raiz.replaceChildren(h("div", { class: "pg" }, topo, sub, ...(dados.itens.length ? dados.itens.map((it) => linhaDoBotao(it, false)) : [vazio])));
+  const depois = async (removido) => { dados = await api.botoesListar(); editando = null; miniaturas.delete(editando); desenhar_pagina(); };
+  if (editando) {
+    raiz.replaceChildren(h("div", { class: "pg" }, topo, await editor(editando, depois, () => { editando = null; desenhar_pagina(); })));
     return;
   }
-  if (!editando && dados.itens.length) editando = dados.itens[0].nome;
-  const direita = editando ? await editor(editando, depois, null) : h("div", { class: "mudo" }, "Selecione um botão.");
-  raiz.replaceChildren(h("div", { class: "pg" }, topo, sub,
-    h("div", { class: "bgrade" }, h("div", { class: "blista" }, ...(dados.itens.length ? dados.itens.map((it) => linhaDoBotao(it, it.nome === editando)) : [vazio])), direita)));
+  raiz.replaceChildren(h("div", { class: "pg" }, topo, sub, ...(dados.itens.length ? dados.itens.map((it) => linhaDoBotao(it)) : [vazio])));
 }
 
 export async function montar(area) {

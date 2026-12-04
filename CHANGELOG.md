@@ -2,6 +2,10 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.35.4
+- Botões: o "Layout completo" foi removido. O layout simples (uma linha por botão, com Editar) é o único e o padrão; o seletor de layout sumiu do topo da página.
+- Trocar o jogo no seletor do topo (ou qualquer atualização de dados) não muda mais a página aberta. A página só muda quando você clica no menu lateral, e ao recarregar o app volta para a última página aberta.
+
 ## 0.35.3
 - Interface: retirado o símbolo "+" dos botões e textos (Novo script, Importar arquivo .json, Script, Espera, Etapa, Recortar novo botão e a ajuda). Os atalhos de teclado continuam com "+" (Ctrl+Z, Ctrl + Shift + G). No editor de gravação, "+ espera final" virou ", mais espera final".
 

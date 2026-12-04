@@ -68,8 +68,16 @@ function pintarConsole() {
   q("#console-log").scrollTop = 1e9;
 }
 
+// A página ativa só muda por clique explícito no menu lateral (nunca por troca de jogo, evento do motor ou recarga de dados).
+let paginaAtual = null;
+function lembrarPagina(id) { try { sessionStorage.setItem("pagina", id); } catch { /* sem armazenamento */ } }
+function paginaSalva() { try { return sessionStorage.getItem("pagina"); } catch { return null; } }
+
 async function ir(id) {
-  const p = PAGINAS[id] ?? PAGINAS.gravar;
+  if (!PAGINAS[id]) id = "gravar";
+  paginaAtual = id;
+  lembrarPagina(id);
+  const p = PAGINAS[id];
   document.querySelectorAll(".nav").forEach((b) => {
     const ativo = b.dataset.p === id;
     b.classList.toggle("ativo", ativo);
@@ -98,11 +106,11 @@ async function iniciar() {
   aoMudar(() => { pintarEstado(); pintarConsole(); });
   await api.aoEvento((ev) => {
     aplicar(ev);
-    if (ev.tipo === "jogo") { pintarJogo(); window.dispatchEvent(new CustomEvent("jogo")); }
+    if (ev.tipo === "jogo") { pintarJogo(); // só atualiza o seletor e avisa quem escuta; a página ativa não muda
+      window.dispatchEvent(new CustomEvent("jogo")); }
   });
   document.addEventListener("ac:log", (e) => logLocal(e.detail));
-  document.querySelectorAll(".nav").forEach((b) => b.addEventListener("click", () => { location.hash = b.dataset.p; }));
-  addEventListener("hashchange", () => ir(location.hash.slice(1)));
+  document.querySelectorAll(".nav").forEach((b) => b.addEventListener("click", () => { history.replaceState(null, "", `#${b.dataset.p}`); ir(b.dataset.p); }));
   q("#console-barra").onclick = () => {
     const c = q("#console");
     c.classList.toggle("aberto");
@@ -112,7 +120,7 @@ async function iniciar() {
   q("#console-copiar").onclick = () => navigator.clipboard?.writeText(q("#console-log").textContent);
   pintarEstado(); pintarConsole();
   setInterval(() => { if (estado.espera !== null) pintarResumo(); }, 250); // contagem regressiva da espera
-  await ir(location.hash.slice(1) || "gravar");
+  await ir(location.hash.slice(1) || paginaSalva() || "gravar");
   document.documentElement.dataset.pronto = "1";
   // Avisa a versão antiga (se foi ela que nos abriu) e mostra "O que mudou" uma única vez.
   api.pronto().catch(() => {});

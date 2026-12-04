@@ -2,6 +2,11 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.35.1
+- Fechar (X) com o ícone na bandeja ligado: aparece uma notificação do Windows avisando que o aplicativo foi enviado para a bandeja do sistema.
+- Gravar: trocar de página no menu lateral e voltar não muda mais o script marcado (antes voltava para o primeiro da lista). O modo (uma vez/loop/N voltas) e o número de voltas também ficam como estavam.
+- Rodapé: durante a espera de uma rotina, em vez de "esperando 300 s" aparece "Esperando" com uma contagem regressiva ao vivo, só com as unidades necessárias: `01:12:45`, `08:32` ou `45`. Ao terminar a espera ou parar, volta a mostrar a última mensagem.
+
 ## 0.35.0
 - Gravar: o botão **Editar** de cada script agora abre o editor de gravação (antes só avisava no log), numa janela por cima da página:
   - tabela de eventos (tempo, tipo e detalhes; marcadores em destaque, teclas em cinza), com seleção de vários (Shift/Ctrl);

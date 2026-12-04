@@ -105,6 +105,10 @@ fn main() {
                 if bandeja::ligada(&autoclick_core::config_gui::ler(&e.config_json())) {
                     api.prevent_close();
                     let _ = janela.hide();
+                    // Avisa que o programa continua rodando (senão parece que fechou): balão do Windows, em outra thread.
+                    std::thread::spawn(|| {
+                        let _ = autoclick_win::aviso::notificar("Autoclick inteligente", "O aplicativo foi enviado para a bandeja do sistema. Para abrir de novo, clique no ícone perto do relógio.");
+                    });
                 }
             }
         })

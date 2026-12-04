@@ -2,6 +2,9 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.35.5
+- Menu lateral: um clique solto no menu (sem o botão do mouse ter sido apertado nele) é ignorado e vira a linha "ℹ Ignorei um clique perdido no menu (...)" no console. Serve para a página não pular sozinha ao trocar o jogo no seletor do topo.
+
 ## 0.35.4
 - Botões: o "Layout completo" foi removido. O layout simples (uma linha por botão, com Editar) é o único e o padrão; o seletor de layout sumiu do topo da página.
 - Trocar o jogo no seletor do topo (ou qualquer atualização de dados) não muda mais a página aberta. A página só muda quando você clica no menu lateral, e ao recarregar o app volta para a última página aberta.

@@ -159,11 +159,6 @@ kbd.k.vaz{border-style:dashed;border-bottom-width:1px;background:transparent;col
 .beditor .voltar{align-self:flex-start}
 .bbarra{display:flex;gap:10px;padding-bottom:20px}
 .btn.principal{background:var(--acento);color:var(--sobre-acento);font-weight:600}
-.bgrade{display:grid;grid-template-columns:270px 1fr;gap:14px;align-items:start}
-.blista{display:flex;flex-direction:column;background:var(--cartao);border:1px solid var(--borda);padding:6px}
-.bitem{display:flex;align-items:center;gap:10px;padding:7px 8px;background:transparent;color:var(--texto);text-align:left;font-size:13px}
-.bitem .bth{width:34px;height:26px}.bitem b{font-weight:500;flex:1;overflow:hidden;text-overflow:ellipsis}
-.bitem.on{background:var(--campo);box-shadow:inset 3px 0 0 var(--acento)}.bitem.sem b{color:var(--mudo)}
 .tag{font-size:11px;color:var(--mudo)}.tag.av{color:var(--aviso)}
 .nota{padding:10px 12px;background:rgba(242,180,65,.08);border:1px solid rgba(242,180,65,.3);color:var(--aviso);font-size:12px}
 .modal.largo{max-width:640px}
@@ -176,10 +171,6 @@ kbd.k.vaz{border-style:dashed;border-bottom-width:1px;background:transparent;col
 select.campo.largo{width:260px}
 .beditor .cx>.dica{margin:8px 0 0 206px}
 .beditor .seg{flex-wrap:wrap}
-.bgrade .cp{grid-template-columns:1fr;gap:6px}.bgrade .cp .dica{grid-column:1}
-.bgrade .cx>.dica{margin-left:0}
-.bgrade .unid{flex-wrap:wrap}
-.blista{position:sticky;top:0}
 
 /* Testar visão */
 .modal.visao{max-width:960px;display:flex;flex-direction:column;overflow:hidden}

@@ -1,9 +1,9 @@
-✔ Autoclick 0.35.0 no Windows, jogo “geral”
-✔ SendInput: pediu (1304,353), o cursor foi para (1304,353)
+✔ Autoclick 0.35.3 no Windows, jogo “caramel”
+✔ SendInput: pediu (908,672), o cursor foi para (908,672)
 ✔ tela principal 1920x1080 px, DPI 96
 ✔ OCR do Windows disponível
 ⚠ sem janela configurada: a busca usa a tela inteira
-✔ captura (tela inteira): 1920x1080 px em 32 ms
-⚠ não há imagens de botões neste jogo (recorte alguns na aba Ferramentas)
-⚠ 'E:\projetos\claude\autoclick_inteligente\jogos\geral\botoes.json' não existe (sem regras: tudo será clicado).
+✔ captura (tela inteira): 1920x1080 px em 24 ms
+✔ 1 imagem(ns) de botão; 1 reconhecida(s) agora (53 ms)
+✔    E: certeza 0.99, escala 1.00
 ✔ Resultado: pronto para um teste real (use Pré-visualizar no Automático e depois Iniciar).

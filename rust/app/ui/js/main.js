@@ -110,18 +110,15 @@ async function iniciar() {
       window.dispatchEvent(new CustomEvent("jogo")); }
   });
   document.addEventListener("ac:log", (e) => logLocal(e.detail));
-  // Menu lateral: só vale um clique de verdade no botão (o botão do mouse foi apertado nele) ou o teclado.
-  // Um "clique" solto, sem o apertar correspondente (por exemplo, sobra do seletor de jogo), é ignorado e anotado no console.
-  let apertou = { botao: null, quando: 0 };
+  // Menu lateral: clique de mouse dentro do botão vale (mesmo que o WebView não entregue o "apertar" logo depois do seletor
+  // de jogo); só é ignorado o clique que chega colado na troca do jogo ou fora do botão (sobra do seletor).
   let seletorTocado = 0;
-  for (const ev of ["pointerdown", "change", "input", "focus", "blur", "keydown"]) q("#jogo").addEventListener(ev, () => { seletorTocado = Date.now(); }, true);
+  for (const ev of ["change", "input"]) q("#jogo").addEventListener(ev, () => { seletorTocado = Date.now(); }, true);
   document.querySelectorAll(".nav").forEach((b) => {
-    b.addEventListener("pointerdown", () => { apertou = { botao: b, quando: Date.now() }; });
     b.addEventListener("click", (ev) => {
-      const doMouse = ev.detail > 0;
-      const valido = doMouse ? apertou.botao === b && Date.now() - apertou.quando < 5000 : Date.now() - seletorTocado > 800;
-      apertou = { botao: null, quando: 0 };
-      if (!valido || (doMouse && Date.now() - seletorTocado < 300)) { logLocal(`ℹ Ignorei um clique perdido no menu (${b.dataset.p}); a página não mudou.`); return; }
+      const r = b.getBoundingClientRect();
+      const dentro = ev.detail === 0 || (ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom);
+      if (!dentro || Date.now() - seletorTocado < 400) { logLocal(`ℹ Ignorei um clique perdido no menu (${b.dataset.p}); a página não mudou.`); return; }
       history.replaceState(null, "", `#${b.dataset.p}`); ir(b.dataset.p);
     });
   });

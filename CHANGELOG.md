@@ -2,6 +2,9 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.35.6
+- Menu lateral: corrigido na 0.35.5 o bloqueio de cliques de verdade logo depois de trocar o jogo. Agora um clique do mouse dentro do botão sempre vale; só é ignorado o clique que chega colado (menos de 0,4 s) na troca do jogo ou fora do botão.
+
 ## 0.35.5
 - Menu lateral: um clique solto no menu (sem o botão do mouse ter sido apertado nele) é ignorado e vira a linha "ℹ Ignorei um clique perdido no menu (...)" no console. Serve para a página não pular sozinha ao trocar o jogo no seletor do topo.
 

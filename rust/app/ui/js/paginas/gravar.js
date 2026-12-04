@@ -4,12 +4,15 @@ import { h, icone, resumo, nomeValido } from "../util.js";
 import { confirmar, pedirNome } from "../dialogos.js";
 import { abrirEditor } from "../editor_gravacao.js";
 
+// O que estava marcado na página; sobrevive a trocar de página no menu (montar roda de novo a cada visita).
+const lembrado = { alvo: null, modo: "uma", voltas: 3 };
+
 export async function montar(raiz) {
   const atalhos = await api.atalhos();
   let scripts = await api.scripts();
-  let alvo = scripts[0]?.nome ?? null;
-  let modo = "uma";
-  let voltas = 3;
+  let alvo = scripts.some((s) => s.nome === lembrado.alvo) ? lembrado.alvo : (scripts[0]?.nome ?? null);
+  let modo = lembrado.modo;
+  let voltas = lembrado.voltas;
   let menuAberto = null;
   const parado = () => estado.atual === "parado";
 
@@ -89,7 +92,7 @@ export async function montar(raiz) {
   const alert_editar = (nome) => abrirEditor(nome, recarregar).catch((e) => document.dispatchEvent(new CustomEvent("ac:log", { detail: `Não consegui abrir “${nome}”: ${String(e?.message ?? e)}` })));
 
   // F10/F11 agem no que está marcado aqui, então o app precisa saber.
-  const avisarSelecao = () => api.selecao(alvo, modo, voltas).catch(() => {});
+  const avisarSelecao = () => { Object.assign(lembrado, { alvo, modo, voltas }); return api.selecao(alvo, modo, voltas).catch(() => {}); };
 
   function desenhar() {
     if (!alvo && scripts.length) alvo = scripts[0].nome;

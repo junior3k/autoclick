@@ -1,7 +1,15 @@
 {
   "pausa_loop": 0,
-  "som_tipo": "sino",
+  "som_tipo": "arquivo",
   "som_volta": true,
   "som_contagem": true,
-  "som_gravacao": true
+  "som_gravacao": true,
+  "modo_auto": "imagem",
+  "palavras": "ok aceitar continuar proximo junior",
+  "jogo": "",
+  "atraso": 3,
+  "intervalo": 1.0,
+  "variacao": 0.15,
+  "inatividade": 600,
+  "ao_travar": "avisar"
 }

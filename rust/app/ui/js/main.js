@@ -1,6 +1,6 @@
 import { mostrarNovidades } from "./novidades.js";
 import { api } from "./api.js";
-import { estado, aoMudar, aplicar } from "./estado.js";
+import { estado, aoMudar, aplicar, formatarContagem } from "./estado.js";
 import { aplicarConfig, ligarMouse } from "./config.js";
 import { h } from "./util.js";
 
@@ -52,11 +52,18 @@ function pintarEstado() {
   q("#pausar").textContent = `${pausado ? "Continuar" : "Pausar"} · ${atalhosTopo.pausar}`;
 }
 
-function pintarConsole() {
+function pintarResumo() {
   const ultima = estado.log[estado.log.length - 1];
   const barra = q("#console-resumo");
+  const falta = estado.espera === null ? 0 : (estado.espera - Date.now()) / 1000;
+  if (estado.espera !== null && falta <= 0) estado.espera = null;
   barra.replaceChildren(
-    ...(ultima ? [h("b", {}, `[${ultima.hora}]`), ` ${ultima.texto}`] : ["Pronto."]));
+    ...(estado.espera !== null ? [h("b", {}, "Esperando "), h("span", { class: "contagem" }, formatarContagem(falta))]
+      : ultima ? [h("b", {}, `[${ultima.hora}]`), ` ${ultima.texto}`] : ["Pronto."]));
+}
+
+function pintarConsole() {
+  pintarResumo();
   q("#console-log").textContent = estado.log.map((l) => `[${l.hora}] ${l.texto}`).join("\n") || "Pronto.";
   q("#console-log").scrollTop = 1e9;
 }
@@ -104,6 +111,7 @@ async function iniciar() {
   q("#console-limpar").onclick = () => { estado.log.length = 0; aplicar({ tipo: "nada" }); };
   q("#console-copiar").onclick = () => navigator.clipboard?.writeText(q("#console-log").textContent);
   pintarEstado(); pintarConsole();
+  setInterval(() => { if (estado.espera !== null) pintarResumo(); }, 250); // contagem regressiva da espera
   await ir(location.hash.slice(1) || "gravar");
   document.documentElement.dataset.pronto = "1";
   // Avisa a versão antiga (se foi ela que nos abriu) e mostra "O que mudou" uma única vez.

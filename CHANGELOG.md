@@ -2,6 +2,16 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.35.13
+- As Ferramentas (recortar botão, destino de arrasto, mapa das regras, calibrar, diagnóstico) saíram da página Jogos e foram para Configurações › Jogos, que estava vazia. A página Jogos ficou só com a lista de jogos e as estatísticas.
+- Corrigido um "false" solto que aparecia acima das ferramentas.
+
+## 0.35.12
+- Configurações: os ícones de "Layout em abas" e "Layout em lista" agora preenchem o botão (botão 40×36 px, ícone 22 px, sem a folga que deixava o ícone pequeno).
+
+## 0.35.11
+- Rotinas: as colunas "O quê" e "Quando" agora se chamam "Ação" e "Repetição / duração".
+
 ## 0.35.10
 - Detecção do jogo pelos logs corrigida: antes ela olhava TODOS os jogos por onde o Roblox passou (teleportes) e reconhecia um jogo cadastrado onde você já tinha estado, mesmo com outro aberto agora (ex.: dizia "Caramel" com outro jogo na tela). Agora só vale o jogo atual: o lugar da última entrada nos logs e o universo dessa mesma entrada.
 - O aprendizado de ids também foi corrigido: um jogo reconhecido só ganha os ids do jogo atual (lugar + universo), e não mais os de qualquer jogo que apareceu nos logs. Se o seu Caramel já juntou ids errados, apague-os em Jogos › Reconhecer o jogo › Ids e salve.

@@ -65,9 +65,9 @@
 /* Configurações em abas (layout do canvas) */
 .cfg-topo{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .vis .seg{display:inline-flex}
-.vis button{width:34px;height:30px;display:grid;place-items:center;background:var(--botao);color:var(--mudo)}
+.vis button{width:40px;height:36px;padding:0;box-sizing:border-box;display:grid;place-items:center;background:var(--botao);color:var(--mudo)}
 .vis button.on{background:var(--acento);color:var(--sobre-acento)}
-.vis svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.vis svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .abas{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--borda);margin:6px 0 16px}
 .abas button{background:transparent;color:var(--mudo);padding:9px 16px;font-size:13px}
 .abas button:hover{color:var(--texto)}

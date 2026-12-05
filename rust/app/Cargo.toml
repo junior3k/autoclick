@@ -1,6 +1,6 @@
 [package]
 name = "autoclick-app"
-version = "0.35.10"
+version = "0.35.13"
 edition = "2021"
 
 [build-dependencies]

@@ -1,9 +1,11 @@
-✔ Autoclick 0.35.8 no Windows, jogo “caramel”
-✔ SendInput: pediu (800,686), o cursor foi para (800,686)
+✔ Autoclick 0.35.10 no Windows, jogo “caramel”
+⚠ SendInput: pediu (1275,574), o cursor foi para (1265,574): diferença indica escala de tela/DPI; o clique pode errar o alvo
 ✔ tela principal 1920x1080 px, DPI 96
 ✔ OCR do Windows disponível
-⚠ sem janela configurada: a busca usa a tela inteira
-✔ captura (tela inteira): 1920x1080 px em 28 ms
-✔ 1 imagem(ns) de botão; 0 reconhecida(s) agora (1839 ms)
+✔ janela “Roblox”: 958x1000 em (1,31)
+⚠ a janela NÃO está ativa agora (clique nela antes de iniciar)
+✔ captura (janela “Roblox”): 958x1000 px em 21 ms
+✔ 1 imagem(ns) de botão; 0 reconhecida(s) agora (870 ms)
 ⚠ nenhum botão reconhecido agora (jogo na tela? mesmo tamanho dos PNGs?)
+⚠ 'E:\projetos\claude\autoclick_inteligente\jogos\caramel\botoes.json' não existe (sem regras: tudo será clicado).
 ✔ Resultado: pronto para um teste real (use Pré-visualizar no Automático e depois Iniciar).

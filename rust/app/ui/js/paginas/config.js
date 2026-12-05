@@ -2,6 +2,8 @@ import { linhasDeNotas } from "../novidades.js";
 import { api } from "../api.js";
 import { aplicarConfig, configAtual } from "../config.js";
 import { h } from "../util.js";
+import { estado } from "../estado.js";
+import { montarFerramentas } from "./ferramentas.js";
 
 // Dois jeitos de mostrar as mesmas opções: "abas" (como no canvas, o padrão) e "lista" (uma coluna só).
 const ICONES = {
@@ -259,7 +261,7 @@ function conteudo(c) {
         numero("Volume", "Os sons são sempre suaves; 0 = mudo.", "som_volume", nu("som_volume", 37), { min: 0, max: 100, passo: 5, unidade: "%" }),
         somArquivo(typeof c.som_arquivo === "string" ? c.som_arquivo : "")),
     ],
-    jogos: [grupo("Jogos", "Perfis por jogo e detecção automática.", h("p", { class: "mudo" }, "Chega numa próxima versão."))],
+    jogos: [grupo("Ferramentas", "Recortar botões, mapa das regras, calibrar e diagnóstico do jogo em uso.", montarFerramentas(estado.atual === "parado"))],
     manutencao: [grupo("Atualização", "O programa confere a assinatura do administrador antes de instalar.",
       interruptor("Procurar atualização ao abrir", "Só avisa; nunca instala sozinho.", "atualizar_ao_abrir", bo("atualizar_ao_abrir", true)),
       cartaoAtualizacao())],
@@ -280,7 +282,7 @@ function desenhar() {
   const topo = h("div", { class: "cfg-topo" }, h("h1", {}, "Configurações"), seletorLayout());
   if (layout === "lista") {
     // tudo numa coluna só, na ordem das abas
-    raiz.replaceChildren(h("div", { class: "pg" }, topo, ...ABAS.filter(([k]) => k !== "jogos").flatMap(([k]) => A[k]).flat()));
+    raiz.replaceChildren(h("div", { class: "pg" }, topo, ...ABAS.flatMap(([k]) => A[k]).flat()));
     return;
   }
   raiz.replaceChildren(h("div", { class: "pg" }, topo,

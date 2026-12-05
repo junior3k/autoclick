@@ -1,17 +1,15 @@
-// Página Jogos e ferramentas. Aba Jogos: escolher/criar/apagar jogo, reconhecer o jogo e estatísticas.
+// Página Jogos: escolher/criar/apagar jogo, reconhecer o jogo e estatísticas. (As ferramentas ficam em Configurações › Jogos.)
 // Layout simples é o padrão; o botão do topo alterna para o completo (acrescenta "Reconhecer o jogo").
 import { api } from "../api.js";
 import { aoMudar, estado } from "../estado.js";
 import { h } from "../util.js";
 import { confirmar, pedirNome } from "../dialogos.js";
-import { montarFerramentas } from "./ferramentas.js";
 
 let raiz;
 let abortadaAtual = () => false; // a página já foi trocada: respostas atrasadas não podem redesenhar por cima da página nova
 let dados = { atual: "geral", nome_atual: "", jogos: [], detectar_jogo: true };
 let sel = "geral";
 let stats = { linhas: [], top: [] };
-let aba = "jogos";
 let layout = lembrar("layout") === "completo" ? "completo" : "simples";
 let msg = { texto: "", erro: false };
 let ocupado = false;
@@ -150,24 +148,14 @@ function cartaoStats() {
     stats.top.length > 0 && h("p", { class: "mudo" }, "Cliques por botão (jogo em uso): " + stats.top.map(([k, v]) => `${k} ${v}`).join(", ")));
 }
 
-// ---------------------------------------------------------------- aba Ferramentas
-function abaFerramentas() {
-  return montarFerramentas(parado());
-}
-
 // ---------------------------------------------------------------- página
 function desenhar() {
   if (abortadaAtual()) return;
   const alternar = h("button", { class: "btn leve", type: "button", onclick: () => { layout = layout === "simples" ? "completo" : "simples"; lembrar("layout", layout); desenhar(); } },
     layout === "simples" ? "Layout completo" : "Layout simples");
-  const abas = h("div", { class: "seg", role: "tablist", "aria-label": "Seções" },
-    [["jogos", "Jogos"], ["ferramentas", "Ferramentas"]].map(([id, t]) => h("button", { type: "button", role: "tab", class: aba === id ? "on" : "", "aria-selected": aba === id, onclick: () => { aba = id; desenhar(); } }, t)));
   raiz.replaceChildren(h("div", { class: "pg jogos" },
-    h("div", { class: "auto-topo" }, h("h1", {}, "Jogos e ferramentas"), aba === "jogos" ? alternar : false),
-    abas,
-    aba === "jogos"
-      ? h("div", { class: "jg-col" }, cartaoLista(), layout === "completo" ? cartaoReconhecer() : false, cartaoStats())
-      : abaFerramentas(),
+    h("div", { class: "auto-topo" }, h("h1", {}, "Jogos"), alternar),
+    h("div", { class: "jg-col" }, cartaoLista(), layout === "completo" ? cartaoReconhecer() : false, cartaoStats()),
     caixaMsg));
   pintarMsg();
 }

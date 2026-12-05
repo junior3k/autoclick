@@ -11,5 +11,6 @@
   "intervalo": 1.0,
   "variacao": 0.15,
   "inatividade": 600,
-  "ao_travar": "avisar"
+  "ao_travar": "avisar",
+  "detectar_jogo": false
 }

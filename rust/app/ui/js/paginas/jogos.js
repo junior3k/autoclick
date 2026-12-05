@@ -8,7 +8,7 @@ import { montarFerramentas } from "./ferramentas.js";
 
 let raiz;
 let abortadaAtual = () => false; // a página já foi trocada: respostas atrasadas não podem redesenhar por cima da página nova
-let dados = { atual: "geral", nome_atual: "", jogos: [], detectar_jogo: false };
+let dados = { atual: "geral", nome_atual: "", jogos: [], detectar_jogo: true };
 let sel = "geral";
 let stats = { linhas: [], top: [] };
 let aba = "jogos";

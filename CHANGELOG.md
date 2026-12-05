@@ -2,6 +2,10 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.35.10
+- Detecção do jogo pelos logs corrigida: antes ela olhava TODOS os jogos por onde o Roblox passou (teleportes) e reconhecia um jogo cadastrado onde você já tinha estado, mesmo com outro aberto agora (ex.: dizia "Caramel" com outro jogo na tela). Agora só vale o jogo atual: o lugar da última entrada nos logs e o universo dessa mesma entrada.
+- O aprendizado de ids também foi corrigido: um jogo reconhecido só ganha os ids do jogo atual (lugar + universo), e não mais os de qualquer jogo que apareceu nos logs. Se o seu Caramel já juntou ids errados, apague-os em Jogos › Reconhecer o jogo › Ids e salve.
+
 ## 0.35.9
 - Jogos: "Trocar de jogo sozinho pelos logs do Roblox" agora vem LIGADO por padrão, como na versão Python (na versão Rust vinha desligado, por isso nada era detectado sozinho). Quem já salvou a opção desligada continua com ela desligada.
 - Logs do Roblox: além de `%LOCALAPPDATA%\Roblox\logs`, procura também a pasta da versão da Microsoft Store e usa a que tem o log mais recente.

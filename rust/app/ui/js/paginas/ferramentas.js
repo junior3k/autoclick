@@ -228,7 +228,7 @@ function cartao(titulo, ajuda, ...resto) {
 
 export function montarFerramentas(parado) {
   const raiz = h("div", { class: "jg-col" }, h("p", { class: "mudo" }, "Carregando…"));
-  api.ferrInfo().then((info) => raiz.replaceChildren(...cartoes(info, parado))).catch((e) => raiz.replaceChildren(h("p", { class: "mudo" }, erroTexto(e))));
+  api.ferrInfo().then((info) => raiz.replaceChildren(...cartoes(info, parado).filter(Boolean))).catch((e) => raiz.replaceChildren(h("p", { class: "mudo" }, erroTexto(e))));
   return raiz;
 }
 

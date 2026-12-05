@@ -127,7 +127,7 @@ export async function montar(raiz, abortada = () => false) {
         h("b", {}, "s")),
       h("div", { class: "cartao tabela" },
         rot.itens.length
-          ? h("table", {}, h("thead", {}, h("tr", {}, ["#", "O quê", "Quando", ""].map((t) => h("th", {}, t)))),
+          ? h("table", {}, h("thead", {}, h("tr", {}, ["#", "Ação", "Repetição / duração", ""].map((t) => h("th", {}, t)))),
               h("tbody", {}, rot.itens.map(linha)))
           : h("div", { class: "vazio" }, "Rotina vazia. Adicione um script ou uma espera.")),
       h("div", { class: "grupo-btn" },

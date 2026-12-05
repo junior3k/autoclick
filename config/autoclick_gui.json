@@ -5,12 +5,18 @@
   "som_contagem": true,
   "som_gravacao": true,
   "modo_auto": "imagem",
-  "palavras": "ok aceitar continuar proximo junior",
+  "palavras": "ok aceitar continuar",
   "jogo": "caramel",
   "atraso": 3,
   "intervalo": 1.0,
   "variacao": 0.15,
   "inatividade": 600,
   "ao_travar": "avisar",
-  "detectar_jogo": false
+  "detectar_jogo": false,
+  "janela": "Roblox",
+  "atalho_pausar": "F8",
+  "atalho_parar": "F9",
+  "atalho_gravar": "F10",
+  "atalho_reproduzir": "F11",
+  "tema": "escuro"
 }

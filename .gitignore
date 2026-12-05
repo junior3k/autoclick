@@ -26,3 +26,20 @@ autoclick_instalacao.txt
 /rotina.json
 /pistas_roblox.txt
 /previa_viva.png
+
+# Compilação (Rust/Tauri)
+/rust/target/
+**/target/
+/rust/app/gen/schemas/
+*.pdb
+*.rlib
+*.rmeta
+
+# Python
+*.pyc
+.pytest_cache/
+
+# Gerados por testes e publicação
+/_release/
+/_release_rust/
+/_atualizacao/

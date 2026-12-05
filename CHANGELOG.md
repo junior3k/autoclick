@@ -2,6 +2,11 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.35.7
+- Corrigida a causa do salto de página ao trocar o jogo: as páginas Gravar e Rotinas continuavam "ouvindo" o motor depois de você sair delas e se redesenhavam por cima da página aberta (quase sempre Rotinas). Agora cada página se desliga ao sair, e o menu descarta uma página que ainda estava carregando quando você já foi para outra.
+- Botões, Configurações, Automático e Jogos: uma resposta atrasada (salvar, listar, abrir o editor) não redesenha mais por cima da página nova.
+- Botões: ao salvar ou remover uma regra, a miniatura certa é renovada.
+
 ## 0.35.6
 - Menu lateral: corrigido na 0.35.5 o bloqueio de cliques de verdade logo depois de trocar o jogo. Agora um clique do mouse dentro do botão sempre vale; só é ignorado o clique que chega colado (menos de 0,4 s) na troca do jogo ou fora do botão.
 

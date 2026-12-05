@@ -7,6 +7,7 @@ import { confirmar, pedirNome } from "../dialogos.js";
 import { montarFerramentas } from "./ferramentas.js";
 
 let raiz;
+let abortadaAtual = () => false; // a página já foi trocada: respostas atrasadas não podem redesenhar por cima da página nova
 let dados = { atual: "geral", nome_atual: "", jogos: [], detectar_jogo: false };
 let sel = "geral";
 let stats = { linhas: [], top: [] };
@@ -156,6 +157,7 @@ function abaFerramentas() {
 
 // ---------------------------------------------------------------- página
 function desenhar() {
+  if (abortadaAtual()) return;
   const alternar = h("button", { class: "btn leve", type: "button", onclick: () => { layout = layout === "simples" ? "completo" : "simples"; lembrar("layout", layout); desenhar(); } },
     layout === "simples" ? "Layout completo" : "Layout simples");
   const abas = h("div", { class: "seg", role: "tablist", "aria-label": "Seções" },
@@ -173,6 +175,7 @@ function desenhar() {
 export async function montar(area, abortada = () => false) {
   desligar();
   raiz = area;
+  abortadaAtual = abortada;
   msg = { texto: "", erro: false };
   try { await carregar(); } catch (e) { dizer(erroTexto(e), true); }
   if (abortada()) return;

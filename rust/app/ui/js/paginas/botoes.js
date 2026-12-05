@@ -20,6 +20,7 @@ function lembrar(k, v) {
 }
 
 let raiz, dados;
+let abortadaAtual = () => false; // a página já foi trocada: respostas atrasadas não podem redesenhar por cima da página nova
 let editando = null; // nome do botão em edição (tela de edição)
 const miniaturas = new Map();
 let menuAberto = null;
@@ -262,12 +263,15 @@ function botoesDeFerramenta() {
 }
 
 async function desenhar_pagina() {
+  if (abortadaAtual()) return;
   const topo = h("div", { class: "cfg-topo" }, h("h1", {}, "Botões"), h("div", { class: "bdir" }, botoesDeFerramenta(), menuMais()));
   const sub = h("div", { class: "mudo" }, dados.erro ? `⚠ ${dados.erro}` : `Jogo: ${dados.jogo} · ${dados.itens.length} ${dados.itens.length === 1 ? "botão" : "botões"} · pasta ${dados.pasta}`);
   const vazio = h("div", { class: "mudo" }, "Nenhum botão ainda. Clique em “Recortar novo botão” para criar o primeiro a partir da tela do jogo (ou coloque PNGs em “Abrir pasta das imagens”, no menu Mais).");
-  const depois = async (removido) => { dados = await api.botoesListar(); editando = null; miniaturas.delete(editando); desenhar_pagina(); };
+  const depois = async () => { const antes = editando; dados = await api.botoesListar(); editando = null; miniaturas.delete(antes); desenhar_pagina(); };
   if (editando) {
-    raiz.replaceChildren(h("div", { class: "pg" }, topo, await editor(editando, depois, () => { editando = null; desenhar_pagina(); })));
+    const ed = await editor(editando, depois, () => { editando = null; desenhar_pagina(); });
+    if (abortadaAtual()) return;
+    raiz.replaceChildren(h("div", { class: "pg" }, topo, ed));
     return;
   }
   raiz.replaceChildren(h("div", { class: "pg" }, topo, sub, ...(dados.itens.length ? dados.itens.map((it) => linhaDoBotao(it)) : [vazio])));
@@ -275,6 +279,7 @@ async function desenhar_pagina() {
 
 export async function montar(area, abortada = () => false) {
   raiz = area;
+  abortadaAtual = abortada;
   editando = null;
   dados = await api.botoesListar();
   if (abortada()) return;

@@ -16,6 +16,7 @@ let cfg = {};
 let layout = lembrar("layout") === "completo" ? "completo" : "simples";
 let maisAberto = false;
 let raiz;
+let abortadaAtual = () => false; // a página já foi trocada: respostas atrasadas não podem redesenhar por cima da página nova
 let desligar = () => {};
 let ultimo = { status: null, previa: null, fim: null, vista: null };
 
@@ -223,6 +224,7 @@ async function iniciar(erro) {
 }
 
 function desenhar() {
+  if (abortadaAtual()) return;
   const erro = h("div", { class: "erro-campo", role: "alert" });
   const rodando = estado.atual !== "parado";
   const preVer = h("button", { class: "btn", type: "button", disabled: rodando, onclick: (e) => previsualizar(e.currentTarget) }, "Pré-visualizar");
@@ -245,6 +247,7 @@ function desenhar() {
 export async function montar(area, abortada = () => false) {
   desligar();
   raiz = area;
+  abortadaAtual = abortada;
   cfg = await api.config();
   if (abortada()) return;
   desenhar();

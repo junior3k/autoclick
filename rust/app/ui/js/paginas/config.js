@@ -25,6 +25,7 @@ function svg(partes) {
 const ABAS = [["geral", "Geral"], ["gravacao", "Gravação"], ["atalhos", "Atalhos"], ["sons", "Avisos e sons"], ["jogos", "Jogos"], ["manutencao", "Manutenção"]];
 
 let raiz;
+let abortadaAtual = () => false; // a página já foi trocada: respostas atrasadas não podem redesenhar por cima da página nova
 let todas = {};
 let layout = lembrar("layout") === "lista" ? "lista" : "abas";
 let aba = ABAS.some(([k]) => k === lembrar("aba")) ? lembrar("aba") : "geral";
@@ -273,6 +274,7 @@ function seletorLayout() {
 }
 
 function desenhar() {
+  if (abortadaAtual()) return;
   const c = { ...todas, ...configAtual() };
   const A = conteudo(c);
   const topo = h("div", { class: "cfg-topo" }, h("h1", {}, "Configurações"), seletorLayout());
@@ -289,6 +291,7 @@ function desenhar() {
 
 export async function montar(area, abortada = () => false) {
   raiz = area;
+  abortadaAtual = abortada;
   todas = await api.config();
   if (abortada()) return;
   aplicarConfig(todas);

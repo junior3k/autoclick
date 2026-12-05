@@ -121,22 +121,16 @@ async function iniciar() {
   aoMudar(() => { pintarEstado(); pintarConsole(); });
   await api.aoEvento((ev) => {
     aplicar(ev);
-    if (ev.tipo === "jogo") { pintarJogo(); // só atualiza o seletor e avisa quem escuta; a página ativa não muda
-      window.dispatchEvent(new CustomEvent("jogo")); }
+    if (ev.tipo === "jogo") {
+      pintarJogo();
+      // Trocou o jogo: a mesma página é montada de novo já com os arquivos do jogo novo (scripts, rotina, botões, opções).
+      // Continua na página em que você está; o que estava marcado é mantido quando existe no jogo novo.
+      if (paginaAtual) ir(paginaAtual);
+      window.dispatchEvent(new CustomEvent("jogo"));
+    }
   });
   document.addEventListener("ac:log", (e) => logLocal(e.detail));
-  // Menu lateral: clique de mouse dentro do botão vale (mesmo que o WebView não entregue o "apertar" logo depois do seletor
-  // de jogo); só é ignorado o clique que chega colado na troca do jogo ou fora do botão (sobra do seletor).
-  let seletorTocado = 0;
-  for (const ev of ["change", "input"]) q("#jogo").addEventListener(ev, () => { seletorTocado = Date.now(); }, true);
-  document.querySelectorAll(".nav").forEach((b) => {
-    b.addEventListener("click", (ev) => {
-      const r = b.getBoundingClientRect();
-      const dentro = ev.detail === 0 || (ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom);
-      if (!dentro || Date.now() - seletorTocado < 400) { logLocal(`ℹ Ignorei um clique perdido no menu (${b.dataset.p}); a página não mudou.`); return; }
-      history.replaceState(null, "", `#${b.dataset.p}`); ir(b.dataset.p);
-    });
-  });
+  document.querySelectorAll(".nav").forEach((b) => b.addEventListener("click", () => { history.replaceState(null, "", `#${b.dataset.p}`); ir(b.dataset.p); }));
   q("#console-barra").onclick = () => {
     const c = q("#console");
     c.classList.toggle("aberto");

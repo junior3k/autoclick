@@ -133,8 +133,8 @@ export async function montar(raiz, abortada = () => false) {
       h("div", { class: "lista", role: "radiogroup", "aria-label": "Script" },
         scripts.length ? scripts.map(linha) : h("div", { class: "vazio" }, "Nenhum script ainda. Grave o primeiro ou importe um arquivo."),
         h("div", { class: "novos" },
-          h("button", { class: "importar", disabled: !parado(), onclick: () => novo() }, "Novo script"),
-          h("button", { class: "importar", disabled: !parado(), onclick: async () => { alvo = (await api.importar()) ?? alvo; await recarregar(); } }, "Importar arquivo .json"))));
+          h("button", { class: "importar", disabled: !parado(), onclick: () => novo() }, "Criar"),
+          h("button", { class: "importar", disabled: !parado(), onclick: async () => { alvo = (await api.importar()) ?? alvo; await recarregar(); } }, "Importar"))));
     raiz.replaceChildren(pg);
   }
 

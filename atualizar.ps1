@@ -11,6 +11,10 @@
       autoclick_gui.json, logs, historico, erros, backup, build, dist, _release...) nem em
       autoclick/chave_publica.py e autoclick/servidor_padrao.py (a sua chave e o seu endereço).
     - Arquivos que existiam e sumiram do zip são só LISTADOS; com -RemoverObsoletos eles são apagados.
+    - Limpa o que não deve ficar no repositório: a pasta de compilação do Rust (rust\target e parecidas), arquivos
+      gerados pelo Tauri e lixo de build. Apaga do disco, tira do índice do git (git rm --cached; nada do seu código
+      é tocado) e garante as linhas certas no .gitignore. Use -ManterCompilacao para não apagar a pasta target (a
+      próxima compilação segue rápida; ela só deixa de ser versionada) ou -SemLimpeza para pular tudo isso.
     - No fim mostra o "git status" e os comandos para enviar (commit, push e tag).
 
 .PARAMETER Zip
@@ -25,6 +29,12 @@
 .PARAMETER Simular
     Só mostra o que seria feito; não altera nada.
 
+.PARAMETER ManterCompilacao
+    Na limpeza, não apaga a pasta rust\target do disco (só garante que ela fica fora do git).
+
+.PARAMETER SemLimpeza
+    Pula a limpeza dos arquivos de compilação e do .gitignore.
+
 .EXAMPLE
     pwsh .\atualizar.ps1
     pwsh .\atualizar.ps1 -Simular
@@ -35,7 +45,9 @@ param(
     [string]$Zip,
     [string]$Projeto,
     [switch]$RemoverObsoletos,
-    [switch]$Simular
+    [switch]$Simular,
+    [switch]$ManterCompilacao,
+    [switch]$SemLimpeza
 )
 
 $ErrorActionPreference = 'Stop'
@@ -91,6 +103,88 @@ function Test-Protegido([string]$rel) {
     if ($partes[0] -in $protegidosRaiz) { return $true }
     if ($partes.Count -eq 1 -and $partes[0] -in $protegidosArq) { return $true }
     return ($r -in $protegidosCaminho)
+}
+
+# ---------------------------------------------------------------- limpeza do que não vai para o repositório
+# Linhas que precisam estar no .gitignore (compilação do Rust/Tauri e lixo de teste).
+$linhasGitignore = @(
+    '# Compilação (Rust/Tauri)', '/rust/target/', '**/target/', '/rust/app/gen/schemas/', '*.pdb', '*.rlib', '*.rmeta',
+    '# Python', '__pycache__/', '*.pyc', '.pytest_cache/', '.venv/',
+    '# Gerados por testes e publicação', '/_release/', '/_release_rust/', '/_atualizacao/'
+)
+# Pastas de compilação que podem ser apagadas do disco (só aparecem se você rodou cargo build/run/test).
+$pastasDeCompilacao = @('rust\target', 'rust\app\target', 'rust\core\target', 'rust\win\target', 'rust\xtask\target',
+                        'rust\app\gen\schemas', '_release_rust')
+# Padrões que não podem estar no índice do git (git rm --cached; os arquivos do disco não são tocados aqui).
+$padroesFora = @('rust/target', ':(glob)rust/**/target/**', 'rust/app/gen/schemas', '_release_rust', ':(glob)**/*.pdb',
+                 ':(glob)**/__pycache__/**', ':(glob)**/*.pyc')
+
+function Get-TamanhoMB([string]$pasta) {
+    try {
+        $b = (Get-ChildItem -LiteralPath $pasta -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
+        return [math]::Round(($b / 1MB), 1)
+    } catch { return 0 }
+}
+
+function Invoke-Limpeza([string]$proj, [bool]$simular, [bool]$manter) {
+    Write-Host ''
+    Write-Host 'Limpeza (compilação e lixo que não vai para o git):' -ForegroundColor Cyan
+    $nada = $true
+
+    # 1) .gitignore: acrescenta só o que falta, sem mexer no que você já tem.
+    $gi = Join-Path $proj '.gitignore'
+    $atual = if (Test-Path -LiteralPath $gi) { @(Get-Content -LiteralPath $gi) } else { @() }
+    $faltam = @($linhasGitignore | Where-Object { $_ -notlike '#*' -and ($atual -notcontains $_) })
+    if ($faltam.Count -gt 0) {
+        $nada = $false
+        Write-Host "  + .gitignore: acrescentando $($faltam.Count) linha(s)"
+        if (-not $simular) {
+            $novo = @()
+            $cabecalho = ''
+            foreach ($l in $linhasGitignore) {
+                if ($l -like '#*') { $cabecalho = $l; continue }
+                if ($atual -notcontains $l) {
+                    if ($cabecalho) { $novo += ''; $novo += $cabecalho; $cabecalho = '' }
+                    $novo += $l
+                }
+            }
+            Add-Content -LiteralPath $gi -Value $novo -Encoding utf8
+        }
+    }
+
+    # 2) tira do índice do git o que já tinha sido versionado por engano
+    if ((Get-Command git -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath (Join-Path $proj '.git'))) {
+        foreach ($pad in $padroesFora) {
+            $rastreados = @(git -C $proj ls-files -- $pad 2>$null)
+            if ($rastreados.Count -gt 0) {
+                $nada = $false
+                Write-Host ("  - git: tirando {0} arquivo(s) de '{1}' do repositório (continuam no disco)" -f $rastreados.Count, $pad)
+                if (-not $simular) { git -C $proj rm -r -q --cached -- $pad 2>$null | Out-Null }
+            }
+        }
+    }
+
+    # 3) apaga do disco as pastas de compilação
+    if ($manter) {
+        Write-Host '  (pasta target mantida por causa de -ManterCompilacao; ela fica só fora do git)' -ForegroundColor DarkGray
+    } else {
+        foreach ($rel in $pastasDeCompilacao) {
+            $pasta = Join-Path $proj $rel
+            if (-not (Test-Path -LiteralPath $pasta -PathType Container)) { continue }
+            $nada = $false
+            $mb = Get-TamanhoMB $pasta
+            Write-Host ("  - apagando {0} ({1} MB)" -f $rel, $mb)
+            if (-not $simular) {
+                try { Remove-Item -LiteralPath $pasta -Recurse -Force -ErrorAction Stop }
+                catch {
+                    # caminhos muito longos do Windows: o cmd aguenta
+                    cmd /c rd /s /q "`"$pasta`"" 2>$null
+                    if (Test-Path -LiteralPath $pasta) { Write-Warning "Não consegui apagar $rel (algum programa está usando? feche o app compilado e tente de novo)." }
+                }
+            }
+        }
+    }
+    if ($nada) { Write-Host '  nada a limpar.' -ForegroundColor DarkGray }
 }
 
 function Get-VersaoDoProjeto([string]$pasta) {
@@ -199,6 +293,7 @@ try {
     Write-Host ''
     Write-Host ("Novos: {0} · alterados: {1} · iguais: {2} · obsoletos: {3}" -f $novos, $alterados, $iguais, $obsoletos.Count) -ForegroundColor Green
     if ($falhas -gt 0) { Write-Warning "$falhas arquivo(s) não puderam ser copiados (veja os avisos acima)." }
+    if (-not $SemLimpeza) { Invoke-Limpeza $Projeto ([bool]$Simular) ([bool]$ManterCompilacao) }
     if ($Simular) { return }
 
     if (Get-Command git -ErrorAction SilentlyContinue) {

@@ -107,7 +107,7 @@ fn main() {
                     let _ = janela.hide();
                     // Avisa que o programa continua rodando (senão parece que fechou): balão do Windows, em outra thread.
                     std::thread::spawn(|| {
-                        let _ = autoclick_win::aviso::notificar("Autoclick inteligente", "O aplicativo foi enviado para a bandeja do sistema. Para abrir de novo, clique no ícone perto do relógio.");
+                        let _ = autoclick_win::aviso::notificar("Enviado para a bandeja", "Para abrir de novo, clique no ícone perto do relógio.");
                     });
                 }
             }

@@ -2,6 +2,11 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.36.0
+- Avisos do Windows (bandeja, Automático, "Testar aviso") agora são notificações nativas do Windows, sem abrir o PowerShell: saem com o nome "Autoclick inteligente" e o ícone do programa, e não mais como "Windows PowerShell 5.1". Na primeira vez o programa registra o nome e o ícone na chave do usuário (HKCU\Software\Classes\AppUserModelId\Autoclick.Inteligente) e grava o ícone em %LOCALAPPDATA%\Autoclick; não precisa de administrador.
+- Aviso de "enviado para a bandeja": texto encurtado ("Enviado para a bandeja" / "Para abrir de novo, clique no ícone perto do relógio.").
+- Não há mais plano B pelo PowerShell: se a notificação nativa falhar, o motivo aparece no console.
+
 ## 0.35.13
 - As Ferramentas (recortar botão, destino de arrasto, mapa das regras, calibrar, diagnóstico) saíram da página Jogos e foram para Configurações › Jogos, que estava vazia. A página Jogos ficou só com a lista de jogos e as estatísticas.
 - Corrigido um "false" solto que aparecia acima das ferramentas.

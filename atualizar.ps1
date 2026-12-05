@@ -15,7 +15,10 @@
       gerados pelo Tauri e lixo de build. Apaga do disco, tira do índice do git (git rm --cached; nada do seu código
       é tocado) e garante as linhas certas no .gitignore. Use -ManterCompilacao para não apagar a pasta target (a
       próxima compilação segue rápida; ela só deixa de ser versionada) ou -SemLimpeza para pular tudo isso.
-    - No fim mostra o "git status" e os comandos para enviar (commit, push e tag).
+    - Depois da limpeza roda sozinho: git add -A ; git commit -m "<versão>" ; git push origin main
+      (use -SemGit para só atualizar os arquivos e não enviar nada).
+    - A tag NÃO é criada: quando o CI ficar verde, o script só mostra os dois comandos da tag
+      (git tag v<versão> ; git push origin v<versão>) para você rodar.
 
 .PARAMETER Zip
     Caminho do zip. Padrão: o autoclick_*.zip mais recente em Downloads ou na pasta do projeto.
@@ -35,6 +38,9 @@
 .PARAMETER SemLimpeza
     Pula a limpeza dos arquivos de compilação e do .gitignore.
 
+.PARAMETER SemGit
+    Não roda git add/commit/push: só atualiza os arquivos (e limpa).
+
 .EXAMPLE
     pwsh .\atualizar.ps1
     pwsh .\atualizar.ps1 -Simular
@@ -47,7 +53,8 @@ param(
     [switch]$RemoverObsoletos,
     [switch]$Simular,
     [switch]$ManterCompilacao,
-    [switch]$SemLimpeza
+    [switch]$SemLimpeza,
+    [switch]$SemGit
 )
 
 $ErrorActionPreference = 'Stop'
@@ -187,6 +194,28 @@ function Invoke-Limpeza([string]$proj, [bool]$simular, [bool]$manter) {
     if ($nada) { Write-Host '  nada a limpar.' -ForegroundColor DarkGray }
 }
 
+function Invoke-Publicacao([string]$proj, [string]$versao) {
+    # git add -A ; git commit -m "<versão>" ; git push origin main  (a tag fica para você, depois do CI verde)
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) { throw 'git não encontrado no PATH.' }
+    if (-not (Test-Path -LiteralPath (Join-Path $proj '.git'))) { throw "Esta pasta não é um repositório git: $proj" }
+    Write-Host ''
+    Write-Host 'git:' -ForegroundColor Cyan
+    Write-Host '  git add -A'
+    git -C $proj add -A
+    if ($LASTEXITCODE -ne 0) { throw "git add falhou (código $LASTEXITCODE)." }
+    git -C $proj diff --cached --quiet
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host '  nada novo para commitar (a árvore já estava igual ao último commit).' -ForegroundColor Yellow
+    } else {
+        Write-Host "  git commit -m `"$versao`""
+        git -C $proj commit -m $versao
+        if ($LASTEXITCODE -ne 0) { throw "git commit falhou (código $LASTEXITCODE)." }
+    }
+    Write-Host '  git push origin main'
+    git -C $proj push origin main
+    if ($LASTEXITCODE -ne 0) { throw "git push falhou (código $LASTEXITCODE). Nada foi marcado com tag." }
+}
+
 function Get-VersaoDoProjeto([string]$pasta) {
     # A versão do projeto é a MAIOR entre o Python (pyproject.toml) e o Rust (rust/app/Cargo.toml):
     # as duas seguem a mesma linha de números e a tag v<versão> vale para a que estiver à frente.
@@ -294,19 +323,21 @@ try {
     Write-Host ("Novos: {0} · alterados: {1} · iguais: {2} · obsoletos: {3}" -f $novos, $alterados, $iguais, $obsoletos.Count) -ForegroundColor Green
     if ($falhas -gt 0) { Write-Warning "$falhas arquivo(s) não puderam ser copiados (veja os avisos acima)." }
     if (-not $SemLimpeza) { Invoke-Limpeza $Projeto ([bool]$Simular) ([bool]$ManterCompilacao) }
-    if ($Simular) { return }
+    if ($Simular) {
+        if (-not $SemGit) { Write-Host "(simulação) rodaria: git add -A ; git commit -m `"$vNova`" ; git push origin main" -ForegroundColor Yellow }
+        return
+    }
 
-    if (Get-Command git -ErrorAction SilentlyContinue) {
+    if (-not $SemGit) {
+        Invoke-Publicacao $Projeto $vNova
+    } elseif (Get-Command git -ErrorAction SilentlyContinue) {
         Write-Host ''
         Write-Host 'git status:' -ForegroundColor Cyan
         git -C $Projeto status --short
     }
     Write-Host ''
-    Write-Host 'Próximos passos:' -ForegroundColor Cyan
-    Write-Host '  git add -A'
-    Write-Host "  git commit -m `"$vNova`""
-    Write-Host '  git push origin main'
-    Write-Host "  (quando o CI ficar verde)  git tag v$vNova ; git push origin v$vNova"
+    Write-Host 'Falta só a tag (rode quando o CI ficar verde):' -ForegroundColor Cyan
+    Write-Host "  git tag v$vNova ; git push origin v$vNova"
 }
 catch {
     # Mostra o erro aqui para a janela não fechar antes de você lê-lo.

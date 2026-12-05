@@ -2,6 +2,11 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.35.9
+- Jogos: "Trocar de jogo sozinho pelos logs do Roblox" agora vem LIGADO por padrão, como na versão Python (na versão Rust vinha desligado, por isso nada era detectado sozinho). Quem já salvou a opção desligada continua com ela desligada.
+- Logs do Roblox: além de `%LOCALAPPDATA%\Roblox\logs`, procura também a pasta da versão da Microsoft Store e usa a que tem o log mais recente.
+- "Detectar pelos logs" e "Cadastrar o jogo detectado": quando não acham nada, a mensagem agora diz o porquê (pasta não encontrada, nenhum log das últimas 6 horas ou log ainda sem id de jogo).
+
 ## 0.35.8
 - Trocar o jogo (pelo seletor do topo, pela detecção automática ou na página Jogos) agora atualiza na hora a página em que você está: Gravar, Rotinas, Botões, Automático, Configurações e as demais passam a mostrar os arquivos do jogo novo, sem precisar sair e voltar pelo menu. Você continua na mesma página, e o script marcado em Gravar é mantido se existir no jogo novo.
 - Gravar: o botão "Novo script" virou "Criar" e "Importar arquivo .json" virou "Importar".

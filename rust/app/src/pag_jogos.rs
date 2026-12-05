@@ -25,7 +25,7 @@ fn lista(e: &Estado) -> Value {
             json!({"slug": j.slug, "nome": j.nome, "ids": j.ids, "assinatura": j.assinatura, "botoes": n, "geral": j.geral(), "opcoes": j.opcoes.len()})
         })
         .collect();
-    json!({"atual": atual, "nome_atual": jogos::nome_de(&atual, &raiz), "jogos": itens, "detectar_jogo": config_gui::booleano(&cfg, "detectar_jogo", false)})
+    json!({"atual": atual, "nome_atual": jogos::nome_de(&atual, &raiz), "jogos": itens, "detectar_jogo": config_gui::booleano(&cfg, "detectar_jogo", true)})
 }
 
 /// Troca o jogo em uso: guarda no arquivo de configuração, aplica as opções do jogo e avisa a tela.
@@ -148,7 +148,7 @@ pub fn jogos_detectar_logs(app: AppHandle, e: State<Estado>) -> Result<Value, St
     } else if !id.is_empty() {
         format!("Os logs mostram o id {id}, que nenhum jogo cadastrado tem. Use “Cadastrar o jogo detectado”.")
     } else {
-        "Não achei o jogo nos logs (o Roblox está aberto? a detecção é experimental; use a assinatura visual ou escolha à mão).".into()
+        format!("Não achei o jogo nos logs: {}. A detecção é experimental; use a assinatura visual ou escolha à mão.", jogos::motivo_sem_ids(None))
     };
     Ok(json!({"mensagem": mensagem, "lista": lista(&e)}))
 }
@@ -221,7 +221,7 @@ pub async fn jogos_nome_sugerido(e: State<'_, Estado>) -> Result<Value, String> 
         return Err(format!("Esse jogo já está cadastrado: {}.", jogos::nome_de(&s, &e.raiz())));
     }
     if id.is_empty() || ids.is_empty() {
-        return Err("Nenhum id nos logs agora (o Roblox está aberto no jogo?).".into());
+        return Err(format!("Nenhum id novo nos logs agora: {}.", jogos::motivo_sem_ids(None)));
     }
     let alvo = ids.clone();
     let nome = tauri::async_runtime::spawn_blocking(move || nome_pela_web(&alvo)).await.map_err(|x| x.to_string())?;
@@ -290,7 +290,7 @@ pub fn vigiar(app: AppHandle) {
         loop {
             std::thread::sleep(std::time::Duration::from_secs(10));
             let e = app.state::<Estado>();
-            if !config_gui::booleano(&config_gui::ler(&e.config_json()), "detectar_jogo", false) || rodando(&e) {
+            if !config_gui::booleano(&config_gui::ler(&e.config_json()), "detectar_jogo", true) || rodando(&e) {
                 continue;
             }
             let (slug, id, ids) = olhar_logs(&e);

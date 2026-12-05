@@ -65,3 +65,28 @@ fn reconhece_pela_assinatura() {
     assert_eq!(r.unwrap().0, "b");
     assert_eq!(reconhecer_pela_tela(&lista, |_| vec![]), None);
 }
+
+#[test]
+fn acha_os_logs_da_versao_normal_e_da_store_e_escolhe_o_mais_novo() {
+    let d = std::env::temp_dir().join(format!("ac_logs_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&d);
+    let normal = d.join("Roblox").join("logs");
+    let loja = d.join("Packages").join("ROBLOXCORPORATION.ROBLOX_abc").join("LocalCache").join("Local").join("Roblox").join("logs");
+    fs::create_dir_all(&normal).unwrap();
+    assert_eq!(pastas_candidatas(&d).len(), 1);
+    fs::create_dir_all(&loja).unwrap();
+    let c = pastas_candidatas(&d);
+    assert_eq!(c.len(), 2);
+    assert!(c.contains(&normal) && c.contains(&loja));
+    // Só a normal tem log: ela vence. Depois a da Store ganha um log mais novo: ela vence.
+    fs::write(normal.join("a.log"), "x").unwrap();
+    assert_eq!(escolher_pasta(&c), Some(normal.clone()));
+    std::thread::sleep(std::time::Duration::from_millis(60));
+    fs::write(loja.join("b.log"), "place 123456 ").unwrap();
+    assert_eq!(escolher_pasta(&c), Some(loja.clone()));
+    // O motivo da falha fala da pasta/arquivo certo.
+    assert!(motivo_sem_ids(Some(&loja)).contains("ainda não mostra"));
+    assert!(motivo_sem_ids(Some(&d.join("nao_existe"))).contains("não há log"));
+    assert_eq!(escolher_pasta(&[d.join("nada")]), None);
+    let _ = fs::remove_dir_all(&d);
+}

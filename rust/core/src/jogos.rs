@@ -229,15 +229,49 @@ fn padroes_id() -> &'static [Regex; 4] {
     })
 }
 
-pub fn pasta_logs_roblox() -> Option<PathBuf> {
-    let p = match std::env::var("AUTOCLICK_ROBLOX_LOGS").ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
-        Some(v) => PathBuf::from(v),
-        None => {
-            let base = std::env::var("LOCALAPPDATA").ok().filter(|s| !s.is_empty())?;
-            Path::new(&base).join("Roblox").join("logs")
+/// Onde o Roblox guarda os logs: a instalação normal (`%LOCALAPPDATA%\Roblox\logs`) e a da Microsoft Store
+/// (`%LOCALAPPDATA%\Packages\ROBLOXCORPORATION.ROBLOX_*\LocalCache\Local\Roblox\logs`).
+pub fn pastas_candidatas(local_app_data: &Path) -> Vec<PathBuf> {
+    let mut v = vec![local_app_data.join("Roblox").join("logs")];
+    if let Ok(rd) = fs::read_dir(local_app_data.join("Packages")) {
+        for e in rd.flatten() {
+            if e.file_name().to_string_lossy().to_uppercase().starts_with("ROBLOXCORPORATION.ROBLOX") {
+                v.push(e.path().join("LocalCache").join("Local").join("Roblox").join("logs"));
+            }
         }
+    }
+    v
+}
+
+/// Entre as pastas que existem, a que tem o log mais recente (a do Roblox que está aberto agora).
+pub fn escolher_pasta(candidatas: &[PathBuf]) -> Option<PathBuf> {
+    let mtime = |p: &PathBuf| -> Option<std::time::SystemTime> {
+        fs::read_dir(p).ok()?.flatten().filter(|e| e.path().extension().is_some_and(|x| x == "log")).filter_map(|e| e.metadata().ok()?.modified().ok()).max()
     };
-    p.is_dir().then_some(p)
+    let mut existentes: Vec<&PathBuf> = candidatas.iter().filter(|p| p.is_dir()).collect();
+    existentes.sort_by_key(|p| std::cmp::Reverse(mtime(p)));
+    existentes.first().map(|p| (*p).clone())
+}
+
+pub fn pasta_logs_roblox() -> Option<PathBuf> {
+    if let Some(v) = std::env::var("AUTOCLICK_ROBLOX_LOGS").ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
+        let p = PathBuf::from(v);
+        return p.is_dir().then_some(p);
+    }
+    let base = std::env::var("LOCALAPPDATA").ok().filter(|s| !s.is_empty())?;
+    escolher_pasta(&pastas_candidatas(Path::new(&base)))
+}
+
+/// Por que a detecção pelos logs não achou nada (para a mensagem na tela).
+pub fn motivo_sem_ids(pasta_logs: Option<&Path>) -> String {
+    let Some(pasta) = pasta_logs.map(Path::to_path_buf).or_else(pasta_logs_roblox) else {
+        return "não encontrei a pasta de logs do Roblox (procurei em %LOCALAPPDATA%\\Roblox\\logs e na versão da Microsoft Store)".into();
+    };
+    let Some(arq) = log_mais_novo(&pasta, 6.0 * 3600.0) else {
+        return format!("não há log do Roblox das últimas 6 horas em {} (abra o jogo e tente de novo)", pasta.display());
+    };
+    let nome = arq.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    format!("o log mais novo ({nome}) ainda não mostra o id de nenhum jogo (entre num jogo e tente de novo)")
 }
 
 fn log_mais_novo(pasta: &Path, ate_s: f64) -> Option<PathBuf> {

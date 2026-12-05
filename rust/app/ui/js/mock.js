@@ -75,7 +75,7 @@ export function criarMock() {
     { slug: "blox-fruits", nome: "Blox Fruits", ids: [], assinatura: [], botoes: 3, geral: false, opcoes: 0 },
   ];
   let atualMock = "caramel";
-  const listaJogos = () => ({ atual: atualMock, nome_atual: jogosMock.find((j) => j.slug === atualMock).nome, jogos: structuredClone(jogosMock), detectar_jogo: !!cfg.detectar_jogo });
+  const listaJogos = () => ({ atual: atualMock, nome_atual: jogosMock.find((j) => j.slug === atualMock).nome, jogos: structuredClone(jogosMock), detectar_jogo: cfg.detectar_jogo !== false });
   const trocarJogo = (slug) => {
     if (!jogosMock.some((j) => j.slug === slug)) return Promise.reject(new Error("Esse jogo não existe."));
     atualMock = slug; const nome = jogosMock.find((j) => j.slug === slug).nome;

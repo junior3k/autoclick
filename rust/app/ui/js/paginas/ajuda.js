@@ -4,7 +4,7 @@ import { h } from "../util.js";
 const TOPICOS = [
  [
   "Primeiros passos",
-  "1. Em Configurações, escreva parte do título da janela do jogo (ex.: Roblox).\n2. Na página Gravar, escolha um script (ou crie um em “Novo script…”), clique em Gravar, vá ao jogo e jogue UMA partida normalmente.\n3. Aperte a tecla de parar (F9) para terminar.\n4. Clique em Reproduzir (de preferência em loop) e deixe o programa repetir.\n\nPausar/continuar: F8. Parar: F9, ou jogue o mouse no canto superior esquerdo da tela. Mexer o mouse NÃO pausa o programa."
+  "1. Em Configurações, escreva parte do título da janela do jogo (ex.: Roblox).\n2. Na página Gravar, escolha um script (ou crie um em “Criar”), clique em Gravar, vá ao jogo e jogue UMA partida normalmente.\n3. Aperte a tecla de parar (F9) para terminar.\n4. Clique em Reproduzir (de preferência em loop) e deixe o programa repetir.\n\nPausar/continuar: F8. Parar: F9, ou jogue o mouse no canto superior esquerdo da tela. Mexer o mouse NÃO pausa o programa."
  ],
  [
   "Gravar e reproduzir",

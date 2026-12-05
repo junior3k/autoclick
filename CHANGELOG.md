@@ -2,6 +2,11 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.35.8
+- Trocar o jogo (pelo seletor do topo, pela detecção automática ou na página Jogos) agora atualiza na hora a página em que você está: Gravar, Rotinas, Botões, Automático, Configurações e as demais passam a mostrar os arquivos do jogo novo, sem precisar sair e voltar pelo menu. Você continua na mesma página, e o script marcado em Gravar é mantido se existir no jogo novo.
+- Gravar: o botão "Novo script" virou "Criar" e "Importar arquivo .json" virou "Importar".
+- Removido o aviso "Ignorei um clique perdido no menu" (a causa do salto de página já tinha sido corrigida na 0.35.7).
+
 ## 0.35.7
 - Corrigida a causa do salto de página ao trocar o jogo: as páginas Gravar e Rotinas continuavam "ouvindo" o motor depois de você sair delas e se redesenhavam por cima da página aberta (quase sempre Rotinas). Agora cada página se desliga ao sair, e o menu descarta uma página que ainda estava carregando quando você já foi para outra.
 - Botões, Configurações, Automático e Jogos: uma resposta atrasada (salvar, listar, abrir o editor) não redesenha mais por cima da página nova.

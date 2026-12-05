@@ -18,6 +18,7 @@ autoclick_instalacao.txt
 
 # Dados de uso (só da sua máquina; tire daqui o que quiser versionar)
 /autoclick_gui.json
+autoclick_gui.json
 /jogos/
 /botoes/
 /botoes.json
@@ -34,6 +35,8 @@ autoclick_instalacao.txt
 *.pdb
 *.rlib
 *.rmeta
+*.exe
+*.antigo
 
 # Python
 *.pyc

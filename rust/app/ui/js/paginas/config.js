@@ -287,9 +287,10 @@ function desenhar() {
     h("div", { class: "aba-corpo" }, ...A[aba].flat())));
 }
 
-export async function montar(area) {
+export async function montar(area, abortada = () => false) {
   raiz = area;
   todas = await api.config();
+  if (abortada()) return;
   aplicarConfig(todas);
   desenhar();
 }

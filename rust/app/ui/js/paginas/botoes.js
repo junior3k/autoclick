@@ -273,9 +273,10 @@ async function desenhar_pagina() {
   raiz.replaceChildren(h("div", { class: "pg" }, topo, sub, ...(dados.itens.length ? dados.itens.map((it) => linhaDoBotao(it)) : [vazio])));
 }
 
-export async function montar(area) {
+export async function montar(area, abortada = () => false) {
   raiz = area;
   editando = null;
   dados = await api.botoesListar();
+  if (abortada()) return;
   desenhar_pagina();
 }

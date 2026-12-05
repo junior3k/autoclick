@@ -57,10 +57,11 @@ function tabela(sessoes) {
         h("td", {}, motivo(s.motivo)))))));
 }
 
-export async function montar(area) {
+export async function montar(area, abortada = () => false) {
   let aviso = "";
   async function desenhar() {
     const d = await api.historico();
+    if (abortada()) return;
     const limpar = h("button", { class: "btn leve", onclick: () => {
       limpar.hidden = true; sim.hidden = false; nao.hidden = false; pergunta.hidden = false;
     } }, "Limpar histórico");

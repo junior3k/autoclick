@@ -242,10 +242,11 @@ function desenhar() {
   pintarResultado();
 }
 
-export async function montar(area) {
+export async function montar(area, abortada = () => false) {
   desligar();
   raiz = area;
   cfg = await api.config();
+  if (abortada()) return;
   desenhar();
   const sai1 = aoAuto((ev) => {
     if (ev.tipo === "auto_status") ultimo.status = ev;
@@ -260,4 +261,5 @@ export async function montar(area) {
     else pintarPainel();
   });
   desligar = () => { sai1(); sai2(); };
+  return desligar;
 }

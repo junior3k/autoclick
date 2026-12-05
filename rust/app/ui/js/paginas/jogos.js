@@ -170,14 +170,15 @@ function desenhar() {
   pintarMsg();
 }
 
-export async function montar(area) {
+export async function montar(area, abortada = () => false) {
   desligar();
   raiz = area;
   msg = { texto: "", erro: false };
   try { await carregar(); } catch (e) { dizer(erroTexto(e), true); }
+  if (abortada()) return;
   sel = dados.atual;
   desenhar();
-  const ao = async () => { if (!raiz.isConnected || !raiz.querySelector(".jogos")) return; try { await carregar(); } catch { /* segue com o que tinha */ } desenhar(); };
+  const ao = async () => { if (!raiz.isConnected || !raiz.querySelector(".jogos")) return; try { await carregar(); } catch { /* segue com o que tinha */ } if (raiz.isConnected && raiz.querySelector(".jogos")) desenhar(); };
   window.addEventListener("jogo", ao);
   let antes = estado.atual;
   const sai = aoMudar(() => {
@@ -185,4 +186,5 @@ export async function montar(area) {
     if ((antes === "parado") !== (estado.atual === "parado")) { antes = estado.atual; desenhar(); }
   });
   desligar = () => { window.removeEventListener("jogo", ao); sai(); };
+  return desligar;
 }

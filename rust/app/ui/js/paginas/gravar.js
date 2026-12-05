@@ -7,9 +7,13 @@ import { abrirEditor } from "../editor_gravacao.js";
 // O que estava marcado na página; sobrevive a trocar de página no menu (montar roda de novo a cada visita).
 const lembrado = { alvo: null, modo: "uma", voltas: 3 };
 
-export async function montar(raiz) {
+export async function montar(raiz, abortada = () => false) {
+  let ativo = true;
+  const desativada = () => !ativo || abortada();
   const atalhos = await api.atalhos();
+  if (desativada()) return;
   let scripts = await api.scripts();
+  if (desativada()) return;
   let alvo = scripts.some((s) => s.nome === lembrado.alvo) ? lembrado.alvo : (scripts[0]?.nome ?? null);
   let modo = lembrado.modo;
   let voltas = lembrado.voltas;
@@ -17,7 +21,7 @@ export async function montar(raiz) {
   const parado = () => estado.atual === "parado";
 
   const atual = () => scripts.find((s) => s.nome === alvo);
-  const recarregar = async () => { scripts = await api.scripts(); if (!atual()) alvo = scripts[0]?.nome ?? null; desenhar(); };
+  const recarregar = async () => { scripts = await api.scripts(); if (desativada()) return; if (!atual()) alvo = scripts[0]?.nome ?? null; desenhar(); };
 
   async function gravar() {
     if (estado.atual === "gravando") { await api.gravarParar(); await recarregar(); return; }
@@ -95,6 +99,7 @@ export async function montar(raiz) {
   const avisarSelecao = () => { Object.assign(lembrado, { alvo, modo, voltas }); return api.selecao(alvo, modo, voltas).catch(() => {}); };
 
   function desenhar() {
+    if (desativada()) return;
     if (!alvo && scripts.length) alvo = scripts[0].nome;
     avisarSelecao();
     const gravando = estado.atual === "gravando";
@@ -133,8 +138,16 @@ export async function montar(raiz) {
     raiz.replaceChildren(pg);
   }
 
-  document.addEventListener("click", () => { if (menuAberto) { menuAberto = null; desenhar(); } });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && menuAberto) { menuAberto = null; desenhar(); } });
-  aoMudar(desenhar);
+  const aoClique = () => { if (menuAberto) { menuAberto = null; desenhar(); } };
+  const aoEsc = (e) => { if (e.key === "Escape" && menuAberto) { menuAberto = null; desenhar(); } };
+  document.addEventListener("click", aoClique);
+  document.addEventListener("keydown", aoEsc);
+  const sai = aoMudar(desenhar);
   desenhar();
+  return () => {
+    ativo = false;
+    document.removeEventListener("click", aoClique);
+    document.removeEventListener("keydown", aoEsc);
+    sai();
+  };
 }

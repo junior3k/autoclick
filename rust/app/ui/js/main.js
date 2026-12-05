@@ -70,11 +70,18 @@ function pintarConsole() {
 
 // A página ativa só muda por clique explícito no menu lateral (nunca por troca de jogo, evento do motor ou recarga de dados).
 let paginaAtual = null;
+let navSeq = 0;
+let desmontarAtual = null;
 function lembrarPagina(id) { try { sessionStorage.setItem("pagina", id); } catch { /* sem armazenamento */ } }
 function paginaSalva() { try { return sessionStorage.getItem("pagina"); } catch { return null; } }
 
 async function ir(id) {
   if (!PAGINAS[id]) id = "gravar";
+  const seq = ++navSeq;
+  if (typeof desmontarAtual === "function") {
+    try { desmontarAtual(); } catch { /* ignora */ }
+    desmontarAtual = null;
+  }
   paginaAtual = id;
   lembrarPagina(id);
   const p = PAGINAS[id];
@@ -84,8 +91,16 @@ async function ir(id) {
     if (ativo) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   });
   const area = q("#pagina");
-  if (p.modulo) await (await p.modulo()).montar(area);
-  else area.replaceChildren(h("div", { class: "pg", style: "padding:28px 32px" },
+  if (p.modulo) {
+    const mod = await p.modulo();
+    if (seq !== navSeq) return;
+    const desmontar = await mod.montar(area, () => seq !== navSeq);
+    if (seq !== navSeq) {
+      if (typeof desmontar === "function") try { desmontar(); } catch { /* ignora */ }
+      return;
+    }
+    if (typeof desmontar === "function") desmontarAtual = desmontar;
+  } else area.replaceChildren(h("div", { class: "pg", style: "padding:28px 32px" },
     h("h1", { style: "margin:0 0 8px;font-size:22px;font-weight:600" }, p.titulo),
     h("div", { class: "mudo" }, "Esta página chega numa próxima parte da migração.")));
 }

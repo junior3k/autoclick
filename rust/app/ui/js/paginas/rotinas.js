@@ -15,23 +15,32 @@ function resumirPrevia(linhas, voltas) {
   return { linhas: linhas.slice(0, marcas[1]), resumo };
 }
 
-export async function montar(raiz) {
+export async function montar(raiz, abortada = () => false) {
+  let ativo = true;
+  let timer = null;
+  const desativada = () => !ativo || abortada();
   let rot = await api.rotina();
+  if (desativada()) return;
   const scripts = (await api.scripts()).map((s) => s.nome);
+  if (desativada()) return;
   let sel = rot.itens.length ? 0 : -1;
   let menu = null;
   let menuDur = null; // índice da espera cuja lista "durante" está aberta
   let previa = [];
   let problemas = [];
-  let timer = null;
 
   const parado = () => estado.atual === "parado";
   const num = (v, min, padrao) => { const n = parseFloat(v); return Number.isFinite(n) && n >= min ? n : padrao; };
 
   async function salvar() {
     problemas = (await api.rotinaSalvar(rot)) ?? [];
+    if (desativada()) return;
     clearTimeout(timer);
-    timer = setTimeout(async () => { previa = await api.rotinaSimular(rot); desenhar(); }, 150);
+    timer = setTimeout(async () => {
+      if (desativada()) return;
+      previa = await api.rotinaSimular(rot);
+      if (!desativada()) desenhar();
+    }, 150);
     desenhar();
   }
   function mudar(f) { f(); salvar(); }
@@ -100,6 +109,7 @@ export async function montar(raiz) {
   }
 
   function desenhar() {
+    if (desativada()) return;
     const voltas = rot.voltas ?? 0;
     const pg = h("div", { class: "pg" },
       h("div", { class: "cab" }, h("h1", {}, "Rotinas"),
@@ -138,10 +148,21 @@ export async function montar(raiz) {
     raiz.replaceChildren(pg);
   }
 
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && (menu !== null || menuDur !== null)) { menu = null; menuDur = null; desenhar(); } });
-  document.addEventListener("click", () => { if (menu !== null || menuDur !== null) { menu = null; menuDur = null; desenhar(); } });
-  aoMudar(desenhar);
   problemas = (await api.rotinaSalvar(rot)) ?? [];
+  if (desativada()) return;
   previa = await api.rotinaSimular(rot);
+  if (desativada()) return;
+  const aoEsc = (e) => { if (e.key === "Escape" && (menu !== null || menuDur !== null)) { menu = null; menuDur = null; desenhar(); } };
+  const aoClique = () => { if (menu !== null || menuDur !== null) { menu = null; menuDur = null; desenhar(); } };
+  document.addEventListener("keydown", aoEsc);
+  document.addEventListener("click", aoClique);
+  const sai = aoMudar(desenhar);
   desenhar();
+  return () => {
+    ativo = false;
+    clearTimeout(timer);
+    document.removeEventListener("keydown", aoEsc);
+    document.removeEventListener("click", aoClique);
+    sai();
+  };
 }

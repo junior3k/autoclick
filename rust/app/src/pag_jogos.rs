@@ -125,7 +125,7 @@ fn olhar_logs(e: &Estado) -> (Option<String>, String, Vec<String>) {
     let raiz = e.raiz();
     let todos = jogos::listar(&raiz);
     let (slug, id) = jogos::detectar_por_logs(&todos, None);
-    let ids = if id.is_empty() { vec![] } else { jogos::ids_recentes(None) };
+    let ids = if id.is_empty() { vec![] } else { jogos::ids_atuais(None) };
     if let Some(s) = &slug {
         if let Some(mut j) = todos.into_iter().find(|j| &j.slug == s && !j.geral()) {
             let novos: Vec<String> = ids.iter().filter(|x| !j.ids.contains(x)).cloned().collect();

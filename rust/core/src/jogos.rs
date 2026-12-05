@@ -346,18 +346,62 @@ pub fn ids_recentes(pasta_logs: Option<&Path>) -> Vec<String> {
     out
 }
 
-/// (slug do jogo reconhecido, último id visto nos logs ou "").
-pub fn detectar_por_logs(jogos: &[Jogo], pasta_logs: Option<&Path>) -> (Option<String>, String) {
+/// Ids do jogo em que o Roblox está AGORA: o lugar da última entrada nos logs e o universo dessa mesma entrada
+/// (o primeiro universo que aparece a partir da linha dela). Não mistura com jogos por onde você passou antes.
+pub fn ids_do_jogo_atual(texto: &str) -> Vec<String> {
+    static P: OnceLock<([Regex; 3], Regex)> = OnceLock::new();
+    let (place, uni) = P.get_or_init(|| {
+        (
+            [
+                Regex::new(r#"(?i)place\s*_?id\s*[:=]\s*"?(\d{4,})"#).unwrap(),
+                Regex::new(r"(?i)\bplace\s+(\d{4,})").unwrap(),
+                Regex::new(r"(?i)/games/(\d{4,})").unwrap(),
+            ],
+            Regex::new(r#"(?i)universe\s*_?id\s*[:=]\s*"?(\d{4,})"#).unwrap(),
+        )
+    });
+    let mut ultimo_lugar: Option<(usize, String)> = None;
+    for r in place {
+        for c in r.captures_iter(texto) {
+            let s = c.get(0).unwrap().start();
+            if ultimo_lugar.as_ref().is_none_or(|(p, _)| s > *p) {
+                ultimo_lugar = Some((s, c[1].to_string()));
+            }
+        }
+    }
+    let Some((pos, lugar)) = ultimo_lugar else {
+        // sem lugar nos logs: o último universo que houver
+        return uni.captures_iter(texto).last().map(|c| vec![c[1].to_string()]).unwrap_or_default();
+    };
+    let inicio_da_linha = texto[..pos].rfind('\n').map_or(0, |i| i + 1);
+    let mut ids = vec![lugar];
+    if let Some(c) = uni.captures(&texto[inicio_da_linha..]) {
+        let u = c[1].to_string();
+        if !ids.contains(&u) {
+            ids.push(u);
+        }
+    }
+    ids
+}
+
+/// Os ids do jogo atual nos logs (veja `ids_do_jogo_atual`).
+pub fn ids_atuais(pasta_logs: Option<&Path>) -> Vec<String> {
     let pasta = pasta_logs.map(Path::to_path_buf).or_else(pasta_logs_roblox);
-    let Some(arq) = pasta.and_then(|p| log_mais_novo(&p, 6.0 * 3600.0)) else { return (None, String::new()) };
-    let ids = ids_no_texto(&ler_cauda(&arq, 400_000));
-    let Some(ultimo) = ids.last() else { return (None, String::new()) };
-    for i in ids.iter().rev() {
-        if let Some(j) = jogos.iter().find(|j| j.ids.contains(i)) {
+    let Some(arq) = pasta.and_then(|p| log_mais_novo(&p, 6.0 * 3600.0)) else { return vec![] };
+    ids_do_jogo_atual(&ler_cauda(&arq, 400_000))
+}
+
+/// (slug do jogo reconhecido, id do jogo atual nos logs ou ""). Só vale o jogo em que o Roblox está agora:
+/// um jogo cadastrado onde você passou antes (teleportes) NÃO é reconhecido.
+pub fn detectar_por_logs(jogos: &[Jogo], pasta_logs: Option<&Path>) -> (Option<String>, String) {
+    let ids = ids_atuais(pasta_logs);
+    let Some(primeiro) = ids.first() else { return (None, String::new()) };
+    for i in &ids {
+        if let Some(j) = jogos.iter().find(|j| !j.geral() && j.ids.contains(i)) {
             return (Some(j.slug.clone()), i.clone());
         }
     }
-    (None, ultimo.clone())
+    (None, primeiro.clone())
 }
 
 /// Só as linhas úteis dos logs, sem dados de login, para o usuário mandar numa conversa de suporte.

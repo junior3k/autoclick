@@ -90,3 +90,34 @@ fn acha_os_logs_da_versao_normal_e_da_store_e_escolhe_o_mais_novo() {
     assert_eq!(escolher_pasta(&[d.join("nada")]), None);
     let _ = fs::remove_dir_all(&d);
 }
+
+#[test]
+fn so_vale_o_jogo_atual_e_nao_os_que_passaram_antes() {
+    // Trecho real de um log do Roblox: o jogador passou por vários jogos; o último é o 110546355710189.
+    let log = "[FLog::Output] ! Joining game 'a' place 86645176701943 at 10.0.0.1\n\\
+[FLog::GameJoinLoadTime] Report game_join_loadtime: placeid:86645176701943, join_time:0, universeid:9553887523, referral_page:\n\\
+[FLog::Output] ! Joining game 'b' place 17481176031 at 10.0.0.2\n\\
+[FLog::GameJoinLoadTime] Report game_join_loadtime: placeid:17481176031, join_time:0.7, universeid:5203828273, referral_page:\n\\
+[FLog::WindowsNativeAdsProtocol] AdPlayer cust_params universe_id=5203828273&request_uuid=1\n\\
+[FLog::Output] ! Joining game 'c' place 110546355710189 at 10.0.0.3\n\\
+[FLog::GameJoinLoadTime] Report game_join_loadtime: placeid:110546355710189, join_time:0.5, universeid:10772095908, referral_page:\n";
+    assert_eq!(ids_do_jogo_atual(log), ["110546355710189", "10772095908"]);
+    // Um jogo cadastrado com um id de ANTES não é mais reconhecido (era o defeito: caía no Caramel).
+    let d = std::env::temp_dir().join(format!("ac_atual_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(&d).unwrap();
+    fs::write(d.join("a.log"), log).unwrap();
+    let mut caramel = Jogo::novo("caramel", "Caramel");
+    caramel.ids = vec!["86645176701943".into(), "9553887523".into()];
+    let lista = vec![Jogo::novo(GERAL, NOME_GERAL), caramel.clone()];
+    assert_eq!(detectar_por_logs(&lista, Some(&d)), (None, "110546355710189".to_string()));
+    assert_eq!(ids_atuais(Some(&d)), ["110546355710189", "10772095908"]);
+    // Entrando de fato no jogo do Caramel (outro lugar do MESMO universo): reconhece pelo universo.
+    fs::write(d.join("a.log"), format!("{log}[FLog::Output] ! Joining game 'd' place 120919334665902 at 1\n[FLog::GameJoinLoadTime] Report game_join_loadtime: placeid:120919334665902, join_time:0, universeid:9553887523, x\n")).unwrap();
+    assert_eq!(detectar_por_logs(&lista, Some(&d)), (Some("caramel".into()), "9553887523".to_string()));
+    assert_eq!(ids_atuais(Some(&d)), ["120919334665902", "9553887523"]);
+    // Acabou de entrar: ainda sem a linha do universo, não herda o universo do jogo anterior.
+    fs::write(d.join("a.log"), format!("{log}[FLog::Output] ! Joining game 'e' place 777777 at 1\n")).unwrap();
+    assert_eq!(ids_atuais(Some(&d)), ["777777"]);
+    let _ = fs::remove_dir_all(&d);
+}

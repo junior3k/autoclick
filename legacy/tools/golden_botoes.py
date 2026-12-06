@@ -60,5 +60,5 @@ for c in edit_et:
     casos_etapa_edit.append({"campos": c, "etapa": e, "erros": erros})
 
 saida = {"regras": casos_regra, "campos": casos_campos, "etapas": casos_etapa, "etapas_edit": casos_etapa_edit}
-(RAIZ / "rust" / "core" / "tests" / "golden" / "botoes.json").write_text(json.dumps(saida, ensure_ascii=False, indent=1), encoding="utf-8")
+(RAIZ.parent / "rust" / "core" / "tests" / "golden" / "botoes.json").write_text(json.dumps(saida, ensure_ascii=False, indent=1), encoding="utf-8")
 print("ok", len(casos_regra) + len(casos_campos) + len(casos_etapa) + len(casos_etapa_edit), "casos")

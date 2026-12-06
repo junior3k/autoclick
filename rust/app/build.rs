@@ -1,6 +1,6 @@
 use std::path::Path;
 
-/// Lê `NOME = "valor"` de um arquivo Python (o mesmo `autoclick/chave_publica.py` e `servidor_padrao.py`
+/// Lê `NOME = "valor"` de um arquivo Python (o mesmo `legacy/autoclick/chave_publica.py` e `servidor_padrao.py`
 /// que o programa em Python usa), para o atualizador em Rust usar a mesma chave e o mesmo site.
 fn valor_do_python(arquivo: &Path, nome: &str) -> String {
     println!("cargo:rerun-if-changed={}", arquivo.display());
@@ -25,7 +25,7 @@ fn escolher(ambiente: &str, arquivo: &Path, nome: &str) -> String {
 }
 
 fn main() {
-    let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("autoclick");
+    let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("legacy").join("autoclick");
     let chave = escolher("AC_CHAVE_PUBLICA", &raiz.join("chave_publica.py"), "CHAVE_PUBLICA_HEX");
     let servidor = escolher("AC_SERVIDOR_URL", &raiz.join("servidor_padrao.py"), "URL_PADRAO");
     // Repositório (USUARIO/REPO) para o plano B: ler a Release no GitHub quando o site não responde.

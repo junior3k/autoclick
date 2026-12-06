@@ -6,10 +6,9 @@
 # ou você apagou uma versão ruim e quer que o site volte à anterior): Actions > publicar > Run workflow
 # e informe a tag. O site nunca regride para uma versão mais velha que a que já está no ar.
 name: publicar
+# LEGADO: a linha do Python (até a 0.15.x) foi para a pasta legacy/ e este workflow não dispara mais por tag.
+# Quem publica agora é o Rust (publicar-rust.yml). Fica só para refazer o site a mão (Run workflow).
 on:
-  push:
-    # Linha do Python: até a 0.15.x. A partir da 0.16.0 quem publica é o Rust (publicar-rust.yml).
-    tags: ["v0.[0-9].*", "v0.1[0-5].*"]
   workflow_dispatch:
     inputs:
       tag:
@@ -36,6 +35,7 @@ jobs:
     defaults:
       run:
         shell: bash
+        working-directory: legacy
     steps:
       - uses: actions/checkout@v5
         with:
@@ -103,6 +103,6 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         if: steps.montar.outputs.deploy == 'true'
         with:
-          path: _release/site
+          path: legacy/_release/site
       - uses: actions/deploy-pages@v4
         if: steps.montar.outputs.deploy == 'true'

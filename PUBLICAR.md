@@ -1,5 +1,9 @@
 # Como publicar o Autoclick (GitHub, sem servidor no seu PC)
 
+> **Atenção:** o código em Python (linha até a 0.15.x) foi para a pasta `legacy/` na 0.38.0 e não é mais publicado.
+> Hoje só o Rust publica (tag `vX.Y.Z` com a versão de `rust/app/Cargo.toml` e a seção no `CHANGELOG.md`,
+> workflow `publicar-rust.yml`). Os comandos abaixo valem para o legado e já usam os caminhos novos.
+
 A página de download (`https://ac.cabro.me/`) é servida pelo **GitHub Pages** e os arquivos vêm das
 **Releases** do repositório. Nada depende do seu PC ligado.
 
@@ -19,9 +23,9 @@ A página de download (`https://ac.cabro.me/`) é servida pelo **GitHub Pages** 
    Cole `id_autoclick.pub` em GitHub > Settings > SSH keys (ou em Deploy keys do repositório, com escrita).
 2. **Chaves de assinatura** (as atualizações só são aceitas se assinadas por você):
    ```powershell
-   uv run python tools/gerar_chave.py --escrever --url https://ac.cabro.me
+   uv run python legacy/tools/gerar_chave.py --escrever --url https://ac.cabro.me
    ```
-   - Faça commit de `autoclick/chave_publica.py` e `autoclick/servidor_padrao.py` (a chave pública não é segredo).
+   - Faça commit de `legacy/autoclick/chave_publica.py` e `legacy/autoclick/servidor_padrao.py` (a chave pública não é segredo).
    - Cole a **chave privada** mostrada em GitHub > repositório > Settings > Secrets and variables > Actions >
      New repository secret, com o nome **`AC_CHAVE_PRIVADA`**.
    - Guarde uma cópia da chave privada FORA do PC (gerenciador de senhas). Sem ela não dá para publicar
@@ -36,7 +40,7 @@ A página de download (`https://ac.cabro.me/`) é servida pelo **GitHub Pages** 
 ## Publicar uma versão
 
 1. Ajuste o código, o `CHANGELOG.md` (a seção `## 0.13.0` vira as notas da Release) e a versão em
-   `autoclick/__init__.py` e `pyproject.toml`.
+   `legacy/autoclick/__init__.py` e `legacy/pyproject.toml`.
 2. ```powershell
    git commit -am "Versão 0.13.0"
    git push
@@ -56,7 +60,7 @@ A página de download (`https://ac.cabro.me/`) é servida pelo **GitHub Pages** 
 - **Versão ruim:** apague a Release no GitHub (e a tag) e rode *Run workflow* com a tag da versão boa
   anterior: o site volta a oferecer aquela. O site nunca regride sozinho para uma versão mais velha.
 - **Testar a montagem sem publicar** (precisa de uma pasta `dist/Autoclick` já construída):
-  `uv run python tools/montar_release.py --tag v0.13.0 --repo USUARIO/REPO --dist dist/Autoclick --saida _release`
+  `uv run python legacy/tools/montar_release.py --tag v0.13.0 --repo USUARIO/REPO --dist dist/Autoclick --saida _release`
   com a variável `AC_CHAVE_PRIVADA` definida.
 
 ## Limites desta forma de publicar

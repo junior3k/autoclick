@@ -24,7 +24,7 @@ from autoclick import windows as W  # noqa: E402
 from autoclick import captura as C  # noqa: E402
 from autoclick import robustez as ROB  # noqa: E402
 
-SAIDA = RAIZ / "rust" / "core" / "tests" / "golden" / "reproducao.json"
+SAIDA = RAIZ.parent / "rust" / "core" / "tests" / "golden" / "reproducao.json"
 T0 = 1000.0
 
 

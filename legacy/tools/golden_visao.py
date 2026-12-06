@@ -5,7 +5,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-SAIDA = Path(__file__).resolve().parent.parent / "rust" / "core" / "tests" / "golden" / "visao"
+SAIDA = Path(__file__).resolve().parent.parent.parent / "rust" / "core" / "tests" / "golden" / "visao"
 SAIDA.mkdir(parents=True, exist_ok=True)
 rng = np.random.default_rng(7)
 

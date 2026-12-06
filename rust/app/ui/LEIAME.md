@@ -66,7 +66,7 @@ O casco só compila no Windows (CI: `.github/workflows/rust.yml`); no Linux use 
 - Quem registra é o `em_segundo_plano` (comandos.rs): modo gravar/reproduzir/rotina, motivo `concluído` | `parado` | `erro: …`, ações = cliques contados pelo `Controle` (na gravação, os eventos que não são teclas).
 
 ## Parte 9: atualizador (parte A, só lógica)
-- `core::cripto`: SHA-256, SHA-512 e verificação Ed25519 em Rust puro (conferidos contra o Python em `tests/golden/cripto.json`, gerado por `tools/golden_cripto.py`).
+- `core::cripto`: SHA-256, SHA-512 e verificação Ed25519 em Rust puro (conferidos contra o Python em `rust/core/tests/golden/cripto.json`, gerado por `legacy/tools/golden_cripto.py`).
 - `core::atualizacao`: lê o `manifesto.json` do site (artefato `rust-exe`), compara versões, confere assinatura, links permitidos e o pacote baixado (tamanho + SHA-256). Mesmo formato assinado do Python (`autoclick-v1|versão|artefato|sha256|tamanho`).
 - Falta (parte B): baixar pelo WinHTTP, trocar o `.exe` com volta atrás, chave/URL embutidas no build e a tela em Configurações > Manutenção.
 
@@ -118,7 +118,7 @@ Botões › Mais › "Testar texto (OCR)…" chama `visao_texto(textos)`: captur
 
 ## 21. Publicação em Rust (0.33.0)
 - `rust/xtask` (não faz parte do programa): `gerar-chave [--escrever] [--url U]`, `conferir-tag --tag vX.Y.Z`, `montar-release --tag vX.Y.Z --exe CAMINHO [--saida PASTA] [--repo USUARIO/REPO]`. A chave privada vem de `AC_CHAVE_PRIVADA`. A lógica pura está em `core/src/lancamento.rs` e a assinatura Ed25519 em `core/src/cripto.rs` (`ed25519_chave_publica`, `ed25519_assinar`).
-- `gerar-chave --escrever` ainda grava `autoclick/chave_publica.py` e `servidor_padrao.py`: o `build.rs` do app lê esses arquivos.
+- `gerar-chave --escrever` ainda grava `legacy/autoclick/chave_publica.py` e `servidor_padrao.py`: o `build.rs` do app lê esses arquivos.
 
 ## 22. Ferramentas na página Botões (0.34.0)
 - `ui/js/paginas/ferramentas.js` exporta `recortarNovo`, `mostrarMapa`, `escolherDestino` e `calibrarCinza`, usadas pela página Botões e pela aba Ferramentas. Nenhum comando novo no Rust.

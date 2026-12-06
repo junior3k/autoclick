@@ -8,7 +8,7 @@ from autoclick.deteccao import _norm, _parecido, detectar_texto  # noqa: E402
 import autoclick.deteccao as d  # noqa: E402
 from autoclick.tipos import Hit  # noqa: E402
 
-SAIDA = Path(__file__).resolve().parent.parent / "rust" / "core" / "tests" / "golden" / "texto.json"
+SAIDA = Path(__file__).resolve().parent.parent.parent / "rust" / "core" / "tests" / "golden" / "texto.json"
 
 normas = ["Jogar", "  Ação!  ", "(Começar)", "NÃO", "Vitória.", "Über", "a-b", "|Sair|", "Çá", "...", "OK?", "Reiniciar Partida"]
 pares = [("jogar", "jogsr"), ("comecar", "comecer"), ("sair", "saic"), ("sair", "sair"), ("ok", "oc"), ("reiniciar", "reinicar"),

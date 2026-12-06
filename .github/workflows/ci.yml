@@ -1,9 +1,8 @@
+# LEGADO: testes do Autoclick em Python (pasta legacy/). Só rodam quando você pedir:
+# Actions > testes > Run workflow. O CI de verdade agora é rust.yml.
 name: testes
 on:
-  push:
-    paths-ignore: ["rust/**", ".github/workflows/rust.yml"]
-  pull_request:
-    paths-ignore: ["rust/**", ".github/workflows/rust.yml"]
+  workflow_dispatch:
 env:
   PYTHONUTF8: "1"          # o Windows usa cp1252 por padrão e quebra ao imprimir setas e acentos
   PYTHONIOENCODING: utf-8
@@ -15,6 +14,9 @@ jobs:
         os: [windows-latest]
         python: ["3.13"]
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: legacy
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6

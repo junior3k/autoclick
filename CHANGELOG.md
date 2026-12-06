@@ -8,6 +8,10 @@
 - Editor: o evento aparece como "Roda ↑ para cima ×3 em (x, y)" e pode ser movido, duplicado e apagado como os outros.
 - A escuta da roda só existe durante a gravação e não bloqueia o scroll do jogo.
 - Limpeza: removido o arquivo sem uso `pag_ferramentas.rs`.
+- Todo o código em Python foi para a pasta `legacy/` (autoclick, tests, tools, launcher, `pyproject.toml`, `.spec` e `.bat`). A raiz fica só com `rust/`, `site/`, `perfis/`, `.github/` e a documentação.
+- `build.rs` e `gerar-chave` do Rust agora leem/gravam a chave e o endereço em `legacy/autoclick/`; as ferramentas de golden em `legacy/tools` continuam escrevendo em `rust/core/tests/golden`.
+- Os workflows do Python (`ci.yml`, `publicar.yml`) viraram manuais (Run workflow) e rodam dentro de `legacy/`; só `rust.yml` e `publicar-rust.yml` seguem automáticos.
+- `atualizar.ps1`: na primeira vez move sozinho o Python para `legacy/` (com suas chaves e dados) e passa a reconhecer o projeto por `rust\app\Cargo.toml`.
 
 ## 0.37.1
 - Atualizador: agora registra e traduz os códigos reais de erro do WinHTTP (DNS, timeout, bloqueio, TLS, certificado, proxy 407 e limite do GitHub), força TLS 1.2/1.3 e tenta proxy automático, proxy manual do Windows e conexão direta.

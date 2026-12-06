@@ -54,6 +54,6 @@ manifesto = {"mensagem": "Olá do servidor", "atualizacoes": {"rust-exe": {
     "url": "https://github.com/junior3k/autoclick/releases/download/v0.22.0/autoclick-0.22.0.exe",
     "canal": "estavel", "notas": "- Atualizador\n- Bandeja", "minima": "0.21.0"}}}
 manifesto_info = {"pub": pub.hex(), "texto": json.dumps(manifesto, ensure_ascii=False), "servidor": "https://ac.cabro.me", "sha_do_exe": sha}
-saida = RAIZ / "rust" / "core" / "tests" / "golden" / "cripto.json"
+saida = RAIZ.parent / "rust" / "core" / "tests" / "golden" / "cripto.json"
 saida.write_text(json.dumps({"hashes": hashes, "assinaturas": assin, "manifesto": manifesto_info}), encoding="utf-8")
 print(f"{len(hashes)} hashes, {len(assin)} assinaturas -> {saida}")

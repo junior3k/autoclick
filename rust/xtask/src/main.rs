@@ -85,16 +85,16 @@ fn gerar_chave(args: &[String]) -> Res<String> {
     let publica = hex(&ed25519_chave_publica(&semente).ok_or("semente inválida")?);
     let mut saida = format!("CHAVE PRIVADA (segredo AC_CHAVE_PRIVADA; guarde uma cópia; NUNCA commite):\n  {}\nCHAVE PÚBLICA (vai dentro do programa; não é segredo):\n  {publica}\n", hex(&semente));
     if args.iter().any(|a| a == "--escrever") {
-        let pasta = raiz().join("autoclick");
+        let pasta = raiz().join("legacy").join("autoclick");
         let arq = pasta.join("chave_publica.py");
         let atual = ler(&arq).unwrap_or_else(|_| "CHAVE_PUBLICA_HEX = \"\"\n".to_string());
         gravar(&arq, trocar_valor(&atual, "CHAVE_PUBLICA_HEX", &publica).as_bytes())?;
-        saida += "\nGravado em autoclick/chave_publica.py";
+        saida += "\nGravado em legacy/autoclick/chave_publica.py";
         if let Some(url) = opcao(args, "--url") {
             let arq = pasta.join("servidor_padrao.py");
             let atual = ler(&arq).unwrap_or_else(|_| "URL_PADRAO = \"\"\n".to_string());
             gravar(&arq, trocar_valor(&atual, "URL_PADRAO", url.trim_end_matches('/')).as_bytes())?;
-            saida += " e autoclick/servidor_padrao.py";
+            saida += " e legacy/autoclick/servidor_padrao.py";
         }
         saida += ". Faça o commit desses arquivos.\n";
     }

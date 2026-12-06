@@ -24,6 +24,6 @@ for tipo in S.TIPOS:
             amostras = struct.unpack("<%dh" % n, wav[44:])
             casos.append({"tipo": tipo, "evento": evento, "volume": vol, "n": n,
                           "cabecalho": wav[:44].hex(), "amostras": list(amostras[::PASSO])})
-saida = RAIZ / "rust" / "core" / "tests" / "golden" / "som.json"
+saida = RAIZ.parent / "rust" / "core" / "tests" / "golden" / "som.json"
 saida.write_text(json.dumps({"passo": PASSO, "casos": casos}), encoding="utf-8")
 print(f"{len(casos)} casos -> {saida}")

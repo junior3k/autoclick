@@ -17,7 +17,7 @@ sys.path.insert(0, str(RAIZ))
 from autoclick import jogos, regras, rotina  # noqa: E402
 from autoclick.tipos import Hit  # noqa: E402
 
-SAIDA = RAIZ / "rust" / "core" / "tests" / "golden" / "core.json"
+SAIDA = RAIZ.parent / "rust" / "core" / "tests" / "golden" / "core.json"
 
 ROTINAS = {
     "vazia": {"itens": []},

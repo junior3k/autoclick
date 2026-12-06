@@ -20,7 +20,7 @@ import os  # noqa: E402
 os.environ.setdefault("AUTOCLICK_CAPTURA_ERRO", "0")
 from autoclick import gravacao as G  # noqa: E402
 
-SAIDA = RAIZ / "rust" / "core" / "tests" / "golden" / "gravacao.json"
+SAIDA = RAIZ.parent / "rust" / "core" / "tests" / "golden" / "gravacao.json"
 T0 = 5000.0
 
 

@@ -22,5 +22,5 @@ sessoes = [
     {"total_acoes": None, "duracao_seg": None},
 ]
 saida = {"sessoes": sessoes, "hoje": "2026-11-30", "dias": 7, "esperado": agregar_historico(sessoes, 7, "2026-11-30")}
-(RAIZ / "rust" / "core" / "tests" / "golden" / "historico.json").write_text(json.dumps(saida, ensure_ascii=False), encoding="utf-8")
+(RAIZ.parent / "rust" / "core" / "tests" / "golden" / "historico.json").write_text(json.dumps(saida, ensure_ascii=False), encoding="utf-8")
 print(saida["esperado"])

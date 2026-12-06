@@ -9,7 +9,11 @@
     - Só copia o que é novo ou mudou (compara SHA-256) e mostra: "+" novo, "~" alterado.
     - NUNCA mexe em: .git, .venv, seus dados (botoes, botoes.json, gravacoes, gravacao.json, rotina.json, jogos,
       autoclick_gui.json, logs, historico, erros, backup, build, dist, _release...) nem em
-      autoclick/chave_publica.py e autoclick/servidor_padrao.py (a sua chave e o seu endereço).
+      legacy/autoclick/chave_publica.py e legacy/autoclick/servidor_padrao.py (a sua chave e o seu endereço).
+    - A partir da 0.38.0 todo o Python mora em legacy/. Na primeira vez, o script MOVE sozinho para legacy/ o que
+      ainda estiver na raiz (autoclick, tests, tools, pyproject.toml, uv.lock, autoclick_inteligente.py, autoclick.spec,
+      construir_exe.bat, iniciar.bat, iniciar.vbs, botoes.exemplo.json), com suas chaves e dados junto. O zip nunca
+      leva a pasta legacy/autoclick: ela só muda de lugar.
     - Arquivos que existiam e sumiram do zip são só LISTADOS; com -RemoverObsoletos eles são apagados.
     - Limpa o que não deve ficar no repositório: a pasta de compilação do Rust (rust\target e parecidas), arquivos
       gerados pelo Tauri e lixo de build. Apaga do disco, tira do índice do git (git rm --cached; nada do seu código
@@ -27,7 +31,7 @@
     Pasta do projeto. Padrão: a pasta deste script.
 
 .PARAMETER RemoverObsoletos
-    Apaga (em autoclick, tests, tools, site, perfis e .github) os arquivos que não existem mais no zip.
+    Apaga (em legacy/tests, legacy/tools, site, perfis e .github) os arquivos que não existem mais no zip.
 
 .PARAMETER Simular
     Só mostra o que seria feito; não altera nada.
@@ -64,9 +68,8 @@ if (-not $Projeto) {
     $Projeto = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 }
 $Projeto = (Resolve-Path -LiteralPath $Projeto).Path
-if (-not (Test-Path -LiteralPath (Join-Path $Projeto 'pyproject.toml')) -or
-    -not (Test-Path -LiteralPath (Join-Path $Projeto 'autoclick') -PathType Container)) {
-    throw "Não parece a pasta do projeto (falta pyproject.toml ou a pasta 'autoclick'): $Projeto"
+if (-not (Test-Path -LiteralPath (Join-Path $Projeto 'rust\app\Cargo.toml'))) {
+    throw "Não parece a pasta do projeto (falta rust\app\Cargo.toml): $Projeto"
 }
 
 # ---------------------------------------------------------------- qual zip
@@ -101,7 +104,11 @@ $protegidosRaiz = @('.git', '.venv', 'jogos', 'botoes', 'gravacoes', 'logs', 'hi
                     'build', 'dist', '_release', '_atualizacao', '__pycache__', '.pytest_cache')
 $protegidosArq = @('autoclick_gui.json', 'botoes.json', 'gravacao.json', 'rotina.json', 'pistas_roblox.txt',
                    'previa_viva.png', 'autoclick_instalacao.txt')
-$protegidosCaminho = @('autoclick/chave_publica.py', 'autoclick/servidor_padrao.py')
+$protegidosCaminho = @('legacy/autoclick/chave_publica.py', 'legacy/autoclick/servidor_padrao.py',
+                       'autoclick/chave_publica.py', 'autoclick/servidor_padrao.py')
+# O que era do Python e passou a viver em legacy/ (movido uma vez, preservando suas chaves e arquivos).
+$paraLegacy = @('autoclick', 'autoclick_inteligente.py', 'autoclick.spec', 'construir_exe.bat', 'iniciar.bat',
+                'iniciar.vbs', 'botoes.exemplo.json', 'tests', 'tools', 'pyproject.toml', 'uv.lock')
 
 function Test-Protegido([string]$rel) {
     $r = $rel -replace '\\', '/'
@@ -194,6 +201,27 @@ function Invoke-Limpeza([string]$proj, [bool]$simular, [bool]$manter) {
     if ($nada) { Write-Host '  nada a limpar.' -ForegroundColor DarkGray }
 }
 
+function Invoke-MigracaoLegacy([string]$proj, [bool]$simular) {
+    $pend = @($paraLegacy | Where-Object { Test-Path -LiteralPath (Join-Path $proj $_) })
+    if ($pend.Count -eq 0) { return }
+    Write-Host ''
+    Write-Host 'Python para legacy/ (uma vez só):' -ForegroundColor Cyan
+    $dest = Join-Path $proj 'legacy'
+    foreach ($nome in $pend) {
+        $de = Join-Path $proj $nome
+        $para = Join-Path $dest $nome
+        if (Test-Path -LiteralPath $para) {
+            Write-Warning "  legacy\$nome já existe; deixei '$nome' na raiz (veja e apague a cópia que sobrar)."
+            continue
+        }
+        Write-Host "  > $nome  ->  legacy\$nome"
+        if (-not $simular) {
+            $null = New-Item -ItemType Directory -Force -Path $dest
+            Move-Item -LiteralPath $de -Destination $para
+        }
+    }
+}
+
 function Invoke-Publicacao([string]$proj, [string]$versao) {
     # git add -A ; git commit -m "<versão>" ; git push origin main  (a tag fica para você, depois do CI verde)
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) { throw 'git não encontrado no PATH.' }
@@ -220,7 +248,7 @@ function Get-VersaoDoProjeto([string]$pasta) {
     # A versão do projeto é a MAIOR entre o Python (pyproject.toml) e o Rust (rust/app/Cargo.toml):
     # as duas seguem a mesma linha de números e a tag v<versão> vale para a que estiver à frente.
     $achadas = @()
-    foreach ($rel in @('pyproject.toml', 'rust\app\Cargo.toml')) {
+    foreach ($rel in @('legacy\pyproject.toml', 'pyproject.toml', 'rust\app\Cargo.toml')) {
         $arq = Join-Path $pasta $rel
         if (-not (Test-Path -LiteralPath $arq)) { continue }
         $m = Select-String -LiteralPath $arq -Pattern '^\s*version\s*=\s*"([^"]+)"' | Select-Object -First 1
@@ -235,16 +263,17 @@ $tmp = Join-Path ([IO.Path]::GetTempPath()) ('autoclick_zip_' + [guid]::NewGuid(
 try {
     Expand-Archive -LiteralPath $Zip -DestinationPath $tmp -Force
 
-    # o zip pode ter uma pasta-embrulho; acha onde está o pyproject.toml
+    # o zip pode ter uma pasta-embrulho; acha onde está o rust\app\Cargo.toml
+    $marca = 'rust\app\Cargo.toml'
     $raiz = $null
-    if (Test-Path -LiteralPath (Join-Path $tmp 'pyproject.toml')) {
+    if (Test-Path -LiteralPath (Join-Path $tmp $marca)) {
         $raiz = $tmp
     } else {
         $sub = Get-ChildItem -LiteralPath $tmp -Directory |
-            Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'pyproject.toml') } | Select-Object -First 1
+            Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName $marca) } | Select-Object -First 1
         if ($sub) { $raiz = $sub.FullName }
     }
-    if (-not $raiz) { throw "O zip não parece ser do Autoclick (sem pyproject.toml): $Zip" }
+    if (-not $raiz) { throw "O zip não parece ser do Autoclick (sem $marca): $Zip" }
 
     $vNova = Get-VersaoDoProjeto $raiz
     $vAtual = Get-VersaoDoProjeto $Projeto
@@ -263,6 +292,9 @@ try {
     } catch { }
     if ($Simular) { Write-Host '(simulação: nada será alterado)' -ForegroundColor Yellow }
     Write-Host ''
+
+    # ------------------------------------------------------------ Python vai para legacy/ (antes de copiar)
+    Invoke-MigracaoLegacy $Projeto ([bool]$Simular)
 
     # ------------------------------------------------------------ copia
     $novos = 0; $alterados = 0; $iguais = 0; $falhas = 0
@@ -294,7 +326,8 @@ try {
 
     # ------------------------------------------------------------ obsoletos
     $obsoletos = [System.Collections.Generic.List[string]]::new()
-    foreach ($d in 'autoclick', 'tests', 'tools', 'site', 'perfis', '.github') {
+    # legacy/autoclick não entra no zip (só muda de lugar), então não é conferida aqui.
+    foreach ($d in 'legacy\tests', 'legacy\tools', 'site', 'perfis', '.github') {
         $pasta = Join-Path $Projeto $d
         if (-not (Test-Path -LiteralPath $pasta -PathType Container)) { continue }
         foreach ($f in Get-ChildItem -LiteralPath $pasta -Recurse -File -Force) {

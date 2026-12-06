@@ -70,5 +70,5 @@ def capturar(saida: Path) -> list[Path]:
 
 
 if __name__ == "__main__":
-    arquivos = capturar(RAIZ / "site" / "capturas")
+    arquivos = capturar(RAIZ.parent / "site" / "capturas")
     print("capturas:", ", ".join(str(a) for a in arquivos))

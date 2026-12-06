@@ -37,6 +37,15 @@ pub trait Entrada {
     fn evento_vivo(&mut self, _linha: &str) {}
     fn gravacao_iniciada(&mut self, _t0: f64) {}
     fn som(&mut self, evento: &str);
+    /// Liga a escuta da roda do mouse (só quando o gravador pede). `false` = não deu para ouvir.
+    fn roda_ligar(&mut self) -> bool {
+        true
+    }
+    /// Giros da roda desde a última chamada: `(passos, x, y)`; passos > 0 = para cima (longe de você).
+    fn varrer_roda(&mut self) -> Vec<(i64, i64, i64)> {
+        vec![]
+    }
+    fn roda_desligar(&mut self) {}
 }
 
 #[derive(Clone, Debug)]
@@ -55,6 +64,8 @@ pub struct Params {
     pub limiar_arrasto: i64,
     pub janela: Option<String>,
     pub teclado: bool,
+    /// Grava também a roda do mouse (evento `roda`).
+    pub roda: bool,
     pub nome_parar: String,
 }
 
@@ -72,6 +83,7 @@ impl Default for Params {
             limiar_arrasto: 12,
             janela: None,
             teclado: true,
+            roda: true,
             nome_parar: "F9".into(),
         }
     }
@@ -93,6 +105,18 @@ struct Aberto {
     y: i64,
     botao: Option<String>,
     rect: Option<Regiao>,
+}
+
+/// Giros em sequência para o mesmo lado, com no máximo esta pausa entre eles, viram um evento só.
+const JUNTAR_RODA: f64 = 0.35;
+
+fn eh_roda(ev: &Value) -> bool {
+    ev["tipo"] == "roda"
+}
+
+/// Cliques e arrastos (o que a contagem "clique(s)/arrasto(s)" mostra).
+fn eh_ponteiro(ev: &Value) -> bool {
+    ev["tipo"] != "tecla" && !eh_roda(ev)
 }
 
 fn f(v: &Value, k: &str) -> f64 {
@@ -125,6 +149,8 @@ pub fn gravar(p: &Params, e: &mut dyn Entrada) -> Map<String, Value> {
     let mut rect_ultimo = e.rect_janela(titulo.as_deref());
     let mut eventos: Vec<Value> = vec![];
     let mut abertos: [Option<Aberto>; 2] = [None, None];
+    // (índice em `eventos`, instante do último giro, lado) da rolagem que ainda pode crescer
+    let mut roda_aberta: Option<(usize, f64, i64)> = None;
     let t0;
     let t_fim_total;
     if cancelado || e.pedido_de_parar() {
@@ -139,6 +165,9 @@ pub fn gravar(p: &Params, e: &mut dyn Entrada) -> Map<String, Value> {
         e.som("gravar_inicio");
         t0 = e.agora();
         e.gravacao_iniciada(t0);
+        if p.roda && !e.roda_ligar() {
+            e.log("Aviso: não consegui ouvir a roda do mouse; o scroll não será gravado.");
+        }
 
     let marca = |e: &mut dyn Entrada, t: f64, txt: &str| {
         e.log(&format!("[{}] {txt}", hora(t)));
@@ -209,6 +238,46 @@ pub fn gravar(p: &Params, e: &mut dyn Entrada) -> Map<String, Value> {
                 }
             }
         }
+        if p.roda {
+            for (passos, x, y) in e.varrer_roda() {
+                if passos == 0 {
+                    continue;
+                }
+                if titulo.is_none() {
+                    titulo = e.titulo_sob_ponto(x, y).filter(|t| !t.is_empty());
+                }
+                let t_ev = agora - t0;
+                let lado = passos.signum();
+                let seta = if lado > 0 { "↑" } else { "↓" };
+                match roda_aberta {
+                    Some((i, ultimo, l)) if l == lado && t_ev - ultimo <= JUNTAR_RODA => {
+                        let novo = eventos[i]["passos"].as_i64().unwrap_or(0) + passos;
+                        let ini = f(&eventos[i], "t");
+                        eventos[i]["passos"] = json!(novo);
+                        eventos[i]["duracao"] = json!(arredondar_n(t_ev - ini, 3));
+                        roda_aberta = Some((i, t_ev, l));
+                    }
+                    _ => {
+                        let rect = e.rect_janela(titulo.as_deref());
+                        rect_ultimo = rect.or(rect_ultimo);
+                        let mut ev = Map::new();
+                        ev.insert("t".into(), json!(arredondar_n(t_ev, 3)));
+                        ev.insert("tipo".into(), json!("roda"));
+                        ev.insert("passos".into(), json!(passos));
+                        ev.insert("x".into(), json!(x));
+                        ev.insert("y".into(), json!(y));
+                        ev.insert("duracao".into(), json!(0.0));
+                        if let Some((fx, fy)) = frac(x, y, rect) {
+                            ev.insert("fx".into(), json!(fx));
+                            ev.insert("fy".into(), json!(fy));
+                        }
+                        eventos.push(Value::Object(ev));
+                        roda_aberta = Some((eventos.len() - 1, t_ev, lado));
+                    }
+                }
+                marca(e, t_ev, &format!("roda {seta} ×{} em ({x},{y})", passos.abs()));
+            }
+        }
         if p.teclado {
             for (baixo, vk) in e.varrer_teclas(agora) {
                 if titulo.is_none() {
@@ -224,6 +293,9 @@ pub fn gravar(p: &Params, e: &mut dyn Entrada) -> Map<String, Value> {
         e.dormir(0.005);
     }
     t_fim_total = e.agora() - t0;
+    if p.roda {
+        e.roda_desligar();
+    }
     e.som("gravar_fim");
     }
 
@@ -256,16 +328,18 @@ pub fn gravar(p: &Params, e: &mut dyn Entrada) -> Map<String, Value> {
     dados.insert("cauda".into(), json!(cauda));
     dados.insert("eventos".into(), Value::Array(eventos.clone()));
 
-    let n_mouse = eventos.iter().filter(|ev| ev["tipo"] != "tecla").count();
-    let teclas = eventos.len() - n_mouse;
-    let sem_nome = eventos.iter().filter(|ev| ev["tipo"] != "tecla" && ev["botao"].as_str().is_none_or(str::is_empty)).count();
+    let n_mouse = eventos.iter().filter(|ev| eh_ponteiro(ev)).count();
+    let n_roda = eventos.iter().filter(|ev| eh_roda(ev)).count();
+    let teclas = eventos.len() - n_mouse - n_roda;
+    let sem_nome = eventos.iter().filter(|ev| eh_ponteiro(ev) && ev["botao"].as_str().is_none_or(str::is_empty)).count();
     let janela = match &titulo {
         Some(t) => format!(" Janela: '{t}'."),
         None => " Sem janela identificada.".to_string(),
     };
     e.log(&format!(
-        "\nGravação salva em '{}': {n_mouse} clique(s)/arrasto(s) ({sem_nome} sem nome de botão) e {teclas} evento(s) de tecla.{janela}",
-        p.arquivo
+        "\nGravação salva em '{}': {n_mouse} clique(s)/arrasto(s) ({sem_nome} sem nome de botão){} e {teclas} evento(s) de tecla.{janela}",
+        p.arquivo,
+        if n_roda > 0 { format!(", {n_roda} rolagem(ns) da roda") } else { String::new() }
     ));
     for l in resumo_teclas(&eventos, t_fim_total) {
         e.log(&l);
@@ -285,7 +359,7 @@ pub fn resumo_teclas(eventos: &[Value], total: f64) -> Vec<String> {
             }
         }
     }
-    let n_mouse = eventos.iter().filter(|ev| ev["tipo"] != "tecla").count();
+    let n_mouse = eventos.iter().filter(|ev| eh_ponteiro(ev)).count();
     let n_teclas: usize = por.iter().map(|(_, v)| v.len()).sum();
     let mut linhas = vec![format!("\nConferência: gravação de {} | {n_mouse} clique(s)/arrasto(s) | {n_teclas} tecla(s) apertada(s)", hora(total))];
     por.sort_by(|a, b| a.1[0].partial_cmp(&b.1[0]).unwrap_or(std::cmp::Ordering::Equal));
@@ -316,7 +390,7 @@ pub fn gerar_regras(eventos: &[Value], config: &Path, sobrescrever: bool, janela
     let (mut sem_nome, mut tem_janela, mut tem_fixo) = (0, false, false);
     let pos = |n: &[(String, Value)], k: &str| n.iter().position(|(a, _)| a == k);
     for ev in eventos {
-        if ev["tipo"] == "tecla" {
+        if ev["tipo"] == "tecla" || eh_roda(ev) {
             continue;
         }
         let Some(rot) = ev["botao"].as_str().filter(|s| !s.is_empty()) else {

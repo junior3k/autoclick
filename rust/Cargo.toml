@@ -6,7 +6,7 @@ default-members = ["core", "win"]
 
 [workspace.package]
 edition = "2021"
-version = "0.37.1"
+version = "0.38.0"
 
 # Executável menor: otimiza por tamanho, une o código (LTO), remove símbolos e
 # usa abort em pânico (sem tabelas de desenrolar a pilha).

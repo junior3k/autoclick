@@ -241,6 +241,7 @@ fn ajustes(e: &Estado) -> Ajustes {
             velocidade: config_gui::numero(&c, "velocidade", 1.0),
             checar_janela: config_gui::booleano(&c, "checar_janela", true),
             teclas: config_gui::booleano(&c, "teclado", true),
+            roda: config_gui::booleano(&c, "gravar_roda", true),
             janela: (!janela.is_empty()).then_some(janela),
             pasta: e.base.join("botoes").display().to_string(),
             som: Som::do_json(&c),
@@ -296,7 +297,7 @@ pub fn gravar_iniciar(app: AppHandle, e: State<Estado>, nome: String) -> Result<
     let reg = e.registro("gravar");
     em_segundo_plano(&app, &ctl.clone(), Fase::Gravando, reg, move || {
         scripts::copia_de_seguranca(&destino);
-        let p = Params { arquivo: destino.display().to_string(), pasta: cfg.pasta.clone(), n_pngs, atraso, janela: cfg.janela.clone(), teclado: cfg.teclas, ..Params::default() };
+        let p = Params { arquivo: destino.display().to_string(), pasta: cfg.pasta.clone(), n_pngs, atraso, janela: cfg.janela.clone(), teclado: cfg.teclas, roda: cfg.roda, ..Params::default() };
         let mut sis = sistema(&app2, &ctl, cfg);
         let dados = gravar(&p, &mut sis);
         let n = dados.get("eventos").and_then(Value::as_array).map_or(0, |v| v.iter().filter(|ev| ev.get("tipo").and_then(Value::as_str) != Some("tecla")).count() as i64);

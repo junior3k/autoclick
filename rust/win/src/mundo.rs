@@ -29,6 +29,8 @@ pub struct Config {
     pub checar_janela: bool,
     pub espera_janela: f64,
     pub teclas: bool,
+    /// Grava a roda do mouse (scroll).
+    pub roda: bool,
     pub pasta: String,
     pub janela: Option<String>,
     pub nome_parar: String,
@@ -37,7 +39,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { velocidade: 1.0, checar_janela: false, espera_janela: 60.0, teclas: true, pasta: "botoes".into(), janela: None, nome_parar: "F9".into(), som: Default::default() }
+        Config { velocidade: 1.0, checar_janela: false, espera_janela: 60.0, teclas: true, roda: true, pasta: "botoes".into(), janela: None, nome_parar: "F9".into(), som: Default::default() }
     }
 }
 
@@ -54,13 +56,14 @@ pub struct Sistema {
     pub cfg: Config,
     premidas: HashSet<i64>,
     vks: Vec<i64>,
+    roda: Option<crate::roda::Roda>,
 }
 
 impl Sistema {
     pub fn novo(ctl: Arc<Controle>, cfg: Config, saida: Box<dyn FnMut(&str) + Send>) -> Self {
         inicio();
         let vks = vks_teclado_sem(&ctl.atalhos().map(crate::teclas::vk_de));
-        Sistema { ctl, saida, cfg, premidas: HashSet::new(), vks }
+        Sistema { ctl, saida, cfg, premidas: HashSet::new(), vks, roda: None }
     }
 
     fn t(&self) -> f64 {
@@ -136,6 +139,9 @@ impl Mundo for Sistema {
     fn tecla(&mut self, vk: i64, baixo: bool) {
         s::tecla(vk, baixo)
     }
+    fn roda(&mut self, lado: i64) {
+        s::roda(lado)
+    }
     fn aguardar_marcador(&mut self, ev: &Value, _titulo: Option<&str>) -> (Option<bool>, f64) {
         let b = ev.get("botao").and_then(Value::as_str).unwrap_or("?");
         self.escreve(&format!("  ⚠ Esta versão ainda não enxerga botões na tela: marcador [{b}] ignorado."));
@@ -205,6 +211,16 @@ impl Entrada for Sistema {
             }
         }
         mud
+    }
+    fn roda_ligar(&mut self) -> bool {
+        self.roda = crate::roda::Roda::ligar();
+        self.roda.is_some()
+    }
+    fn varrer_roda(&mut self) -> Vec<(i64, i64, i64)> {
+        self.roda.as_ref().map(|r| r.varrer()).unwrap_or_default()
+    }
+    fn roda_desligar(&mut self) {
+        self.roda = None;
     }
     fn teclas_premidas(&mut self) -> Vec<i64> {
         let mut v: Vec<i64> = self.premidas.iter().copied().collect();

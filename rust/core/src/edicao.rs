@@ -1,5 +1,5 @@
 //! Edição de gravações (porta de `interface/edicao.py`, sem tela): apagar, mexer em tempos, inserir
-//! marcadores, cortar. Uma gravação é `{"eventos": [{"t": segundos, "tipo": "clique"|"arrasto"|"tecla"|"aguardar", ...}]}`.
+//! marcadores, cortar. Uma gravação é `{"eventos": [{"t": segundos, "tipo": "clique"|"arrasto"|"roda"|"tecla"|"aguardar", ...}]}`.
 //! Todas as funções devolvem uma lista NOVA; o desfazer/refazer fica na tela, que guarda cópias.
 
 use crate::py::{arredondar_n, como_f64, fmt_g, gravar_json, texto};
@@ -37,6 +37,11 @@ pub fn descrever(ev: &Evento) -> (String, String) {
             ("Clique".into(), format!("{lado} em ({}, {}){botao}", campo(ev, "x"), campo(ev, "y")))
         }
         "arrasto" => ("Arrasto".into(), format!("({}, {}) até ({}, {}){botao}", campo(ev, "x"), campo(ev, "y"), campo(ev, "x2"), campo(ev, "y2"))),
+        "roda" => {
+            let passos = ev.get("passos").and_then(como_f64).unwrap_or(0.0) as i64;
+            let seta = if passos < 0 { "↓ para baixo" } else { "↑ para cima" };
+            ("Roda".into(), format!("{seta} ×{} em ({}, {})", passos.abs(), campo(ev, "x"), campo(ev, "y")))
+        }
         "tecla" => {
             let nome = ev.get("tecla").or_else(|| ev.get("vk")).map_or_else(|| "?".to_string(), |v| texto(Some(v)));
             let seta = if ev.get("estado").and_then(Value::as_str) == Some("baixo") { "↓" } else { "↑" };

@@ -12,7 +12,7 @@ use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadI
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, MapVirtualKeyW, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT,
     KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_SCANCODE, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN,
-    MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_VIRTUALDESK,
+    MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_VIRTUALDESK, MOUSEEVENTF_WHEEL,
     MOUSEINPUT,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -81,6 +81,15 @@ pub fn botao(direito: bool, baixo: bool) {
         (true, false) => MOUSEEVENTF_RIGHTUP,
     };
     mouse_flags(0, 0, f);
+}
+
+/// Gira a roda do mouse um passo (120 unidades): `lado` > 0 = para cima, < 0 = para baixo.
+pub fn roda(lado: i64) {
+    let delta: i32 = if lado >= 0 { 120 } else { -120 };
+    enviar(INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 { mi: MOUSEINPUT { dx: 0, dy: 0, mouseData: delta as u32, dwFlags: MOUSEEVENTF_WHEEL, time: 0, dwExtraInfo: 0 } },
+    });
 }
 
 /// Move o cursor com um evento de mouse real (o jogo vê o hover).

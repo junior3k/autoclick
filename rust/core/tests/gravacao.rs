@@ -189,3 +189,111 @@ fn gerar_regras_igual_ao_python() {
     assert!(gerar_regras(&[], &arq, false, None).unwrap_err().contains("JSON inválido"));
     let _ = fs::remove_dir_all(&d);
 }
+
+
+/// Mundo falso só com a roda: giros rápidos viram um evento; outro lado ou pausa longa, outro evento.
+struct SoRoda {
+    t: f64,
+    giros: Vec<(f64, i64, i64, i64)>,
+    log: Vec<String>,
+    ligou: bool,
+    desligou: bool,
+}
+
+impl Entrada for SoRoda {
+    fn agora(&mut self) -> f64 {
+        self.t
+    }
+    fn dormir(&mut self, s: f64) {
+        self.t += s.max(0.0);
+    }
+    fn pedido_de_parar(&mut self) -> bool {
+        self.t >= 3.0
+    }
+    fn botao_premido(&mut self, _d: bool) -> bool {
+        false
+    }
+    fn posicao(&mut self) -> (i64, i64) {
+        (0, 0)
+    }
+    fn titulo_sob_ponto(&mut self, _x: i64, _y: i64) -> Option<String> {
+        Some("Jogo".into())
+    }
+    fn titulo_ativo(&mut self) -> Option<String> {
+        None
+    }
+    fn rect_janela(&mut self, _t: Option<&str>) -> Option<Regiao> {
+        Some((100, 100, 800, 600))
+    }
+    fn varrer_teclas(&mut self, _a: f64) -> Vec<(bool, i64)> {
+        vec![]
+    }
+    fn teclas_premidas(&mut self) -> Vec<i64> {
+        vec![]
+    }
+    fn nome_tecla(&mut self, vk: i64) -> String {
+        vk.to_string()
+    }
+    fn identificar(&mut self, _x: i64, _y: i64) -> Option<String> {
+        None
+    }
+    fn ancora(&mut self, _n: &str) -> Option<Ancora> {
+        None
+    }
+    fn modificadores_de_parar(&mut self) -> BTreeSet<i64> {
+        BTreeSet::new()
+    }
+    fn tela(&mut self) -> Value {
+        serde_json::json!({})
+    }
+    fn criado(&mut self) -> String {
+        "2026-01-01T00:00:00".into()
+    }
+    fn log(&mut self, t: &str) {
+        self.log.push(t.to_string());
+    }
+    fn som(&mut self, _e: &str) {}
+    fn roda_ligar(&mut self) -> bool {
+        self.ligou = true;
+        true
+    }
+    fn varrer_roda(&mut self) -> Vec<(i64, i64, i64)> {
+        let t = self.t;
+        let (prontos, resto): (Vec<_>, Vec<_>) = self.giros.drain(..).partition(|g| g.0 <= t);
+        self.giros = resto;
+        prontos.into_iter().map(|g| (g.1, g.2, g.3)).collect()
+    }
+    fn roda_desligar(&mut self) {
+        self.desligou = true;
+    }
+}
+
+fn gravar_giros(roda: bool) -> (serde_json::Map<String, Value>, SoRoda) {
+    let giros = vec![(0.5, 1, 300, 200), (0.6, 1, 300, 200), (0.7, 2, 300, 200), (1.0, -1, 300, 200), (2.5, 1, 400, 250)];
+    let mut f = SoRoda { t: 0.0, giros, log: vec![], ligou: false, desligou: false };
+    let p = Params { roda, ..Params::default() };
+    let d = gravar(&p, &mut f);
+    (d, f)
+}
+
+#[test]
+fn grava_a_roda_juntando_giros_seguidos() {
+    let (d, f) = gravar_giros(true);
+    assert!(f.ligou && f.desligou);
+    let ev = d["eventos"].as_array().unwrap();
+    let rodas: Vec<&Value> = ev.iter().filter(|e| e["tipo"] == "roda").collect();
+    assert_eq!(rodas.len(), 3, "{ev:?}");
+    assert_eq!(rodas[0]["passos"], 4); // 1 + 1 + 2 em menos de 0,35 s entre si
+    assert_eq!(rodas[1]["passos"], -1); // outro lado
+    assert_eq!(rodas[2]["passos"], 1); // depois de uma pausa longa
+    assert!(rodas[0]["duracao"].as_f64().unwrap() > 0.0);
+    assert!((rodas[0]["fx"].as_f64().unwrap() - 0.25).abs() < 1e-6); // (300-100)/800
+    assert!(f.log.iter().any(|l| l.contains("3 rolagem(ns) da roda")), "{:?}", f.log);
+}
+
+#[test]
+fn roda_desligada_nao_grava_nem_escuta() {
+    let (d, f) = gravar_giros(false);
+    assert!(!f.ligou && !f.desligou);
+    assert!(d["eventos"].as_array().unwrap().is_empty());
+}

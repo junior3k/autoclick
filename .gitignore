@@ -15,7 +15,6 @@ erros/
 backup/
 _atualizacao/
 autoclick_instalacao.txt
-diagnostico.txt
 
 # Dados de uso (só da sua máquina; tire daqui o que quiser versionar)
 /autoclick_gui.json
@@ -37,11 +36,7 @@ config/autoclick_gui.json
 *.rlib
 *.rmeta
 *.exe
-*.exe.*
 *.antigo
-*.novo
-*.descartado
-/preview*.png
 
 # Python
 *.pyc

@@ -29,6 +29,8 @@ pub trait Mundo {
     /// Aperta (`baixo`) ou solta o botão do mouse.
     fn mouse(&mut self, direito: bool, baixo: bool);
     fn tecla(&mut self, vk: i64, baixo: bool);
+    /// Gira a roda do mouse um passo: `lado` > 0 = para cima, < 0 = para baixo.
+    fn roda(&mut self, _lado: i64) {}
     /// Marcador: espera um botão aparecer/sumir. `(Some(true))` ok, `Some(false)` estourou, `None` abortado; e os segundos esperados.
     fn aguardar_marcador(&mut self, ev: &Value, titulo: Option<&str>) -> (Option<bool>, f64);
     fn alerta(&mut self, titulo: &str, detalhe: &str);
@@ -221,6 +223,9 @@ impl Jogador<'_> {
         }
         let rect = self.m.rect_janela(self.titulo.as_deref());
         let (x, y) = ponto_do_evento(ev, "", rect);
+        if tipo(ev) == "roda" {
+            return self.roda(n, ev, x, y);
+        }
         let direito = ev.get("mouse").and_then(Value::as_str) == Some("direito");
         let dur = num(ev, "duracao", 0.08);
         self.m.mover_suave(x, y, 0.2, 12);
@@ -247,6 +252,32 @@ impl Jogador<'_> {
             _ => "(sem botão)".to_string(),
         };
         self.m.clique_feito(&b, tipo(ev) == "arrasto");
+        Ok(())
+    }
+
+    /// Rolagem: vai ao ponto gravado e gira a roda passo a passo, no ritmo em que foi gravada.
+    fn roda(&mut self, n: usize, ev: &Value, x: i64, y: i64) -> Result<(), Resultado> {
+        let passos = ev.get("passos").and_then(como_i64).unwrap_or(0);
+        if passos == 0 {
+            return Ok(());
+        }
+        let lado = passos.signum();
+        let qtd = passos.abs();
+        let dur = num(ev, "duracao", 0.0).max(0.0);
+        let intervalo = if qtd > 1 { (dur / (qtd - 1) as f64).clamp(0.01, 0.35) / self.vel } else { 0.0 };
+        self.m.mover_suave(x, y, 0.2, 12);
+        self.m.dormir(0.05);
+        for i in 0..qtd {
+            if self.m.abortar() {
+                return Err(self.interrompida());
+            }
+            self.m.roda(lado);
+            if i + 1 < qtd {
+                self.m.dormir(intervalo);
+            }
+        }
+        let seta = if lado > 0 { "↑" } else { "↓" };
+        self.m.log(&format!("  {n}/{} roda {seta} ×{qtd} em ({x},{y})", self.eventos.len()));
         Ok(())
     }
 

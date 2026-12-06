@@ -20,6 +20,9 @@ pub mod captura;
 pub mod ocr;
 
 #[cfg(windows)]
+pub mod roda;
+
+#[cfg(windows)]
 pub mod sistema;
 
 #[cfg(windows)]

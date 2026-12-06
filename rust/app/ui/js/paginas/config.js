@@ -252,7 +252,8 @@ function conteudo(c) {
     gravacao: [
       grupo("Gravação", "",
         numero("Contagem antes de gravar", "Tempo para você ir até o jogo. Na reprodução e nas rotinas também.", "atraso", nu("atraso", 3), { min: 0, max: 60, passo: 1, unidade: "s", inteiro: true }),
-        interruptor("Gravar o teclado", "Registra também as teclas apertadas, não só o mouse.", "teclado", bo("teclado", true))),
+        interruptor("Gravar o teclado", "Registra também as teclas apertadas, não só o mouse.", "teclado", bo("teclado", true)),
+        interruptor("Gravar a roda do mouse", "Registra também o scroll (rolar para cima ou para baixo) e o repete na reprodução. Desligado, a roda é ignorada.", "gravar_roda", bo("gravar_roda", true))),
       grupo("Reprodução", "",
         numero("Velocidade", "1 = igual à gravação; 2 = o dobro; 0,5 = metade.", "velocidade", nu("velocidade", 1), { min: 0.1, max: 5, passo: 0.1, unidade: "×" }),
         numero("Pausa entre voltas", "Espera entre uma volta e outra no modo repetir.", "pausa_loop", nu("pausa_loop", 1), { min: 0, max: 3600, passo: 0.5, unidade: "s" })),

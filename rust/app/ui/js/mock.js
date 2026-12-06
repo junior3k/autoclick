@@ -9,8 +9,9 @@ function pngMock(cor, w = 640, h = 360) {
 
 
 function vistaEdicao(eventos) {
-  const rot = { clique: "Clique", tecla: "Tecla", arrasto: "Arrasto", aguardar: "Marcador" };
+  const rot = { clique: "Clique", tecla: "Tecla", arrasto: "Arrasto", roda: "Roda", aguardar: "Marcador" };
   const det = (e) => e.tipo === "clique" ? `esquerdo em (${e.x}, ${e.y})${e.botao ? ` [${e.botao}]` : ""}` : e.tipo === "tecla" ? `${e.tecla} ${e.estado === "baixo" ? "↓" : "↑"}`
+    : e.tipo === "roda" ? `${e.passos < 0 ? "↓ para baixo" : "↑ para cima"} ×${Math.abs(e.passos)} em (${e.x}, ${e.y})`
     : e.tipo === "arrasto" ? `(${e.x}, ${e.y}) até (${e.x2}, ${e.y2}) [${e.botao}]` : `esperar [${e.botao}] ${e.ate} (até ${e.timeout}s; se estourar: ${e.ao_estourar})`;
   return { eventos, linhas: eventos.map((e) => ({ t: e.t.toFixed(2), tipo: rot[e.tipo], det: det(e), classe: e.tipo === "aguardar" ? "marcador" : e.tipo === "tecla" ? "tecla" : "" })),
     duracao: Math.max(0, ...eventos.map((e) => e.t)), problemas: [] };
@@ -28,7 +29,7 @@ export function criarMock() {
   const hora = () => new Date().toTimeString().slice(0, 8);
   const log = (texto) => emitir({ tipo: "log", hora: hora(), texto });
   let pausadoMock = false;
-  const cfg = { tema: "escuro", coordenadas: "rodape", janela: "", checar_janela: true, teclado: true, atraso: 3, velocidade: 1.0, pausa_loop: 1.0, som_volta: false, som_gravacao: true, som_reproducao: true, som_contagem: false, som_tipo: "sino", som_volume: 37, som_arquivo: "" };
+  const cfg = { tema: "escuro", coordenadas: "rodape", janela: "", checar_janela: true, teclado: true, gravar_roda: true, atraso: 3, velocidade: 1.0, pausa_loop: 1.0, som_volta: false, som_gravacao: true, som_reproducao: true, som_contagem: false, som_tipo: "sino", som_volume: 37, som_arquivo: "" };
   const estado = (e) => emitir({ tipo: "estado", estado: e });
   const unico = (base) => {
     let n = base, i = 2;

@@ -39,6 +39,7 @@ function viaTauri() {
     atualizacaoVerificar: () => chamar("atualizacao_verificar"),
     atualizacaoInstalar: () => chamar("atualizacao_instalar"),
     atualizacaoReverter: () => chamar("atualizacao_reverter"),
+    atualizacaoDiagnostico: () => chamar("atualizacao_diagnostico"),
     pronto: () => chamar("app_pronto"),
     novidades: () => chamar("novidades_obter"),
     botoesListar: () => chamar("botoes_listar"),

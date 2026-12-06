@@ -80,6 +80,8 @@ pub struct Oferta {
     pub url: String,
     /// Recado do administrador no manifesto (pode vir mesmo sem versão nova).
     pub mensagem: String,
+    /// Fontes que falharam na consulta (site, GitHub...). Com falha, "sem versão nova" não prova que está atualizado.
+    pub falhas: Vec<String>,
 }
 
 fn texto(v: &Value, k: &str) -> Option<String> {
@@ -109,10 +111,7 @@ pub fn escolher_oferta(respostas: Vec<Result<Oferta, String>>) -> Result<Oferta,
     match sem_novidade {
         // Uma fonte respondeu "nada novo" mas outra falhou: mostra a falha, para não esconder o motivo de uma versão não aparecer.
         Some(mut o) => {
-            if !falhas.is_empty() {
-                let aviso = format!("(Atenção: não consegui consultar tudo: {}.)", falhas.join("; "));
-                o.mensagem = if o.mensagem.is_empty() { aviso } else { format!("{} {aviso}", o.mensagem) };
-            }
+            o.falhas = falhas;
             Ok(o)
         }
         None => Err(falhas),

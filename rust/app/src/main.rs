@@ -36,6 +36,7 @@ fn main() {
             atualizador::atualizacao_verificar,
             atualizador::atualizacao_instalar,
             atualizador::atualizacao_reverter,
+            atualizador::atualizacao_diagnostico,
             atualizador::app_pronto,
             atualizador::novidades_obter,
             pag_botoes::botoes_listar,

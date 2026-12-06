@@ -179,14 +179,21 @@ function cartaoAtualizacao() {
   const bVer = h("button", { class: "btn" }, "Procurar atualização");
   const bIns = h("button", { class: "btn", hidden: true }, "Instalar");
   const bVol = h("button", { class: "btn leve", hidden: true }, "Voltar à versão anterior");
+  const bDiag = h("button", { class: "btn leve", type: "button" }, "Copiar diagnóstico");
+  const diag = h("textarea", { class: "campo largo", rows: 8, readonly: true, hidden: true, "aria-label": "Diagnóstico", style: "width:100%;font:12px ui-monospace,Consolas,monospace" });
   const msg = (t, tipo = "") => { res.textContent = t; res.className = `res ${tipo}`; };
   const ocupado = (sim) => { bVer.disabled = bIns.disabled = bVol.disabled = sim; };
   const oferta = (o) => {
     notas.replaceChildren(...linhasDeNotas(o.notas).map((t) => h("li", {}, t)));
     bIns.hidden = !o.nova;
     bIns.textContent = `Instalar a versão ${o.versao}`;
-    msg(o.nova ? `Há uma versão nova: ${o.versao}${o.obrigatoria ? " (obrigatória)" : ""}.` : "Você já está na versão mais recente.", o.nova ? "" : "ok");
-    if (o.mensagem) msg(`${res.textContent} ${o.mensagem}`);
+    const falhas = o.falhas ?? [];
+    const recado = o.mensagem ? ` ${o.mensagem}` : "";
+    if (o.nova) msg(`Há uma versão nova: ${o.versao}${o.obrigatoria ? " (obrigatória)" : ""}.${recado}`);
+    else if (falhas.length) {
+      // Uma fonte falhou: "sem versão nova" não prova que está atualizado, então não dizemos isso.
+      msg(`⚠ Não consegui confirmar se há versão nova: ${falhas.join(" · ")}${recado} Clique em “Copiar diagnóstico” e envie ao suporte.`, "erro");
+    } else msg(`Você já está na versão mais recente.${recado}`, "ok");
   };
   const carregar = async () => {
     try {
@@ -212,10 +219,18 @@ function cartaoAtualizacao() {
     try { await fazer(); msg("Reiniciando…", "ok"); } catch (e) { msg(String(e), "erro"); prog.hidden = true; }
     ocupado(false);
   };
+  bDiag.onclick = async () => {
+    try {
+      const t = await api.atualizacaoDiagnostico();
+      diag.value = t;
+      try { await navigator.clipboard.writeText(t); diag.hidden = true; msg("Diagnóstico copiado. Cole numa mensagem para o suporte.", "ok"); }
+      catch { diag.hidden = false; diag.select(); msg("Não consegui copiar sozinho: selecione o texto abaixo (Ctrl+C) e envie ao suporte."); }
+    } catch (e) { msg(String(e), "erro"); }
+  };
   bIns.onclick = executar(() => api.atualizacaoInstalar(), "Baixando e conferindo…");
   bVol.onclick = executar(() => api.atualizacaoReverter(), "Voltando à versão anterior…");
   carregar();
-  return h("div", { class: "atu" }, ver, h("div", { class: "linha-atu" }, bVer, bIns, bVol), prog, res, notas);
+  return h("div", { class: "atu" }, ver, h("div", { class: "linha-atu" }, bVer, bIns, bVol, bDiag), prog, res, diag, notas);
 }
 
 function conteudo(c) {

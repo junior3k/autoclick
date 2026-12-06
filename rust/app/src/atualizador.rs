@@ -48,7 +48,62 @@ fn exe_atual() -> Result<PathBuf, String> {
 
 fn oferta_json(o: &Oferta) -> Value {
     json!({"nova": o.nova, "obrigatoria": o.obrigatoria, "versao": o.versao, "versao_atual": o.versao_atual, "canal": o.canal,
-           "notas": o.notas, "tamanho": o.tamanho, "mensagem": o.mensagem})
+           "notas": o.notas, "tamanho": o.tamanho, "mensagem": o.mensagem, "falhas": o.falhas})
+}
+
+/// Grava o registro de rede em `atualizacao.log` (ao lado da configuração), para o suporte ler depois.
+fn gravar_log(e: &Estado) {
+    let pasta = pasta_config(e);
+    let _ = std::fs::create_dir_all(&pasta);
+    let texto = format!("Autoclick {VERSAO} · {}\n{}\n", chrono::Local::now().format("%Y-%m-%d %H:%M:%S"), rede::registro().join("\n"));
+    let _ = std::fs::write(pasta.join("atualizacao.log"), texto);
+}
+
+#[cfg(windows)]
+fn saida_de(programa: &str, args: &[&str]) -> String {
+    use std::os::windows::process::CommandExt;
+    match Command::new(programa).args(args).creation_flags(0x0800_0000).output() {
+        Ok(o) => String::from_utf8_lossy(&o.stdout).trim().to_string(),
+        Err(x) => format!("(não consegui rodar {programa}: {x})"),
+    }
+}
+
+#[cfg(not(windows))]
+fn saida_de(_programa: &str, _args: &[&str]) -> String {
+    String::new()
+}
+
+/// Texto para colar numa mensagem de suporte: versão, Windows, WebView2, pasta, proxy e o registro da rede.
+#[tauri::command]
+pub fn atualizacao_diagnostico() -> String {
+    let exe = exe_atual();
+    let pasta = exe.as_ref().ok().and_then(|x| x.parent().map(Path::to_path_buf));
+    let gravavel = pasta.as_ref().is_some_and(|p| {
+        let t = p.join(".autoclick_teste_escrita");
+        let ok = std::fs::write(&t, b"x").is_ok();
+        let _ = std::fs::remove_file(&t);
+        ok
+    });
+    let webview = ["HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}", "HKCU\\SOFTWARE\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"]
+        .iter()
+        .map(|k| saida_de("reg", &["query", *k, "/v", "pv"]))
+        .find(|t| t.contains("pv"))
+        .map(|t| t.lines().filter(|l| l.contains("pv")).collect::<Vec<_>>().join(" "))
+        .unwrap_or_else(|| "não encontrei no registro".into());
+    let mut t = vec![
+        format!("Autoclick {VERSAO}"),
+        format!("Windows: {}", saida_de("cmd", &["/C", "ver"])),
+        format!("WebView2: {}", webview.trim()),
+        format!("Programa: {}", exe.as_ref().map(|x| x.display().to_string()).unwrap_or_else(|x| x.clone())),
+        format!("Pasta do programa permite gravar: {}", if gravavel { "sim" } else { "NÃO (a troca do arquivo vai falhar)" }),
+        format!("Site: {} · GitHub: {} · chave: {}", if SERVIDOR.is_empty() { "(nenhum)" } else { SERVIDOR }, if REPO.is_empty() { "(nenhum)" } else { REPO }, if CHAVE.is_empty() { "NÃO" } else { "sim" }),
+        format!("Proxy do Windows: {}", rede::descrever_proxy()),
+        String::new(),
+        "Registro da rede (últimas consultas):".into(),
+    ];
+    let reg = rede::registro();
+    t.extend(if reg.is_empty() { vec!["(ainda sem consultas: clique em Procurar atualização e copie de novo)".to_string()] } else { reg });
+    t.join("\n")
 }
 
 fn pasta_config(e: &Estado) -> PathBuf {
@@ -74,11 +129,13 @@ pub fn atualizacao_info() -> Value {
 /// Consulta o site; se ele falhar (fora do ar, sem a atualização, resposta inválida), tenta a Release no GitHub.
 /// Nos dois casos o manifesto é conferido pela mesma assinatura do administrador.
 #[tauri::command]
-pub async fn atualizacao_verificar() -> Result<Value, String> {
+pub async fn atualizacao_verificar(e: State<'_, Estado>) -> Result<Value, String> {
     if CHAVE.is_empty() || (SERVIDOR.is_empty() && REPO.is_empty()) {
         return Err("Este programa foi compilado sem o endereço do site (ou do GitHub) ou sem a chave do administrador; a atualização automática está desativada.".into());
     }
-    let r = tauri::async_runtime::spawn_blocking(consultar).await.map_err(|x| x.to_string())??;
+    let r = tauri::async_runtime::spawn_blocking(consultar).await.map_err(|x| x.to_string())?;
+    gravar_log(&e);
+    let r = r?;
     if let Ok(mut o) = OFERTA.lock() {
         *o = Some(r.clone());
     }
@@ -90,10 +147,14 @@ fn consultar() -> Result<Oferta, String> {
     // enquanto a Release do GitHub já tem.
     let mut respostas = Vec::new();
     if !SERVIDOR.is_empty() {
-        respostas.push(pelo_site().map_err(|x| format!("site: {x}")));
+        let r = pelo_site().map_err(|x| format!("site: {x}"));
+        rede::registrar(&format!("fonte site: {}", match &r { Ok(o) => format!("ok (nova: {})", o.nova), Err(x) => x.clone() }));
+        respostas.push(r);
     }
     if !REPO.is_empty() {
-        respostas.push(pelo_github().map_err(|x| format!("GitHub: {x}")));
+        let r = pelo_github().map_err(|x| format!("GitHub: {x}"));
+        rede::registrar(&format!("fonte GitHub: {}", match &r { Ok(o) => format!("ok (nova: {})", o.nova), Err(x) => x.clone() }));
+        respostas.push(r);
     }
     escolher_oferta(respostas).map_err(|falhas| format!("Não consegui consultar atualizações ({}).", falhas.join("; ")))
 }
@@ -108,7 +169,46 @@ fn pelo_site() -> Result<Oferta, String> {
 }
 
 /// Procura, entre as Releases (inclusive pré-lançamentos), a mais nova que traz `manifesto-rust.json`.
+/// A API do GitHub sem login tem limite de 60 consultas por hora por internet; se ela falhar, usa a lista
+/// pública de Releases (`releases.atom`) e baixa o manifesto direto da Release.
 fn pelo_github() -> Result<Oferta, String> {
+    match pelo_github_api() {
+        Ok(o) => Ok(o),
+        Err(erro_api) => {
+            rede::registrar(&format!("API do GitHub falhou ({erro_api}); tentando a lista pública de Releases"));
+            pelo_github_lista().map_err(|x| format!("{erro_api}; alternativa: {x}"))
+        }
+    }
+}
+
+fn pelo_github_lista() -> Result<Oferta, String> {
+    let feed = texto_de(&format!("https://github.com/{REPO}/releases.atom"), 2_000_000)?;
+    let mut tags: Vec<String> = Vec::new();
+    for parte in feed.split("/releases/tag/").skip(1) {
+        let tag: String = parte.chars().take_while(|c| !matches!(c, '"' | '\'' | '<' | '&' | ' ')).collect();
+        if !tag.is_empty() && !tags.contains(&tag) {
+            tags.push(tag);
+        }
+    }
+    if tags.is_empty() {
+        return Err("a lista de Releases veio vazia".into());
+    }
+    tags.sort_by(|a, b| {
+        let (x, y) = (a.trim_start_matches('v'), b.trim_start_matches('v'));
+        if autoclick_core::atualizacao::mais_nova(x, y) { std::cmp::Ordering::Less } else if autoclick_core::atualizacao::mais_nova(y, x) { std::cmp::Ordering::Greater } else { std::cmp::Ordering::Equal }
+    });
+    let mut ultimo = String::from("nenhuma Release com atualização do programa");
+    for tag in tags.iter().take(5) {
+        let url = format!("https://github.com/{REPO}/releases/download/{tag}/manifesto-rust.json");
+        match texto_de(&url, 1_000_000).and_then(|t| avaliar(&t, VERSAO, CHAVE, "https://github.com")) {
+            Ok(o) => return Ok(o),
+            Err(x) => ultimo = format!("{tag}: {x}"),
+        }
+    }
+    Err(ultimo)
+}
+
+fn pelo_github_api() -> Result<Oferta, String> {
     let lista: Value = serde_json::from_str(&texto_de(&format!("https://api.github.com/repos/{REPO}/releases?per_page=30"), 4_000_000)?)
         .map_err(|_| "lista de Releases inválida".to_string())?;
     let mut melhor: Option<(String, String)> = None; // (tag, url do manifesto)
@@ -181,7 +281,7 @@ pub async fn atualizacao_instalar(app: AppHandle, e: State<'_, Estado>) -> Resul
     conferir_pacote(&dados, &oferta)?;
     let exe = exe_atual()?;
     let novo = instalar::arquivo_novo(&exe);
-    std::fs::write(&novo, &dados).map_err(|x| format!("não consegui gravar o arquivo baixado: {x}"))?;
+    instalar::gravar_com_retry(&novo, &dados).inspect_err(|x| rede::registrar(x))?;
     let _ = std::fs::create_dir_all(pasta_config(&e));
     // "O que mudou" é mostrado pela versão nova, uma vez, quando ela abrir.
     let _ = std::fs::write(arq_novidades(&e), serde_json::to_string(&json!({"versao": oferta.versao, "notas": oferta.notas})).unwrap_or_default());
@@ -197,6 +297,10 @@ pub async fn atualizacao_instalar(app: AppHandle, e: State<'_, Estado>) -> Resul
     .map_err(|x| x.to_string())?;
     if r.is_err() {
         let _ = std::fs::remove_file(arq_novidades(&e));
+        if let Err(x) = &r {
+            rede::registrar(&format!("instalação falhou: {x}"));
+        }
+        gravar_log(&e);
     }
     r
 }

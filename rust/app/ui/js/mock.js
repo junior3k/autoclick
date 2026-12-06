@@ -207,6 +207,7 @@ export function criarMock() {
       return new Promise((ok) => { let f = 0; const t = setInterval(() => { f += 480000; emitir({ tipo: "atualizacao", feito: f, total: 4800000 }); if (f >= 4800000) { clearInterval(t); ok(null); } }, 120); });
     },
     atualizacaoReverter() { return pronto(null); },
+    atualizacaoDiagnostico() { return pronto("Autoclick 0.25.1\nWindows: (exemplo)\nRegistro da rede: (exemplo)"); },
     pronto() { return pronto(null); },
     novidades() { return pronto(location.search.includes("novidades") ? { versao: "0.25.1", notas: "- Atualização do programa dentro dele\n- Botão Voltar à versão anterior" } : null); },
     ...botoesMock(),

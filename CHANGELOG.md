@@ -2,6 +2,12 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.37.1
+- Atualizador: agora registra e traduz os códigos reais de erro do WinHTTP (DNS, timeout, bloqueio, TLS, certificado, proxy 407 e limite do GitHub), força TLS 1.2/1.3 e tenta proxy automático, proxy manual do Windows e conexão direta.
+- Atualizador: se a API do GitHub falhar, usa a lista pública de Releases (`releases.atom`) como alternativa; quando alguma fonte falha, a tela mostra o aviso de erro em destaque em vez de dizer "Você já está na versão mais recente.".
+- Atualizador: gravação e troca do `.exe` agora fazem novas tentativas por até ~5 s (antivírus/OneDrive) e explicam erros de permissão/uso/disco.
+- Configurações › Manutenção: novo botão "Copiar diagnóstico" (e gravação automática de `atualizacao.log`) com versão, Windows, WebView2, permissão da pasta, proxy e registro de rede.
+
 ## 0.37.0
 - Gravação: corrigidos os sons da contagem regressiva (`tique`), início (`gravar_inicio`) e fim (`gravar_fim`), que não estavam tocando porque a implementação de `Entrada` no Windows omitia o método `som`.
 - Áudio reproduzido diretamente da memória (`SND_MEMORY`) com buffer protegido, evitando arquivos temporários em `%TEMP%` e falhas de sobrescrita.

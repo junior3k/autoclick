@@ -36,7 +36,7 @@ pub trait Entrada {
     /// Linha para o painel ao vivo.
     fn evento_vivo(&mut self, _linha: &str) {}
     fn gravacao_iniciada(&mut self, _t0: f64) {}
-    fn som(&mut self, _evento: &str) {}
+    fn som(&mut self, evento: &str);
 }
 
 #[derive(Clone, Debug)]
@@ -111,23 +111,34 @@ pub fn gravar(p: &Params, e: &mut dyn Entrada) -> Map<String, Value> {
             e.log(&format!("Aviso: não há '{a}.png' em '{}'; os arrastos não terão âncora.", p.pasta));
         }
     }
+    let mut cancelado = false;
     for i in (1..=(p.atraso as i64)).rev() {
+        if e.pedido_de_parar() {
+            cancelado = true;
+            break;
+        }
         e.log(&format!("Começando em {i}..."));
         e.som("tique");
         e.dormir(1.0);
     }
-    e.log(&format!(
-        "● GRAVANDO. Jogue normalmente. Aperte {} para parar.{}",
-        p.nome_parar,
-        if p.teclado { " (teclas também são gravadas)" } else { "" }
-    ));
     let mut titulo = p.janela.clone();
     let mut rect_ultimo = e.rect_janela(titulo.as_deref());
     let mut eventos: Vec<Value> = vec![];
     let mut abertos: [Option<Aberto>; 2] = [None, None];
-    e.som("gravar_inicio");
-    let t0 = e.agora();
-    e.gravacao_iniciada(t0);
+    let t0;
+    let t_fim_total;
+    if cancelado || e.pedido_de_parar() {
+        t0 = e.agora();
+        t_fim_total = 0.0;
+    } else {
+        e.log(&format!(
+            "● GRAVANDO. Jogue normalmente. Aperte {} para parar.{}",
+            p.nome_parar,
+            if p.teclado { " (teclas também são gravadas)" } else { "" }
+        ));
+        e.som("gravar_inicio");
+        t0 = e.agora();
+        e.gravacao_iniciada(t0);
 
     let marca = |e: &mut dyn Entrada, t: f64, txt: &str| {
         e.log(&format!("[{}] {txt}", hora(t)));
@@ -212,8 +223,9 @@ pub fn gravar(p: &Params, e: &mut dyn Entrada) -> Map<String, Value> {
         }
         e.dormir(0.005);
     }
-    let t_fim_total = e.agora() - t0;
+    t_fim_total = e.agora() - t0;
     e.som("gravar_fim");
+    }
 
     if p.teclado {
         let t_fim = arredondar_n(e.agora() - t0, 3);

@@ -2,6 +2,11 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.37.0
+- Gravação: corrigidos os sons da contagem regressiva (`tique`), início (`gravar_inicio`) e fim (`gravar_fim`), que não estavam tocando porque a implementação de `Entrada` no Windows omitia o método `som`.
+- Áudio reproduzido diretamente da memória (`SND_MEMORY`) com buffer protegido, evitando arquivos temporários em `%TEMP%` e falhas de sobrescrita.
+- Cancelar durante a contagem regressiva da gravação agora interrompe antes de iniciar ou tocar os avisos de início/fim, e arquivos `.wav` personalizados validam também o cabeçalho `WAVE`.
+
 ## 0.36.0
 - Avisos do Windows (bandeja, Automático, "Testar aviso") agora são notificações nativas do Windows, sem abrir o PowerShell: saem com o nome "Autoclick inteligente" e o ícone do programa, e não mais como "Windows PowerShell 5.1". Na primeira vez o programa registra o nome e o ícone na chave do usuário (HKCU\Software\Classes\AppUserModelId\Autoclick.Inteligente) e grava o ícone em %LOCALAPPDATA%\Autoclick; não precisa de administrador.
 - Aviso de "enviado para a bandeja": texto encurtado ("Enviado para a bandeja" / "Para abrir de novo, clique no ícone perto do relógio.").

@@ -113,6 +113,7 @@ impl Entrada for Falso<'_> {
     fn log(&mut self, t: &str) {
         self.log.push(t.to_string());
     }
+    fn som(&mut self, _evento: &str) {}
 }
 
 fn golden() -> Value {

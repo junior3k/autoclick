@@ -193,7 +193,7 @@ impl Som {
         }
         if self.tipo == "arquivo" && !self.arquivo.is_empty() && evento != "tique" {
             if let Ok(d) = std::fs::read(&self.arquivo) {
-                if d.len() <= 5_000_000 && d.starts_with(b"RIFF") {
+                if d.len() <= 5_000_000 && d.starts_with(b"RIFF") && d.get(8..12) == Some(b"WAVE") {
                     return Some(d);
                 }
             } // arquivo sumiu ou não é WAV: cai no som gerado

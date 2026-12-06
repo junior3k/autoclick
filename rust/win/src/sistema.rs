@@ -6,7 +6,7 @@ use crate::trajeto::{absoluta, pontos_suaves};
 use std::time::Duration;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
 use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
-use windows_sys::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_FILENAME, SND_NODEFAULT};
+use windows_sys::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_FILENAME, SND_MEMORY, SND_NODEFAULT};
 use windows_sys::Win32::System::Console::GetConsoleWindow;
 use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
@@ -277,8 +277,25 @@ pub fn agora_iso() -> String {
 // --------------------------------------------------------------------------- //
 // Som
 // --------------------------------------------------------------------------- //
-/// Toca um arquivo .wav sem travar (um som novo corta o anterior). Não usa SND_MEMORY: com
-/// SND_ASYNC o buffer teria de continuar válido durante todo o som (o Python também toca de arquivo).
+static SOM_BUFFER: std::sync::Mutex<Option<Vec<u8>>> = std::sync::Mutex::new(None);
+
+/// Toca um WAV em memória sem bloquear (um som novo interrompe o anterior antes de trocar o buffer).
+pub fn tocar_wav_memoria(wav: Vec<u8>) {
+    let mut guarda = match SOM_BUFFER.lock() {
+        Ok(g) => g,
+        Err(p) => p.into_inner(),
+    };
+    // SAFETY: interrompemos qualquer reprodução anterior antes de substituir `SOM_BUFFER` e mantemos o `Vec<u8>` vivo até a próxima chamada.
+    unsafe {
+        PlaySoundW(std::ptr::null(), std::ptr::null_mut(), 0);
+        *guarda = Some(wav);
+        if let Some(ref dados) = *guarda {
+            PlaySoundW(dados.as_ptr() as *const u16, std::ptr::null_mut(), SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
+        }
+    }
+}
+
+/// Toca um arquivo .wav sem travar (um som novo corta o anterior).
 pub fn tocar_wav(arquivo: &std::path::Path) {
     use std::os::windows::ffi::OsStrExt;
     let mut caminho: Vec<u16> = arquivo.as_os_str().encode_wide().collect();

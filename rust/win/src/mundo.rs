@@ -45,11 +45,7 @@ impl Default for Config {
 /// som é só um aviso, então falhar em silêncio é melhor do que atrapalhar o clique.
 pub fn tocar_evento(som: &autoclick_core::som::Som, evento: &str, forcar: bool) {
     let Some(wav) = som.wav(evento, forcar) else { return };
-    let arquivo = std::env::temp_dir().join(format!("autoclick_som_{}_{evento}.wav", std::process::id()));
-    if std::fs::read(&arquivo).ok().as_deref() != Some(wav.as_slice()) && std::fs::write(&arquivo, &wav).is_err() {
-        return;
-    }
-    crate::sistema::tocar_wav(&arquivo);
+    crate::sistema::tocar_wav_memoria(wav);
 }
 
 pub struct Sistema {
@@ -236,6 +232,9 @@ impl Entrada for Sistema {
     }
     fn log(&mut self, texto: &str) {
         self.escreve(texto)
+    }
+    fn som(&mut self, evento: &str) {
+        tocar_evento(&self.cfg.som, evento, false)
     }
 }
 

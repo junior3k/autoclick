@@ -36,7 +36,11 @@ config/autoclick_gui.json
 *.rlib
 *.rmeta
 *.exe
+*.exe.*
 *.antigo
+*.novo
+*.descartado
+/preview*.png
 
 # Python
 *.pyc

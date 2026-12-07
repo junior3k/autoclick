@@ -98,6 +98,7 @@ export async function abrirEditor(nome, aoSalvar) {
   let sel = new Set(), ancora = null;
   const rect = inicial.janela?.rect ?? null;
   let contagem = Number.isFinite(inicial.contagem) ? inicial.contagem : 3;
+  let esconderPasso = inicial.esconder_passo !== false, esconderVoltar = inicial.esconder_voltar !== false;
   let proximo = 0, executando = false, feitos = new Set(), registro = "";
   let soltarOuvintes = [];
 
@@ -284,12 +285,13 @@ export async function abrirEditor(nome, aoSalvar) {
     const campoContagem = h("input", { class: "campo ed-contagem", type: "number", min: 0, max: 60, step: 1, value: contagem, "aria-label": "Contagem em segundos",
       onchange: (e) => { const n = Math.max(0, Math.min(60, Math.round(Number(e.target.value) || 0))); contagem = n; e.target.value = n; api.configDefinir("passo_contagem", n).catch(() => {}); } });
     painelEl.replaceChildren(...[h("b", {}, "Passo a passo"),
-      bt("▶ Executar este evento", () => rodar(primeiro(), Math.max(...sel))), bt("⏮ Voltar", async () => mover(-1), { disabled: executando || proximo <= 0, title: "Volta uma posição na linha do tempo, sem executar (não desfaz o que já foi feito no jogo)" }),
-      bt("Avançar ⏭", async () => mover(1), { disabled: executando || proximo >= eventos.length, title: "Avança uma posição, sem executar" }),
+      bt("▶ Executar este evento", () => rodar(primeiro(), Math.max(...sel))), bt("⏮ Voltar", () => voltarNoJogo(), { disabled: executando || proximo <= 0, title: "Desfaz no jogo o último evento executado (tecla oposta pelo mesmo tempo; roda ao contrário; cliques só avisam)" }),
       bt("▶ Próximo", () => rodar(proximo, proximo, { avancar: true }), { title: "Executa o evento marcado como próximo e avança" }),
       h("span", { class: "mudo" }, proximo < eventos.length ? `Próximo: evento ${proximo + 1}` : "Fim do script"),
       bt("Tocar até aqui", () => rodar(0, Math.max(...sel))), bt("Tocar daqui em diante", () => rodar(primeiro(), eventos.length - 1)),
       h("label", { class: "mudo" }, "Contagem ", campoContagem, " s"),
+      h("label", { class: "mudo ed-liga" }, h("input", { type: "checkbox", checked: esconderPasso, onchange: (e) => { esconderPasso = e.target.checked; api.configDefinir("passo_esconder", esconderPasso).catch(() => {}); } }), " Esconder esta janela ao executar"),
+      h("label", { class: "mudo ed-liga" }, h("input", { type: "checkbox", checked: esconderVoltar, onchange: (e) => { esconderVoltar = e.target.checked; api.configDefinir("voltar_esconder", esconderVoltar).catch(() => {}); } }), " Esconder também ao voltar"),
       executando ? h("button", { class: "btn risco", type: "button", onclick: () => api.parar() }, "Parar") : null,
       h("span", { class: "mudo" }, "Atalho do próximo passo: F6 (com o jogo à frente; sem contagem)"),
       registro ? h("div", { class: "ed-registro" }, registro) : null].filter(Boolean));
@@ -305,20 +307,31 @@ export async function abrirEditor(nome, aoSalvar) {
     executando = true; ultimo = { de, ate, avancar };
     registro = atalho ? "" : (contagem > 0 ? `Começa em ${contagem} s: deixe o jogo na tela…` : "Executando…");
     desenhar();
-    try { await api.editPasso(nome, eventos, de, ate, atalho ? 0 : contagem, !atalho); }
+    try { await api.editPasso(nome, eventos, de, ate, atalho ? 0 : contagem, atalho ? false : esconderPasso); }
     catch (e) { executando = false; registro = ""; desenhar(); throw e; }
   }
   let ultimo = null;
-  function mover(d) {
-    if (executando) return;
-    proximo = Math.max(0, Math.min(eventos.length, proximo + d));
-    if (proximo < eventos.length) { sel = new Set([proximo]); ancora = proximo; }
-    registro = d < 0 ? `⏮ voltou para o evento ${proximo + 1} (nada foi executado; o jogo não é desfeito).` : `⏭ avançou para o evento ${proximo + 1} (nada foi executado).`;
+  async function voltarNoJogo() {
+    if (executando || proximo <= 0) return;
+    if (!eventos.length) throw new Error("O script não tem eventos.");
+    const indice = Math.min(proximo, eventos.length) - 1;
+    aviso.textContent = "";
+    executando = true; ultimo = { de: indice, ate: indice, voltar: true };
+    registro = contagem > 0 ? `Voltando em ${contagem} s: deixe o jogo na tela…` : "Voltando…";
     desenhar();
+    try { await api.editVoltar(nome, eventos, indice, contagem, esconderVoltar); }
+    catch (e) { executando = false; registro = ""; desenhar(); throw e; }
   }
   function terminouPasso(r) {
     executando = false;
     const { de, ate } = ultimo ?? r;
+    if (r.voltar) {
+      if (r.ok) { feitos.delete(de); proximo = de; sel = new Set([de]); ancora = de; }
+      registro = `${r.ok ? "⏮" : "✖"} ${r.aviso || `evento ${de + 1}`}${r.ok ? "" : ` (${r.motivo || "falhou"})`}`
+        + (r.cursor && !r.sem_acao ? ` · cursor em ${fmtP(r.cursor)}` : "") + (r.janela_ativa === false ? " · ⚠ a janela do jogo não estava ativa" : "");
+      desenhar();
+      return;
+    }
     if (r.ok) {
       for (let k = de; k <= ate; k++) feitos.add(k);
       proximo = Math.min(ate + 1, eventos.length);

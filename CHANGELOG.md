@@ -2,6 +2,12 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.39.1
+- Passo a passo: o botão “Voltar” agora desfaz de verdade no jogo o último evento executado. Tecla de movimento: segura a tecla oposta pelo mesmo tempo (W→S, A→D, Cima→Baixo, Esquerda→Direita); roda do mouse: gira para o outro lado. Cliques não têm desfazer confiável: o registro avisa. Cada clique em Voltar desfaz um evento, de trás para frente.
+- Dois liga/desliga no editor: esconder a janela do Autoclick ao executar (“Próximo”) e ao voltar. A contagem editável vale para os dois.
+- Configurações › Atalhos: nova linha “Teclas opostas” para editar os pares usados pelo Voltar.
+- Corrigido o erro do clippy no comando do passo a passo (CI).
+
 ## 0.39.0
 - Editor de scripts: agora dá para editar um evento já gravado (botão “Editar evento…”, Enter ou duplo clique): trocar a tecla (digitando o nome ou com “Capturar”), apertar/soltar, o tempo, e no mouse a posição, o botão, a duração e a roda. Editar altera o próprio evento, sem criar outro.
 - Editor: “Inserir…” cria tecla (apertar e soltar, só apertar ou só soltar), clique ou roda do mouse no ponto desejado.

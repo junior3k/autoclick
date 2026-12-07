@@ -53,7 +53,7 @@ fn main() {
             pag_edit::edit_carregar,
             pag_edit::edit_operar,
             pag_edit::edit_salvar,
-            pag_edit::edit_passo,
+            pag_edit::edit_passo, pag_edit::edit_voltar,
             pag_edit::edit_passo_soltar,
             pag_edit::edit_nome_da_tecla,
             pag_ferr::ferr_info,

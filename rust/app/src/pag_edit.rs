@@ -67,6 +67,9 @@ pub fn edit_carregar(e: State<Estado>, nome: String) -> Result<Value, String> {
     v["cauda"] = json!(cauda);
     v["janela"] = dados.get("janela").cloned().unwrap_or(Value::Null);
     v["contagem"] = json!(config_gui::numero(&config_gui::ler(&e.config_json()), "passo_contagem", 3.0) as i64);
+    let cfg = config_gui::ler(&e.config_json());
+    v["esconder_passo"] = json!(config_gui::booleano(&cfg, "passo_esconder", true));
+    v["esconder_voltar"] = json!(config_gui::booleano(&cfg, "voltar_esconder", true));
     v["botoes"] = json!(botoes::listar_pngs(&e.pasta_do_jogo().join("botoes")));
     Ok(v)
 }
@@ -102,26 +105,26 @@ pub fn edit_passo_soltar() {
     soltar_presas();
 }
 
-/// Executa os eventos `de..=ate` da lista que está na tela (ainda não salva), de verdade, no jogo.
-/// `contagem` = segundos de espera antes; `esconder` = a janela do Autoclick some durante e volta no fim.
-/// Termina emitindo `editor_passo_fim` com o que era esperado e o que aconteceu.
-#[tauri::command]
-#[allow(clippy::too_many_arguments)]
-pub fn edit_passo(app: AppHandle, e: State<Estado>, nome: String, eventos: Value, de: usize, ate: usize, contagem: i64, esconder: bool) -> Result<(), String> {
-    let arq = caminho_do(&e, &nome)?;
-    let (mut dados, _) = edicao::carregar(&arq)?;
-    let lista = eventos_de(&eventos);
-    if lista.is_empty() || de >= lista.len() || ate < de {
-        return Err("Selecione o evento a executar.".into());
-    }
-    let ate = ate.min(lista.len() - 1);
-    dados.insert("eventos".into(), Value::Array(lista.clone()));
-    let crate::comandos::Ajustes { cfg, .. } = ajustes(&e);
+/// Um trecho a executar de verdade no jogo (o do "Próximo" ou o inverso do "Voltar").
+struct Pedido {
+    dados: serde_json::Map<String, Value>,
+    lista: Vec<Value>,
+    de: usize,
+    ate: usize,
+    contagem: i64,
+    esconder: bool,
+    /// campos extras do evento `editor_passo_fim` (de/ate da lista da tela, voltar, aviso…)
+    extra: Value,
+}
+
+fn correr(app: &AppHandle, e: &Estado, p: Pedido) -> Result<(), String> {
+    let Pedido { dados, lista, de, ate, contagem, esconder, extra } = p;
+    let crate::comandos::Ajustes { cfg, .. } = ajustes(e);
     let ctl = e.ctl.clone();
     if !ctl.comecar(Fase::Reproduzindo) {
         return Err("Já há uma gravação ou reprodução em andamento.".into());
     }
-    emitir_estado(&app, &ctl);
+    emitir_estado(app, &ctl);
     let app2 = app.clone();
     std::thread::spawn(move || {
         let janela = app2.get_webview_window("main");
@@ -187,7 +190,13 @@ pub fn edit_passo(app: AppHandle, e: State<Estado>, nome: String, eventos: Value
         }
         ctl.terminar();
         emitir_estado(&app2, &ctl);
-        let _ = app2.emit("editor_passo_fim", json!({"ok": ok, "motivo": motivo, "de": de, "ate": ate, "esperado": esperado, "cursor": [cx, cy], "janela_ativa": ativa}));
+        let mut fim = json!({"ok": ok, "motivo": motivo, "de": de, "ate": ate, "esperado": esperado, "cursor": [cx, cy], "janela_ativa": ativa});
+        if let (Some(f), Some(x)) = (fim.as_object_mut(), extra.as_object()) {
+            for (k, v) in x {
+                f.insert(k.clone(), v.clone());
+            }
+        }
+        let _ = app2.emit("editor_passo_fim", fim);
         if !ok && !motivo.is_empty() {
             avisar(&app2, &format!("⚠ Passo a passo: {motivo}"));
         }
@@ -195,3 +204,51 @@ pub fn edit_passo(app: AppHandle, e: State<Estado>, nome: String, eventos: Value
     Ok(())
 }
 
+/// Executa os eventos `de..=ate` da lista que está na tela (ainda não salva), de verdade, no jogo.
+/// `contagem` = segundos de espera antes; `esconder` = a janela do Autoclick some durante e volta no fim.
+/// Termina emitindo `editor_passo_fim` com o que era esperado e o que aconteceu.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub fn edit_passo(app: AppHandle, e: State<Estado>, nome: String, eventos: Value, de: usize, ate: usize, contagem: i64, esconder: bool) -> Result<(), String> {
+    let arq = caminho_do(&e, &nome)?;
+    let (mut dados, _) = edicao::carregar(&arq)?;
+    let lista = eventos_de(&eventos);
+    if lista.is_empty() || de >= lista.len() || ate < de {
+        return Err("Selecione o evento a executar.".into());
+    }
+    let ate = ate.min(lista.len() - 1);
+    dados.insert("eventos".into(), Value::Array(lista.clone()));
+    correr(&app, &e, Pedido { dados, lista, de, ate, contagem, esconder, extra: json!({}) })
+}
+
+/// "Voltar": desfaz no jogo o evento `indice` (tecla oposta pelo mesmo tempo, roda ao contrário).
+/// Cliques e “apertar” não têm desfazer: só devolve o aviso.
+#[tauri::command]
+pub fn edit_voltar(app: AppHandle, e: State<Estado>, nome: String, eventos: Value, indice: usize, contagem: i64, esconder: bool) -> Result<(), String> {
+    let arq = caminho_do(&e, &nome)?;
+    let (mut dados, _) = edicao::carregar(&arq)?;
+    let todos = eventos_de(&eventos);
+    let crate::comandos::Ajustes { cfg, .. } = ajustes(&e);
+    let pares: Vec<(i64, String, i64, String)> = edicao::parse_opostas(config_gui::texto(&config_gui::ler(&e.config_json()), "teclas_opostas", edicao::OPOSTAS_PADRAO))
+        .into_iter()
+        .filter_map(|(a, b)| Some((teclas::vk_de_nome_gravado(&a)?, a, teclas::vk_de_nome_gravado(&b)?, b)))
+        .collect();
+    let oposta = |vk: i64| -> Option<(i64, String)> {
+        pares.iter().find_map(|(va, na, vb, nb)| if vk == *va { Some((*vb, nb.clone())) } else if vk == *vb { Some((*va, na.clone())) } else { None })
+    };
+    let (lista, aviso) = edicao::inverso(&todos, indice, &oposta)?;
+    let extra = json!({"voltar": true, "de": indice, "ate": indice, "aviso": aviso});
+    if lista.is_empty() {
+        let (cx, cy) = sis::posicao();
+        let titulo = cfg.janela.clone().or_else(|| dados.get("janela").and_then(|j| j.get("titulo")).and_then(Value::as_str).map(String::from));
+        let mut fim = json!({"ok": true, "motivo": "", "esperado": null, "cursor": [cx, cy], "janela_ativa": titulo.as_deref().is_none_or(sis::janela_ativa), "sem_acao": true});
+        if let (Some(f), Some(x)) = (fim.as_object_mut(), extra.as_object()) {
+            f.extend(x.clone());
+        }
+        let _ = app.emit("editor_passo_fim", fim);
+        return Ok(());
+    }
+    dados.insert("eventos".into(), Value::Array(lista.clone()));
+    let ate = lista.len() - 1;
+    correr(&app, &e, Pedido { dados, lista, de: 0, ate, contagem, esconder, extra })
+}

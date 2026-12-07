@@ -264,7 +264,8 @@ function conteudo(c) {
         atalho("Parar", "Para a gravação ou a reprodução.", "atalho_parar", tx("atalho_parar", "F9"), "F9"),
         atalho("Iniciar / parar gravação", "Age no script marcado na página Gravar; apertar de novo termina.", "atalho_gravar", tx("atalho_gravar", "F10"), "F10"),
         atalho("Iniciar / parar reprodução", "Reproduz o script marcado, do jeito escolhido na página Gravar; apertar de novo para.", "atalho_reproduzir", tx("atalho_reproduzir", "F11"), "F11"),
-        atalho("Próximo passo (editor de script)", "Com o editor aberto e o jogo à frente, executa o próximo evento do script e avança a seleção.", "atalho_passo", tx("atalho_passo", "F6"), "F6")),
+        atalho("Próximo passo (editor de script)", "Com o editor aberto e o jogo à frente, executa o próximo evento do script e avança a seleção.", "atalho_passo", tx("atalho_passo", "F6"), "F6"),
+        texto("Teclas opostas (botão Voltar do editor)", "Pares que o Voltar usa para desfazer o movimento: segura a oposta pelo mesmo tempo. Separe por vírgula; use ↔ entre as duas.", "teclas_opostas", tx("teclas_opostas", "W↔S, A↔D, Cima↔Baixo, Esquerda↔Direita"), "W↔S, A↔D")),
     ],
     sons: [
       grupo("Sons", "Avisos suaves; nunca atrapalham o jogo.",

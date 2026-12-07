@@ -34,3 +34,4 @@ dialog.ed{width:min(1040px,96vw)}
 dialog.ed-marcador select.campo{width:100%}
 .ed-campo{display:flex;flex-direction:column;gap:4px;margin:8px 0}
 .ed-sep{flex:0 0 12px}
+.ed-liga{display:inline-flex;align-items:center;gap:6px}

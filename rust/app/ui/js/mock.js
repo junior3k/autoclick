@@ -150,7 +150,7 @@ export function criarMock() {
       const eventos = [{ t: 0, tipo: "clique", x: 640, y: 360, mouse: "esquerdo" }, { t: 0.42, tipo: "tecla", tecla: "e", vk: 69, estado: "baixo" }, { t: 0.55, tipo: "tecla", tecla: "e", vk: 69, estado: "cima" },
         { t: 1.1, tipo: "clique", x: 812, y: 440, mouse: "esquerdo", botao: "maximo" }, { t: 1.8, tipo: "aguardar", botao: "maximo", timeout: 30, ate: "aparecer", ao_estourar: "avisar" }, { t: 2.35, tipo: "clique", x: 700, y: 520, mouse: "esquerdo" },
         { t: 3, tipo: "arrasto", x: 200, y: 500, x2: 640, y2: 300, botao: "torre" }, { t: 12.2, tipo: "clique", x: 640, y: 360, mouse: "esquerdo" }];
-      return pronto({ ...vistaEdicao(eventos), nome, janela: { rect: [0, 0, 1280, 720] }, contagem: 3, caminho: `jogos/caramel/gravacoes/${nome}.json`, cauda: 2, botoes: ["maximo", "proxima", "torre"] });
+      return pronto({ ...vistaEdicao(eventos), nome, janela: { rect: [0, 0, 1280, 720] }, contagem: 3, esconder_passo: true, esconder_voltar: true, caminho: `jogos/caramel/gravacoes/${nome}.json`, cauda: 2, botoes: ["maximo", "proxima", "torre"] });
     },
     editOperar(op, eventos, indices, params) {
       const idx = [...indices].sort((a, b) => a - b), i = idx[0];
@@ -196,6 +196,13 @@ export function criarMock() {
       estado("reproduzindo");
       setTimeout(() => { estado("parado"); const e = eventos[ate]; const esp = e?.x !== undefined ? [e.x, e.y] : null;
         ouvPasso.forEach((cb) => cb({ ok: true, motivo: "", de, ate, esperado: esp, cursor: esp ? [esp[0] + 1, esp[1]] : null, janela_ativa: true })); }, 150 + contagem * 0);
+      return pronto();
+    },
+    editVoltar(nome, eventos, indice, contagem, esconder) {
+      window.__voltas = (window.__voltas ?? []).concat([[indice, contagem, esconder]]);
+      const e = eventos[indice];
+      const aviso = e.tipo === "tecla" && e.estado === "cima" ? `evento ${indice + 1}: segurou S por 0,8 s (oposta de ${e.tecla}).` : e.tipo === "tecla" ? `evento ${indice + 1}: ${e.tecla} ↓ não tem o que desfazer (só a soltura move o personagem).` : `evento ${indice + 1}: clique/arrasto não foi desfeito.`;
+      setTimeout(() => ouvPasso.forEach((cb) => cb({ ok: true, motivo: "", voltar: true, de: indice, ate: indice, esperado: null, cursor: [640, 360], janela_ativa: true, aviso })), 150);
       return pronto();
     },
     editPassoSoltar: () => pronto(),

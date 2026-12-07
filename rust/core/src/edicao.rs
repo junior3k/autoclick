@@ -122,6 +122,56 @@ pub fn inserir_marcador(eventos: &[Evento], indice: usize, botao: &str, timeout:
     Ok(novos)
 }
 
+/// Pares de teclas opostas escritos como "W↔S, A↔D, Cima↔Baixo". Cada par vale nos dois sentidos.
+pub const OPOSTAS_PADRAO: &str = "W↔S, A↔D, Cima↔Baixo, Esquerda↔Direita";
+
+pub fn parse_opostas(txt: &str) -> Vec<(String, String)> {
+    txt.split([',', ';'])
+        .filter_map(|par| {
+            let (a, b) = par.split_once('↔').or_else(|| par.split_once('/'))?;
+            let (a, b) = (a.trim(), b.trim());
+            (!a.is_empty() && !b.is_empty()).then(|| (a.to_string(), b.to_string()))
+        })
+        .collect()
+}
+
+/// Eventos que desfazem, no jogo, o evento `indice` da lista (para o "Voltar" do passo a passo).
+/// `oposta(vk)` devolve a tecla contrária (vk e nome). O segundo valor é um aviso quando não há o que fazer
+/// ou quando o desfazer não é confiável (cliques).
+pub fn inverso(eventos: &[Evento], indice: usize, oposta: &dyn Fn(i64) -> Option<(i64, String)>) -> Result<(Vec<Evento>, Option<String>), String> {
+    let e = eventos.get(indice).ok_or("Não há evento para voltar.")?;
+    let n = indice + 1;
+    match texto_de(e, "tipo").unwrap_or("") {
+        "tecla" => {
+            let nome = texto_de(e, "tecla").unwrap_or("").to_string();
+            if texto_de(e, "estado").unwrap_or("") != "cima" {
+                return Ok((vec![], Some(format!("evento {n}: {nome} ↓ não tem o que desfazer (só a soltura move o personagem)."))));
+            }
+            let vk = e.get("vk").and_then(como_f64).unwrap_or(0.0) as i64;
+            let Some(ini) = eventos[..indice].iter().rposition(|x| texto_de(x, "tipo").unwrap_or("") == "tecla" && texto_de(x, "estado").unwrap_or("") == "baixo" && x.get("vk").and_then(como_f64).unwrap_or(-1.0) as i64 == vk) else {
+                return Ok((vec![], Some(format!("evento {n}: não achei quando {nome} foi apertada; nada desfeito."))));
+            };
+            let dur = (t_de(e) - t_de(&eventos[ini])).max(0.02);
+            let Some((ovk, onome)) = oposta(vk) else {
+                return Ok((vec![], Some(format!("evento {n}: {nome} não tem tecla oposta; cadastre o par em Configurações › Atalhos."))));
+            };
+            let mk = |t: f64, estado: &str| json!({"t": arredondar_n(t, 4), "tipo": "tecla", "tecla": onome, "vk": ovk, "estado": estado});
+            Ok((vec![mk(0.0, "baixo"), mk(dur, "cima")], Some(format!("evento {n}: segurou {onome} por {} s (oposta de {nome}).", fmt_g(arredondar_n(dur, 2))))))
+        }
+        "roda" => {
+            let passos = e.get("passos").and_then(como_f64).unwrap_or(0.0) as i64;
+            let mut c = e.clone();
+            if let Some(o) = c.as_object_mut() {
+                o.insert("t".into(), json!(0.0));
+                o.insert("passos".into(), json!(-passos));
+            }
+            Ok((vec![c], Some(format!("evento {n}: roda girada {} passo(s) para o outro lado.", passos.abs()))))
+        }
+        "clique" | "arrasto" => Ok((vec![], Some(format!("evento {n}: clique/arrasto não foi desfeito (o jogo pode ter aberto algo); ajeite à mão se precisar.")))),
+        _ => Ok((vec![], Some(format!("evento {n}: nada a desfazer.")))),
+    }
+}
+
 /// Descarta tudo antes do evento `indice`; o tempo recomeça em zero.
 pub fn cortar_antes(eventos: &[Evento], indice: usize) -> Vec<Evento> {
     let mut resto: Vec<Evento> = eventos.get(indice..).unwrap_or(&[]).to_vec();
@@ -827,5 +877,36 @@ mod testes {
         assert_eq!((r.eventos.len(), r.selecao.clone()), (7, vec![5, 6]));
         let r = operar("espera_antes", &ev, &[3], &json!({"valor": 2.0, "deslocar": true})).unwrap();
         assert_eq!(ts(&r.eventos)[3], 3.4);
+    }
+
+    #[test]
+    fn voltar_segura_a_tecla_oposta_pelo_mesmo_tempo() {
+        let ev = vec![
+            json!({"t": 0.0, "tipo": "tecla", "tecla": "W", "vk": 87, "estado": "baixo"}),
+            json!({"t": 0.8, "tipo": "tecla", "tecla": "W", "vk": 87, "estado": "cima"}),
+        ];
+        let op = |vk: i64| (vk == 87).then(|| (83, "S".to_string()));
+        let (v, aviso) = inverso(&ev, 1, &op).unwrap();
+        assert_eq!((v[0]["vk"].as_i64(), v[0]["estado"].as_str(), v[1]["t"].as_f64(), v[1]["estado"].as_str()), (Some(83), Some("baixo"), Some(0.8), Some("cima")));
+        assert!(aviso.unwrap().contains("segurou S"));
+        assert!(inverso(&ev, 0, &op).unwrap().0.is_empty());
+        let (v, a) = inverso(&ev, 1, &|_| None).unwrap();
+        assert!(v.is_empty() && a.unwrap().contains("oposta"));
+    }
+
+    #[test]
+    fn voltar_inverte_a_roda_e_avisa_nos_cliques() {
+        let ev = vec![json!({"t": 1.0, "tipo": "roda", "passos": -3, "x": 5, "y": 6}), json!({"t": 2.0, "tipo": "clique", "x": 1, "y": 2})];
+        let (v, _) = inverso(&ev, 0, &|_| None).unwrap();
+        assert_eq!((v[0]["passos"].as_i64(), v[0]["t"].as_f64()), (Some(3), Some(0.0)));
+        let (v, a) = inverso(&ev, 1, &|_| None).unwrap();
+        assert!(v.is_empty() && a.unwrap().contains("não foi desfeito"));
+        assert!(inverso(&ev, 9, &|_| None).is_err());
+    }
+
+    #[test]
+    fn opostas_lidas_do_texto() {
+        let p = parse_opostas("W↔S, A↔D;  Cima ↔ Baixo, lixo");
+        assert_eq!(p, vec![("W".into(), "S".into()), ("A".into(), "D".into()), ("Cima".into(), "Baixo".into())]);
     }
 }

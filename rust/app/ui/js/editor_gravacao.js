@@ -99,7 +99,7 @@ export async function abrirEditor(nome, aoSalvar) {
   const rect = inicial.janela?.rect ?? null;
   let contagem = Number.isFinite(inicial.contagem) ? inicial.contagem : 3;
   let esconderPasso = inicial.esconder_passo !== false, esconderVoltar = inicial.esconder_voltar !== false;
-  let proximo = 0, executando = false, feitos = new Set(), registro = "";
+  let proximo = 0, executando = false, feitos = new Set(), registro = "", hist = [];
   let soltarOuvintes = [];
 
   const d = h("dialog", { class: "ed", "aria-label": `Editar ${nome}` });
@@ -131,7 +131,7 @@ export async function abrirEditor(nome, aoSalvar) {
         onclick: (e) => escolher(i, e), ondblclick: () => editar().catch((x) => { aviso.textContent = erroTexto(x); }) },
         h("td", { class: "num" }, i + 1), h("td", { class: "num" }, l.t),
         h("td", { class: "num espera", title: "Duplo clique no número para mudar a espera", ondblclick: (e) => { e.stopPropagation(); escolher(i, e); mudarEspera(i).catch((x) => { aviso.textContent = erroTexto(x); }); } }, `${l.longa ? "⚠ " : ""}${l.espera}`),
-        h("td", {}, l.tipo), h("td", {}, l.det))))));
+        h("td", {}, l.tipo), h("td", {}, l.det, i === proximo && (proximo > 0 || feitos.size) ? h("span", { class: "ed-marca" }, " ◀ marcador: próximo evento daqui") : null))))));
     tabela.querySelector(".sel-linha")?.scrollIntoView({ block: "nearest" });
     const avisos = vista.problemas;
     rodape.replaceChildren(
@@ -284,17 +284,21 @@ export async function abrirEditor(nome, aoSalvar) {
     const bt = (rotulo, fn, extra = {}) => h("button", { class: "btn", type: "button", disabled: executando, onclick: () => fn().catch((e) => { aviso.textContent = erroTexto(e); }), ...extra }, rotulo);
     const campoContagem = h("input", { class: "campo ed-contagem", type: "number", min: 0, max: 60, step: 1, value: contagem, "aria-label": "Contagem em segundos",
       onchange: (e) => { const n = Math.max(0, Math.min(60, Math.round(Number(e.target.value) || 0))); contagem = n; e.target.value = n; api.configDefinir("passo_contagem", n).catch(() => {}); } });
-    painelEl.replaceChildren(...[h("b", {}, "Passo a passo"),
-      bt("▶ Executar este evento", () => rodar(primeiro(), Math.max(...sel))), bt("⏮ Voltar", () => voltarNoJogo(), { disabled: executando || proximo <= 0, title: "Desfaz no jogo o último evento executado (tecla oposta pelo mesmo tempo; roda ao contrário; cliques só avisam)" }),
-      bt("▶ Próximo", () => rodar(proximo, proximo, { avancar: true }), { title: "Executa o evento marcado como próximo e avança" }),
-      h("span", { class: "mudo" }, proximo < eventos.length ? `Próximo: evento ${proximo + 1}` : "Fim do script"),
-      bt("Tocar até aqui", () => rodar(0, Math.max(...sel))), bt("Tocar daqui em diante", () => rodar(primeiro(), eventos.length - 1)),
-      h("label", { class: "mudo" }, "Contagem ", campoContagem, " s"),
-      h("label", { class: "mudo ed-liga" }, h("input", { type: "checkbox", checked: esconderPasso, onchange: (e) => { esconderPasso = e.target.checked; api.configDefinir("passo_esconder", esconderPasso).catch(() => {}); } }), " Esconder esta janela ao executar"),
-      h("label", { class: "mudo ed-liga" }, h("input", { type: "checkbox", checked: esconderVoltar, onchange: (e) => { esconderVoltar = e.target.checked; api.configDefinir("voltar_esconder", esconderVoltar).catch(() => {}); } }), " Esconder também ao voltar"),
-      executando ? h("button", { class: "btn risco", type: "button", onclick: () => api.parar() }, "Parar") : null,
-      h("span", { class: "mudo" }, "Atalho do próximo passo: F6 (com o jogo à frente; sem contagem)"),
-      registro ? h("div", { class: "ed-registro" }, registro) : null].filter(Boolean));
+    const chave = (rotulo, ligado, aoMudar) => h("label", { class: "ed-liga mudo" },
+      h("span", { class: "chave" }, h("input", { type: "checkbox", checked: ligado, "aria-label": rotulo, onchange: aoMudar }), h("span", { class: "trilho" })), rotulo);
+    painelEl.replaceChildren(...[
+      h("div", { class: "ed-linha" },
+        bt("⏮ Voltar", () => voltarNoJogo(), { class: "btn pri", disabled: executando || proximo <= 0, title: "Desfaz no jogo o último evento executado (tecla oposta pelo mesmo tempo; roda ao contrário; cliques só avisam)" }),
+        bt("▶ Próximo", () => rodar(proximo, proximo, { avancar: true }), { class: "btn pri", title: proximo < eventos.length ? `Executa o evento ${proximo + 1} e avança` : "Fim do script" }),
+        bt("▶ Executar este evento", () => rodar(primeiro(), Math.max(...sel))),
+        bt("Tocar até aqui", () => rodar(0, Math.max(...sel))), bt("Tocar daqui em diante", () => rodar(primeiro(), eventos.length - 1)),
+        executando ? h("button", { class: "btn risco", type: "button", onclick: () => api.parar() }, "Parar") : null),
+      h("div", { class: "ed-linha" },
+        h("label", { class: "mudo" }, "Contagem ", campoContagem, " s"),
+        chave("Esconder esta janela ao executar", esconderPasso, (e) => { esconderPasso = e.target.checked; api.configDefinir("passo_esconder", esconderPasso).catch(() => {}); }),
+        chave("Esconder também ao voltar", esconderVoltar, (e) => { esconderVoltar = e.target.checked; api.configDefinir("voltar_esconder", esconderVoltar).catch(() => {}); }),
+        h("span", { class: "mudo ed-dica" }, "Atalho do próximo passo: F6 (jogo à frente, sem contagem)")),
+      (hist.length || registro) ? h("div", { class: "ed-registro" }, ...[...hist, registro].filter(Boolean).map((l) => h("div", {}, l))) : null].filter(Boolean));
   }
   const painelEl = h("div", { class: "ed-passo" });
 
@@ -329,6 +333,7 @@ export async function abrirEditor(nome, aoSalvar) {
       if (r.ok) { feitos.delete(de); proximo = de; sel = new Set([de]); ancora = de; }
       registro = `${r.ok ? "⏮" : "✖"} ${r.aviso || `evento ${de + 1}`}${r.ok ? "" : ` (${r.motivo || "falhou"})`}`
         + (r.cursor && !r.sem_acao ? ` · cursor em ${fmtP(r.cursor)}` : "") + (r.janela_ativa === false ? " · ⚠ a janela do jogo não estava ativa" : "");
+      hist = [...hist, registro].slice(-5); registro = "";
       desenhar();
       return;
     }
@@ -342,6 +347,7 @@ export async function abrirEditor(nome, aoSalvar) {
       + (r.esperado ? ` · esperado ${fmtP(r.esperado)} · cursor em ${fmtP(r.cursor)}${dif && (dif[0] || dif[1]) ? ` · diferença (${dif[0]}, ${dif[1]})` : ""}` : "")
       + (r.janela_ativa === false ? " · ⚠ a janela do jogo não estava ativa" : "")
       + (r.ok && proximo >= eventos.length ? " · fim do script" : "");
+    hist = [...hist, registro].slice(-5); registro = "";
     desenhar();
   }
 

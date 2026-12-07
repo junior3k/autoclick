@@ -2,6 +2,9 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.39.2
+- Editor, passo a passo: painel refeito para ficar igual à prévia aprovada: Voltar e Próximo em destaque (mesmo estilo), liga/desliga de esconder a janela em formato de chave, registro com as últimas ações, tabela alinhada à esquerda e a linha “◀ marcador: próximo evento daqui”.
+
 ## 0.39.1
 - Passo a passo: o botão “Voltar” agora desfaz de verdade no jogo o último evento executado. Tecla de movimento: segura a tecla oposta pelo mesmo tempo (W→S, A→D, Cima→Baixo, Esquerda→Direita); roda do mouse: gira para o outro lado. Cliques não têm desfazer confiável: o registro avisa. Cada clique em Voltar desfaz um evento, de trás para frente.
 - Dois liga/desliga no editor: esconder a janela do Autoclick ao executar (“Próximo”) e ao voltar. A contagem editável vale para os dois.

@@ -35,3 +35,14 @@ dialog.ed-marcador select.campo{width:100%}
 .ed-campo{display:flex;flex-direction:column;gap:4px;margin:8px 0}
 .ed-sep{flex:0 0 12px}
 .ed-liga{display:inline-flex;align-items:center;gap:6px}
+/* passo a passo no mesmo desenho da prévia aprovada */
+.ed-passo{flex-direction:column;align-items:stretch;gap:10px;padding:14px;border-radius:12px}
+.ed-linha{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.ed-linha .btn{margin:0}
+.ed-liga{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.ed-dica{margin-left:auto;font-size:12px}
+.ed-registro{display:flex;flex-direction:column;gap:2px;line-height:1.6}
+.ed-tabela td.num,.ed-tabela th.num{text-align:left;width:auto;min-width:70px}
+.ed-tabela td:first-child,.ed-tabela th:first-child{width:48px}
+.ed-tabela tr.atual td{box-shadow:none;background:var(--selecao,rgba(77,124,255,.16))}
+.ed-marca{color:var(--acento);font-weight:600}

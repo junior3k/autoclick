@@ -16,15 +16,16 @@ enum Tipo {
     Tecla,
 }
 
-/// Os quatro atalhos globais: (nome, chave no arquivo, padrão, como aparece nas mensagens).
-pub const ATALHOS: [(&str, &str, &str, &str); 4] = [
+/// Os atalhos globais: (nome, chave no arquivo, padrão, como aparece nas mensagens).
+pub const ATALHOS: [(&str, &str, &str, &str); 5] = [
     ("pausar", "atalho_pausar", "F8", "Pausar"),
     ("parar", "atalho_parar", "F9", "Parar"),
     ("gravar", "atalho_gravar", "F10", "Gravar"),
     ("reproduzir", "atalho_reproduzir", "F11", "Reproduzir"),
+    ("passo", "atalho_passo", "F6", "Próximo passo"),
 ];
 
-/// Tecla de atalho em uso (`pausar`, `parar`, `gravar` ou `reproduzir`); padrão F8, F9, F10 e F11.
+/// Tecla de atalho em uso (`pausar`, `parar`, `gravar`, `reproduzir` ou `passo`); padrão F8, F9, F10, F11 e F6.
 pub fn atalho<'a>(cfg: &'a Map<String, Value>, qual: &str) -> &'a str {
     let (_, chave, padrao, _) = ATALHOS.iter().find(|a| a.0 == qual).copied().unwrap_or(ATALHOS[0]);
     texto(cfg, chave, padrao)
@@ -34,7 +35,7 @@ fn tipo_de(chave: &str) -> Option<Tipo> {
     Some(match chave {
         "tema" => Tipo::Opcoes(&["escuro", "claro"]),
         "coordenadas" => Tipo::Opcoes(&["topo", "rodape", "oculto"]),
-        "atalho_pausar" | "atalho_parar" | "atalho_gravar" | "atalho_reproduzir" => Tipo::Tecla,
+        "atalho_pausar" | "atalho_parar" | "atalho_gravar" | "atalho_reproduzir" | "atalho_passo" => Tipo::Tecla,
         "janela" => Tipo::Texto(200),
         // Jogo em uso ("" = Roblox geral; o mesmo campo do Python).
         "jogo" => Tipo::Texto(80),
@@ -43,7 +44,7 @@ fn tipo_de(chave: &str) -> Option<Tipo> {
         "som_volume" => Tipo::Real(0.0, 100.0),
         "som_arquivo" => Tipo::Texto(500),
         "detectar_jogo" | "checar_janela" | "teclado" | "gravar_roda" | "atualizar_ao_abrir" | "icone_bandeja" | "notificar_windows" => Tipo::Bool,
-        "atraso" => Tipo::Inteiro(0, 60),
+        "atraso" | "passo_contagem" => Tipo::Inteiro(0, 60),
         "velocidade" => Tipo::Real(0.1, 5.0),
         "pausa_loop" => Tipo::Real(0.0, 3600.0),
         // Página Automático.

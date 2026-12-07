@@ -13,7 +13,9 @@ function vistaEdicao(eventos) {
   const det = (e) => e.tipo === "clique" ? `esquerdo em (${e.x}, ${e.y})${e.botao ? ` [${e.botao}]` : ""}` : e.tipo === "tecla" ? `${e.tecla} ${e.estado === "baixo" ? "↓" : "↑"}`
     : e.tipo === "roda" ? `${e.passos < 0 ? "↓ para baixo" : "↑ para cima"} ×${Math.abs(e.passos)} em (${e.x}, ${e.y})`
     : e.tipo === "arrasto" ? `(${e.x}, ${e.y}) até (${e.x2}, ${e.y2}) [${e.botao}]` : `esperar [${e.botao}] ${e.ate} (até ${e.timeout}s; se estourar: ${e.ao_estourar})`;
-  return { eventos, linhas: eventos.map((e) => ({ t: e.t.toFixed(2), tipo: rot[e.tipo], det: det(e), classe: e.tipo === "aguardar" ? "marcador" : e.tipo === "tecla" ? "tecla" : "" })),
+  const linhas = eventos.map((e, k) => { const g = e.t - (k ? eventos[k - 1].t : 0);
+    return { t: e.t.toFixed(2), espera: g.toFixed(2), longa: g > 5, tipo: rot[e.tipo], det: det(e), classe: e.tipo === "aguardar" ? "marcador" : e.tipo === "tecla" ? "tecla" : "" }; });
+  return { eventos, linhas, longas: linhas.filter((l) => l.longa).length,
     duracao: Math.max(0, ...eventos.map((e) => e.t)), problemas: [] };
 }
 
@@ -37,6 +39,7 @@ export function criarMock() {
     return n;
   };
   const pronto = (v) => Promise.resolve(v);
+  const ouvPasso = new Set(), ouvF6 = new Set();
   let rotina = {
     voltas: 0, pausa_entre_scripts: 2, pausa_volta: 1, intervalos: [],
     itens: [
@@ -146,8 +149,8 @@ export function criarMock() {
     editCarregar(nome) {
       const eventos = [{ t: 0, tipo: "clique", x: 640, y: 360, mouse: "esquerdo" }, { t: 0.42, tipo: "tecla", tecla: "e", vk: 69, estado: "baixo" }, { t: 0.55, tipo: "tecla", tecla: "e", vk: 69, estado: "cima" },
         { t: 1.1, tipo: "clique", x: 812, y: 440, mouse: "esquerdo", botao: "maximo" }, { t: 1.8, tipo: "aguardar", botao: "maximo", timeout: 30, ate: "aparecer", ao_estourar: "avisar" }, { t: 2.35, tipo: "clique", x: 700, y: 520, mouse: "esquerdo" },
-        { t: 3, tipo: "arrasto", x: 200, y: 500, x2: 640, y2: 300, botao: "torre" }, { t: 4.2, tipo: "clique", x: 640, y: 360, mouse: "esquerdo" }];
-      return pronto({ ...vistaEdicao(eventos), nome, caminho: `jogos/caramel/gravacoes/${nome}.json`, cauda: 2, botoes: ["maximo", "proxima", "torre"] });
+        { t: 3, tipo: "arrasto", x: 200, y: 500, x2: 640, y2: 300, botao: "torre" }, { t: 12.2, tipo: "clique", x: 640, y: 360, mouse: "esquerdo" }];
+      return pronto({ ...vistaEdicao(eventos), nome, janela: { rect: [0, 0, 1280, 720] }, contagem: 3, caminho: `jogos/caramel/gravacoes/${nome}.json`, cauda: 2, botoes: ["maximo", "proxima", "torre"] });
     },
     editOperar(op, eventos, indices, params) {
       const idx = [...indices].sort((a, b) => a - b), i = idx[0];
@@ -157,10 +160,47 @@ export function criarMock() {
       else if (op === "espera") { if (!Number.isFinite(params.valor)) return Promise.reject(new Error("Digite um número (ex.: 2,5).")); n.slice(i).forEach((e) => { e.t = Math.round((e.t + params.valor) * 1e4) / 1e4; }); selecao = [i]; }
       else if (op === "ajustar") { n[i].t = params.valor; n.sort((a, b) => a.t - b.t); selecao = [i]; }
       else if (op === "marcador") { if (!params.botao) return Promise.reject(new Error("Escolha o botão a verificar.")); const p = i ?? n.length; n.splice(p, 0, { t: n[p]?.t ?? 0, tipo: "aguardar", ...params }); selecao = [p]; }
+      else if (op === "ver") { selecao = []; }
+      else if (op === "editar") {
+        const e = n[i]; const { rect, ...resto } = params;
+        if (resto.tecla !== undefined && resto.vk === undefined) resto.vk = resto.tecla.toUpperCase().charCodeAt(0);
+        Object.assign(e, resto); n.sort((a, b) => a.t - b.t); selecao = [n.indexOf(e)];
+      }
+      else if (op === "inserir") {
+        const { rect, modo, intervalo, tipo, t, ...r } = params; const t0 = t ?? (n.at(-1)?.t ?? 0) + 0.5;
+        let novos;
+        if (tipo === "tecla") { const nome = r.tecla || String.fromCharCode(r.vk); const mk = (tt, est) => ({ t: tt, tipo: "tecla", tecla: nome, vk: r.vk ?? nome.toUpperCase().charCodeAt(0), estado: est });
+          novos = modo === "apertar" ? [mk(t0, "baixo")] : modo === "soltar" ? [mk(t0, "cima")] : [mk(t0, "baixo"), mk(Math.round((t0 + intervalo) * 1e4) / 1e4, "cima")]; }
+        else if (tipo === "clique") novos = [{ t: t0, tipo: "clique", mouse: r.mouse, x: r.x, y: r.y, botao: r.botao }];
+        else novos = [{ t: t0, tipo: "roda", passos: r.passos, x: r.x, y: r.y, duracao: 0 }];
+        n.push(...novos); n.sort((a, b) => a.t - b.t); selecao = novos.map((e) => n.indexOf(e));
+      }
+      else if (op === "espera_antes") {
+        const g = n[i].t - (i ? n[i - 1].t : 0), d = params.valor - g;
+        if (params.deslocar) n.slice(i).forEach((e) => { e.t = Math.round((e.t + d) * 1e4) / 1e4; }); else { n[i].t = Math.round((n[i].t + d) * 1e4) / 1e4; n.sort((a, b) => a.t - b.t); }
+        selecao = [i];
+      }
+      else if (op === "encurtar_esperas") {
+        if (params.para >= params.acima) return Promise.reject(new Error("O novo valor precisa ser menor que o limite."));
+        let corte = 0, c = 0, ant = 0; n.forEach((e) => { const g = e.t - ant; ant = e.t; if (g > params.acima) { corte += g - params.para; c++; } e.t = Math.round((e.t - corte) * 1e4) / 1e4; });
+        if (!c) return Promise.reject(new Error("Não há esperas acima do limite."));
+        aviso = `${c} espera(s) encurtada(s); o script ficou ${corte.toFixed(1)} s mais curto.`;
+      }
       else if (op === "cortar_antes") { const b = n[i].t; n = n.slice(i).map((e) => ({ ...e, t: Math.round((e.t - b) * 100) / 100 })); selecao = [0]; }
       else if (op === "cortar_depois") { n = n.slice(0, idx.at(-1) + 1); selecao = []; }
       return pronto({ ...vistaEdicao(n), selecao, aviso });
     },
+    editNomeDaTecla: (vk) => pronto(vk >= 65 && vk <= 90 ? String.fromCharCode(vk) : vk >= 48 && vk <= 57 ? String.fromCharCode(vk) : vk === 32 ? "Espaço" : `VK_${vk.toString(16).toUpperCase()}`),
+    editPasso(nome, eventos, de, ate, contagem) {
+      window.__passos = (window.__passos ?? []).concat([[de, ate, contagem]]);
+      estado("reproduzindo");
+      setTimeout(() => { estado("parado"); const e = eventos[ate]; const esp = e?.x !== undefined ? [e.x, e.y] : null;
+        ouvPasso.forEach((cb) => cb({ ok: true, motivo: "", de, ate, esperado: esp, cursor: esp ? [esp[0] + 1, esp[1]] : null, janela_ativa: true })); }, 150 + contagem * 0);
+      return pronto();
+    },
+    editPassoSoltar: () => pronto(),
+    aoEditorPasso(cb) { ouvF6.add(cb); window.__f6 = () => ouvF6.forEach((f) => f()); return pronto(() => ouvF6.delete(cb)); },
+    aoPassoFim(cb) { ouvPasso.add(cb); return pronto(() => ouvPasso.delete(cb)); },
     editSalvar(nome) { return pronto({ caminho: `jogos/caramel/gravacoes/${nome}.json`, bak: `jogos/caramel/gravacoes/${nome}.bak.json` }); },
     importar() {
       const n = unico("importado");

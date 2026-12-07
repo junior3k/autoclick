@@ -28,7 +28,7 @@ pub struct Controle {
     parar: AtomicBool,
     pausa: AtomicBool,
     fase: Mutex<Option<Fase>>,
-    vks: [AtomicI64; 4],
+    vks: [AtomicI64; 5],
     /// Enquanto o usuário escolhe um atalho novo, as teclas globais não fazem nada.
     pub capturando: AtomicBool,
     /// Cliques feitos na função em andamento (para o histórico).
@@ -36,16 +36,16 @@ pub struct Controle {
 }
 
 impl Controle {
-    /// Atalhos globais, na ordem: pausar, parar, gravar, reproduzir (F8, F9, F10, F11 enquanto ninguém escolheu).
+    /// Atalhos globais, na ordem: pausar, parar, gravar, reproduzir, próximo passo (F8, F9, F10, F11, F6 enquanto ninguém escolheu).
     /// Cada um é a tecla mais os modificadores empacotados (veja `teclas::empacotar_texto`).
-    pub fn atalhos(&self) -> [i64; 4] {
-        let padrao = [0x77, 0x78, 0x79, 0x7A];
+    pub fn atalhos(&self) -> [i64; 5] {
+        let padrao = [0x77, 0x78, 0x79, 0x7A, 0x75];
         std::array::from_fn(|i| match self.vks[i].load(SeqCst) {
             0 => padrao[i],
             v => v,
         })
     }
-    pub fn definir_atalhos(&self, vks: [i64; 4]) {
+    pub fn definir_atalhos(&self, vks: [i64; 5]) {
         for (a, v) in self.vks.iter().zip(vks) {
             a.store(v, SeqCst);
         }

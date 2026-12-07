@@ -37,6 +37,16 @@ pub fn vk_de_nome(nome: &str) -> Option<i64> {
     (0x08..=0xFEi64).find(|&vk| !proibida_como_atalho(vk) && !nome_tecla(vk).starts_with("VK_") && nome_tecla(vk) == n)
 }
 
+/// Tecla pelo nome para o EDITOR de gravações: aceita também as modificadoras (Shift, Ctrl, Alt, Win),
+/// que não servem de atalho mas existem nos scripts, e "VK_41". `None` se não existe.
+pub fn vk_de_nome_gravado(nome: &str) -> Option<i64> {
+    let n = nome.trim();
+    if let Some(h) = n.strip_prefix("VK_") {
+        return i64::from_str_radix(h, 16).ok().filter(|v| (1..=254).contains(v));
+    }
+    (0x08..=0xFEi64).find(|&vk| !matches!(vk, 0x10..=0x12) && !nome_tecla(vk).starts_with("VK_") && nome_tecla(vk).eq_ignore_ascii_case(n))
+}
+
 pub const MOD_CTRL: i64 = 1 << 16;
 pub const MOD_ALT: i64 = 1 << 17;
 pub const MOD_SHIFT: i64 = 1 << 18;
@@ -168,6 +178,18 @@ mod testes {
         assert_eq!(nome_tecla(0x70), "F1");
         assert_eq!(nome_tecla(0x87), "F24");
         assert_eq!(nome_tecla(0x11), "VK_11");
+    }
+
+    #[test]
+    fn nome_para_tecla_do_editor() {
+        assert_eq!(vk_de_nome_gravado("e"), Some(0x45));
+        assert_eq!(vk_de_nome_gravado("Espaço"), Some(0x20));
+        assert_eq!(vk_de_nome_gravado("Shift"), Some(0xA0));
+        assert_eq!(vk_de_nome_gravado("Ctrl"), Some(0xA2));
+        assert_eq!(vk_de_nome_gravado("F5"), Some(0x74));
+        assert_eq!(vk_de_nome_gravado("VK_C0"), Some(0xC0));
+        assert_eq!(vk_de_nome_gravado("Tecla que não existe"), None);
+        assert_eq!(vk_de_nome_gravado(""), None);
     }
 
     #[test]

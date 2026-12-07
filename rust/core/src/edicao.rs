@@ -165,6 +165,267 @@ pub fn duplicar(eventos: &[Evento], indices: &[usize]) -> Vec<Evento> {
     ordenar(novos)
 }
 
+/// Espera (s) acima da qual o editor destaca o intervalo em laranja.
+pub const ESPERA_LONGA: f64 = 5.0;
+
+/// Reordena por tempo e diz onde foi parar o evento que estava em `indice` (empates mantêm a ordem).
+fn ordenar_seguindo(eventos: Vec<Evento>, indice: usize) -> (Vec<Evento>, usize) {
+    let mut v: Vec<(usize, Evento)> = eventos.into_iter().enumerate().collect();
+    v.sort_by(|a, b| t_de(&a.1).partial_cmp(&t_de(&b.1)).unwrap_or(std::cmp::Ordering::Equal));
+    let nova = v.iter().position(|(i, _)| *i == indice).unwrap_or(0);
+    (v.into_iter().map(|(_, e)| e).collect(), nova)
+}
+
+fn texto_de<'a>(p: &'a Value, k: &str) -> Option<&'a str> {
+    p.get(k).and_then(Value::as_str).map(str::trim).filter(|t| !t.is_empty())
+}
+
+fn inteiro_de(p: &Value, k: &str) -> Option<i64> {
+    p.get(k).and_then(como_f64).filter(|n| n.is_finite()).map(|n| n.round() as i64)
+}
+
+/// Frações do ponto dentro da janela gravada (`rect` = [x, y, largura, altura]); sem janela, sem frações.
+fn definir_ponto(o: &mut Map<String, Value>, sufixo: &str, x: i64, y: i64, rect: Option<[f64; 4]>) {
+    o.insert(format!("x{sufixo}"), json!(x));
+    o.insert(format!("y{sufixo}"), json!(y));
+    match rect {
+        Some(r) if r[2] > 0.0 && r[3] > 0.0 => {
+            o.insert(format!("fx{sufixo}"), json!(arredondar_n((x as f64 - r[0]) / r[2], 5)));
+            o.insert(format!("fy{sufixo}"), json!(arredondar_n((y as f64 - r[1]) / r[3], 5)));
+        }
+        _ => {
+            o.remove(&format!("fx{sufixo}"));
+            o.remove(&format!("fy{sufixo}"));
+        }
+    }
+}
+
+fn rect_de(p: &Value) -> Option<[f64; 4]> {
+    let a = p.get("rect")?.as_array()?;
+    if a.len() != 4 {
+        return None;
+    }
+    let v: Vec<f64> = a.iter().filter_map(como_f64).collect();
+    (v.len() == 4).then(|| [v[0], v[1], v[2], v[3]])
+}
+
+fn tecla_de(p: &Value) -> Result<(i64, String), String> {
+    let vk = inteiro_de(p, "vk").filter(|v| (1..=254).contains(v)).ok_or("Escolha a tecla.")?;
+    let nome = texto_de(p, "tecla").map_or_else(|| format!("VK_{vk:02X}"), str::to_string);
+    Ok((vk, nome))
+}
+
+/// Edita UM evento no lugar: só mexe nos campos que vieram em `p`. A lista é reordenada se o tempo mudar.
+pub fn editar(eventos: &[Evento], indice: usize, p: &Value) -> Result<(Vec<Evento>, usize), String> {
+    let mut novos = eventos.to_vec();
+    let ev = novos.get_mut(indice).ok_or("Selecione o evento a editar.")?;
+    let tipo = ev.get("tipo").and_then(Value::as_str).unwrap_or("").to_string();
+    let rect = rect_de(p);
+    let o = ev.as_object_mut().ok_or("evento inválido")?;
+    match tipo.as_str() {
+        "tecla" => {
+            if p.get("vk").is_some() {
+                let (vk, nome) = tecla_de(p)?;
+                o.insert("vk".into(), json!(vk));
+                o.insert("tecla".into(), json!(nome));
+            }
+            if let Some(e) = texto_de(p, "estado") {
+                if e != "baixo" && e != "cima" {
+                    return Err("O estado da tecla é baixo (apertar) ou cima (soltar).".into());
+                }
+                o.insert("estado".into(), json!(e));
+            }
+        }
+        "clique" | "arrasto" => {
+            if let Some(m) = texto_de(p, "mouse") {
+                if m != "esquerdo" && m != "direito" {
+                    return Err("O botão do mouse é esquerdo ou direito.".into());
+                }
+                o.insert("mouse".into(), json!(m));
+            }
+            let atual = |o: &Map<String, Value>, k: &str| o.get(k).and_then(como_f64).unwrap_or(0.0).round() as i64;
+            if p.get("x").is_some() || p.get("y").is_some() {
+                let (x, y) = (inteiro_de(p, "x").unwrap_or_else(|| atual(o, "x")), inteiro_de(p, "y").unwrap_or_else(|| atual(o, "y")));
+                definir_ponto(o, "", x, y, rect);
+            }
+            if tipo == "arrasto" && (p.get("x2").is_some() || p.get("y2").is_some()) {
+                let (x, y) = (inteiro_de(p, "x2").unwrap_or_else(|| atual(o, "x2")), inteiro_de(p, "y2").unwrap_or_else(|| atual(o, "y2")));
+                definir_ponto(o, "2", x, y, rect);
+            }
+            if let Some(d) = p.get("duracao").and_then(como_f64) {
+                o.insert("duracao".into(), json!(arredondar_n(d.clamp(0.0, 60.0), 3)));
+            }
+            if let Some(b) = p.get("botao").and_then(Value::as_str) {
+                o.insert("botao".into(), if b.trim().is_empty() { Value::Null } else { json!(b.trim()) });
+            }
+        }
+        "roda" => {
+            if let Some(n) = inteiro_de(p, "passos") {
+                if n == 0 || n.abs() > 1000 {
+                    return Err("Os passos da roda vão de 1 a 1000 (negativo = para baixo).".into());
+                }
+                o.insert("passos".into(), json!(n));
+            }
+            if p.get("x").is_some() || p.get("y").is_some() {
+                let atual = |o: &Map<String, Value>, k: &str| o.get(k).and_then(como_f64).unwrap_or(0.0).round() as i64;
+                let (x, y) = (inteiro_de(p, "x").unwrap_or_else(|| atual(o, "x")), inteiro_de(p, "y").unwrap_or_else(|| atual(o, "y")));
+                definir_ponto(o, "", x, y, rect);
+            }
+            if let Some(d) = p.get("duracao").and_then(como_f64) {
+                o.insert("duracao".into(), json!(arredondar_n(d.clamp(0.0, 60.0), 3)));
+            }
+        }
+        "aguardar" => {
+            if let Some(b) = texto_de(p, "botao") {
+                o.insert("botao".into(), json!(b));
+            }
+            if let Some(a) = texto_de(p, "ate") {
+                if a != "aparecer" && a != "sumir" {
+                    return Err("'ate' deve ser aparecer ou sumir".into());
+                }
+                o.insert("ate".into(), json!(a));
+            }
+            if let Some(a) = texto_de(p, "ao_estourar") {
+                if !AO_ESTOURAR.contains(&a) {
+                    return Err(format!("ao_estourar deve ser {}", AO_ESTOURAR.join(", ")));
+                }
+                o.insert("ao_estourar".into(), json!(a));
+            }
+            if let Some(t) = p.get("timeout").and_then(como_f64) {
+                o.insert("timeout".into(), json!(t.max(1.0)));
+            }
+        }
+        _ => {}
+    }
+    if let Some(t) = p.get("t").and_then(como_f64) {
+        if !t.is_finite() || t < 0.0 {
+            return Err("O tempo precisa ser um número maior ou igual a zero.".into());
+        }
+        definir_t(ev, t);
+    }
+    Ok(ordenar_seguindo(novos, indice))
+}
+
+/// Insere eventos novos. `tipo`: tecla | clique | roda. Devolve a lista e os índices dos eventos criados.
+/// O tempo `t` (padrão: logo depois do evento `depois`, ou no fim) é o do primeiro evento criado.
+pub fn inserir(eventos: &[Evento], depois: Option<usize>, p: &Value) -> Result<(Vec<Evento>, Vec<usize>), String> {
+    let tipo = texto_de(p, "tipo").unwrap_or("tecla");
+    let padrao_t = match depois.and_then(|i| eventos.get(i)) {
+        Some(e) => t_de(e) + 0.1,
+        None => duracao(eventos) + 0.5,
+    };
+    let t = p.get("t").and_then(como_f64).unwrap_or(padrao_t);
+    if !t.is_finite() || t < 0.0 {
+        return Err("O tempo precisa ser um número maior ou igual a zero.".into());
+    }
+    let rect = rect_de(p);
+    let mut criar: Vec<Evento> = vec![];
+    match tipo {
+        "tecla" => {
+            let (vk, nome) = tecla_de(p)?;
+            let modo = texto_de(p, "modo").unwrap_or("apertar_soltar");
+            let intervalo = p.get("intervalo").and_then(como_f64).unwrap_or(0.08).clamp(0.0, 60.0);
+            let mk = |t: f64, estado: &str| json!({"t": arredondar_n(t, 4), "tipo": "tecla", "tecla": nome, "vk": vk, "estado": estado});
+            match modo {
+                "apertar_soltar" => {
+                    criar.push(mk(t, "baixo"));
+                    criar.push(mk(t + intervalo, "cima"));
+                }
+                "apertar" => criar.push(mk(t, "baixo")),
+                "soltar" => criar.push(mk(t, "cima")),
+                _ => return Err("O modo é apertar_soltar, apertar ou soltar.".into()),
+            }
+        }
+        "clique" => {
+            let mouse = texto_de(p, "mouse").unwrap_or("esquerdo");
+            if mouse != "esquerdo" && mouse != "direito" {
+                return Err("O botão do mouse é esquerdo ou direito.".into());
+            }
+            let (x, y) = (inteiro_de(p, "x").ok_or("Informe X e Y do clique.")?, inteiro_de(p, "y").ok_or("Informe X e Y do clique.")?);
+            let mut o = Map::new();
+            o.insert("t".into(), json!(arredondar_n(t, 4)));
+            o.insert("tipo".into(), json!("clique"));
+            o.insert("mouse".into(), json!(mouse));
+            definir_ponto(&mut o, "", x, y, rect);
+            definir_ponto(&mut o, "2", x, y, rect);
+            o.insert("duracao".into(), json!(arredondar_n(p.get("duracao").and_then(como_f64).unwrap_or(0.08).clamp(0.0, 60.0), 3)));
+            o.insert("botao".into(), texto_de(p, "botao").map_or(Value::Null, |b| json!(b)));
+            criar.push(Value::Object(o));
+        }
+        "roda" => {
+            let passos = inteiro_de(p, "passos").filter(|n| *n != 0 && n.abs() <= 1000).ok_or("Os passos da roda vão de 1 a 1000 (negativo = para baixo).")?;
+            let (x, y) = (inteiro_de(p, "x").ok_or("Informe X e Y da roda.")?, inteiro_de(p, "y").ok_or("Informe X e Y da roda.")?);
+            let mut o = Map::new();
+            o.insert("t".into(), json!(arredondar_n(t, 4)));
+            o.insert("tipo".into(), json!("roda"));
+            o.insert("passos".into(), json!(passos));
+            definir_ponto(&mut o, "", x, y, rect);
+            o.insert("duracao".into(), json!(arredondar_n(p.get("duracao").and_then(como_f64).unwrap_or(0.0).clamp(0.0, 60.0), 3)));
+            criar.push(Value::Object(o));
+        }
+        _ => return Err("Só dá para inserir tecla, clique ou roda (espera e marcador têm botão próprio).".into()),
+    }
+    let base = eventos.len();
+    let mut todos = eventos.to_vec();
+    todos.extend(criar);
+    let n = todos.len() - base;
+    // ordena seguindo os novos
+    let mut v: Vec<(usize, Evento)> = todos.into_iter().enumerate().collect();
+    v.sort_by(|a, b| t_de(&a.1).partial_cmp(&t_de(&b.1)).unwrap_or(std::cmp::Ordering::Equal));
+    let novos_idx: Vec<usize> = v.iter().enumerate().filter(|(_, (i, _))| *i >= base).map(|(pos, _)| pos).collect();
+    debug_assert_eq!(novos_idx.len(), n);
+    Ok((v.into_iter().map(|(_, e)| e).collect(), novos_idx))
+}
+
+/// Define o intervalo ENTRE o evento `indice` e o anterior (o primeiro conta desde o início). Com `deslocar`,
+/// os eventos seguintes acompanham (mesmo ritmo); sem ele, só este evento muda de lugar.
+pub fn definir_espera(eventos: &[Evento], indice: usize, gap: f64, deslocar: bool) -> Result<(Vec<Evento>, usize), String> {
+    if indice >= eventos.len() {
+        return Err("Selecione o evento.".into());
+    }
+    if !gap.is_finite() || gap < 0.0 {
+        return Err("A espera precisa ser um número maior ou igual a zero.".into());
+    }
+    let anterior = if indice > 0 { t_de(&eventos[indice - 1]) } else { 0.0 };
+    let alvo = anterior + gap;
+    if deslocar {
+        let delta = alvo - t_de(&eventos[indice]);
+        let mut novos = eventos.to_vec();
+        for e in &mut novos[indice..] {
+            let t = (t_de(e) + delta).max(0.0);
+            definir_t(e, t);
+        }
+        Ok((novos, indice))
+    } else {
+        let mut novos = eventos.to_vec();
+        definir_t(&mut novos[indice], alvo);
+        Ok(ordenar_seguindo(novos, indice))
+    }
+}
+
+/// Todo intervalo maior que `acima` segundos passa a durar `para` segundos; o resto acompanha.
+/// Devolve a lista, quantas esperas foram encurtadas e quantos segundos sobraram.
+pub fn encurtar_esperas(eventos: &[Evento], acima: f64, para: f64) -> (Vec<Evento>, usize, f64) {
+    let mut novos = eventos.to_vec();
+    let (mut n, mut ganho, mut t_ant_antigo, mut t_ant_novo) = (0usize, 0.0_f64, 0.0_f64, 0.0_f64);
+    for e in &mut novos {
+        let t_antigo = t_de(e);
+        let gap = t_antigo - t_ant_antigo;
+        let novo_gap = if gap > acima {
+            n += 1;
+            ganho += gap - para;
+            para.min(gap)
+        } else {
+            gap
+        };
+        let t_novo = t_ant_novo + novo_gap;
+        definir_t(e, t_novo);
+        t_ant_antigo = t_antigo;
+        t_ant_novo = t_novo;
+    }
+    (novos, n, ganho.max(0.0))
+}
+
 /// Avisos sobre a gravação editada (tecla apertada sem soltar, marcador sem botão...).
 pub fn problemas(eventos: &[Evento]) -> Vec<String> {
     let mut out = Vec::new();
@@ -219,19 +480,23 @@ pub fn salvar(arq: &Path, eventos: &[Evento], cauda: Option<f64>) -> Result<Opti
 
 /// O que a tela mostra: uma linha por evento, a duração e os avisos.
 pub fn vista(eventos: &[Evento]) -> Value {
+    let mut anterior = 0.0_f64;
     let linhas: Vec<Value> = eventos
         .iter()
         .map(|e| {
             let (tipo, det) = descrever(e);
+            let gap = (t_de(e) - anterior).max(0.0);
+            anterior = t_de(e);
             let classe = match e.get("tipo").and_then(Value::as_str) {
                 Some("aguardar") => "marcador",
                 Some("tecla") => "tecla",
                 _ => "",
             };
-            json!({"t": format!("{:.2}", t_de(e)), "tipo": tipo, "det": det, "classe": classe})
+            json!({"t": format!("{:.2}", t_de(e)), "espera": format!("{gap:.2}"), "longa": gap > ESPERA_LONGA, "tipo": tipo, "det": det, "classe": classe})
         })
         .collect();
-    json!({"eventos": eventos, "linhas": linhas, "duracao": duracao(eventos), "problemas": problemas(eventos)})
+    json!({"eventos": eventos, "linhas": linhas, "duracao": duracao(eventos), "problemas": problemas(eventos),
+          "longas": linhas.iter().filter(|l| l["longa"] == true).count()})
 }
 
 pub struct Resultado {
@@ -284,6 +549,34 @@ pub fn operar(op: &str, eventos: &[Evento], indices: &[usize], p: &Value) -> Res
             let estourar = p.get("ao_estourar").and_then(Value::as_str).unwrap_or("avisar");
             let pos = primeiro.unwrap_or(eventos.len());
             r(inserir_marcador(eventos, pos, &botao, tempo, ate, estourar)?, vec![pos])
+        }
+        "editar" => {
+            let i = primeiro.ok_or("Selecione o evento a editar.")?;
+            let (novos, onde) = editar(eventos, i, p)?;
+            r(novos, vec![onde])
+        }
+        "inserir" => {
+            let (novos, criados) = inserir(eventos, primeiro.map(|_| idx[idx.len() - 1]), p)?;
+            r(novos, criados)
+        }
+        "espera_antes" => {
+            let i = primeiro.ok_or("Selecione o evento.")?;
+            let v = num(p, "valor")?;
+            let deslocar = p.get("deslocar").and_then(Value::as_bool).unwrap_or(true);
+            let (novos, onde) = definir_espera(eventos, i, v, deslocar)?;
+            r(novos, vec![onde])
+        }
+        "encurtar_esperas" => {
+            let acima = p.get("acima").and_then(como_f64).unwrap_or(ESPERA_LONGA).max(0.0);
+            let para = p.get("para").and_then(como_f64).unwrap_or(1.0).max(0.0);
+            if para >= acima {
+                return Err("O novo valor precisa ser menor que o limite.".into());
+            }
+            let (novos, n, ganho) = encurtar_esperas(eventos, acima, para);
+            if n == 0 {
+                return Err(format!("Não há esperas acima de {} s.", fmt_g(acima)));
+            }
+            Ok(Resultado { eventos: novos, selecao: idx, aviso: Some(format!("{n} espera(s) encurtada(s); o script ficou {} s mais curto.", fmt_g(arredondar_n(ganho, 2)))) })
         }
         "cortar_antes" => match primeiro {
             Some(i) if i > 0 => r(cortar_antes(eventos, i), vec![0]),
@@ -416,5 +709,123 @@ mod testes {
         std::fs::write(&arq, "[1,2]").unwrap();
         assert!(carregar(&arq).is_err());
         let _ = std::fs::remove_dir_all(&pasta);
+    }
+
+    fn gravacao() -> Vec<Evento> {
+        vec![
+            json!({"t": 0.5, "tipo": "clique", "mouse": "esquerdo", "x": 300, "y": 200, "x2": 300, "y2": 200, "fx": 0.25, "fy": 0.2, "duracao": 0.08, "botao": "jogar"}),
+            json!({"t": 1.3, "tipo": "tecla", "tecla": "E", "vk": 69, "estado": "baixo"}),
+            json!({"t": 1.4, "tipo": "tecla", "tecla": "E", "vk": 69, "estado": "cima"}),
+            json!({"t": 48.9, "tipo": "tecla", "tecla": "W", "vk": 87, "estado": "baixo"}),
+            json!({"t": 49.0, "tipo": "tecla", "tecla": "W", "vk": 87, "estado": "cima"}),
+        ]
+    }
+
+    #[test]
+    fn editar_a_tecla_existente_nao_cria_outra() {
+        let ev = gravacao();
+        let (novos, onde) = editar(&ev, 1, &json!({"vk": 81, "tecla": "Q"})).unwrap();
+        assert_eq!(novos.len(), ev.len());
+        assert_eq!(onde, 1);
+        assert_eq!(novos[1]["tecla"], "Q");
+        assert_eq!(novos[1]["vk"], 81);
+        assert_eq!(novos[1]["estado"], "baixo");
+        assert_eq!(novos[1]["t"], 1.3); // o tempo não mudou
+        assert_eq!(novos[2], ev[2]);
+    }
+
+    #[test]
+    fn editar_o_tempo_reordena_e_a_selecao_acompanha() {
+        let ev = gravacao();
+        let (novos, onde) = editar(&ev, 1, &json!({"t": 48.95})).unwrap();
+        assert_eq!(novos.len(), 5);
+        assert_eq!(onde, 3); // passou do E↑ (1,4) e do W↓ (48,9)
+        assert_eq!(novos[3]["tecla"], "E");
+        assert!(ts(&novos).windows(2).all(|w| w[0] <= w[1]));
+        assert!(editar(&ev, 1, &json!({"estado": "meio"})).is_err());
+        assert!(editar(&ev, 1, &json!({"t": -1})).is_err());
+        assert!(editar(&ev, 9, &json!({})).is_err());
+    }
+
+    #[test]
+    fn editar_clique_recalcula_a_fracao_da_janela() {
+        let ev = gravacao();
+        let (novos, _) = editar(&ev, 0, &json!({"x": 500, "y": 300, "rect": [100, 100, 800, 400], "mouse": "direito"})).unwrap();
+        assert_eq!((novos[0]["x"].as_i64(), novos[0]["y"].as_i64()), (Some(500), Some(300)));
+        assert_eq!(novos[0]["fx"], 0.5);
+        assert_eq!(novos[0]["fy"], 0.5);
+        assert_eq!(novos[0]["mouse"], "direito");
+        // sem a janela, a fração antiga sai (senão a reprodução usaria o ponto velho)
+        let (sem, _) = editar(&ev, 0, &json!({"x": 10})).unwrap();
+        assert!(sem[0].get("fx").is_none() && sem[0].get("fy").is_none());
+        assert_eq!(sem[0]["y"], 200);
+    }
+
+    #[test]
+    fn inserir_tecla_apertar_e_soltar_logo_depois_do_selecionado() {
+        let ev = gravacao();
+        let (novos, criados) = inserir(&ev, Some(0), &json!({"tipo": "tecla", "vk": 32, "tecla": "Espaço", "intervalo": 0.2})).unwrap();
+        assert_eq!(novos.len(), 7);
+        assert_eq!(criados, vec![1, 2]);
+        assert_eq!((novos[1]["estado"].as_str(), novos[2]["estado"].as_str()), (Some("baixo"), Some("cima")));
+        assert_eq!(novos[1]["t"], 0.6);
+        assert_eq!(novos[2]["t"], 0.8);
+        let (fim, c) = inserir(&ev, None, &json!({"tipo": "tecla", "vk": 32, "modo": "soltar"})).unwrap();
+        assert_eq!((fim.len(), c), (6, vec![5]));
+        assert_eq!(fim[5]["t"], 49.5);
+        assert!(inserir(&ev, None, &json!({"tipo": "tecla"})).is_err());
+        assert!(inserir(&ev, None, &json!({"tipo": "roda", "passos": 0, "x": 1, "y": 1})).is_err());
+        let (r, _) = inserir(&ev, Some(0), &json!({"tipo": "roda", "passos": -3, "x": 10, "y": 20, "t": 0.9})).unwrap();
+        assert_eq!(r[1]["tipo"], "roda");
+    }
+
+    #[test]
+    fn espera_antes_com_e_sem_deslocar() {
+        let ev = gravacao();
+        // a espera antes do W↓ (47,6 s) vira 1 s; o W↑ acompanha
+        let (n, i) = definir_espera(&ev, 3, 1.0, true).unwrap();
+        assert_eq!(i, 3);
+        assert_eq!(ts(&n), vec![0.5, 1.3, 1.4, 2.4, 2.5]);
+        // sem deslocar: só o W↓ muda e o W↑ (49,0) passa a vir antes dele? não: 1,4 + 1 = 2,4 < 49
+        let (m, i2) = definir_espera(&ev, 3, 1.0, false).unwrap();
+        assert_eq!((ts(&m), i2), (vec![0.5, 1.3, 1.4, 2.4, 49.0], 3));
+        let (p, _) = definir_espera(&ev, 0, 0.0, true).unwrap();
+        assert_eq!(p[0]["t"], 0.0);
+        assert!(definir_espera(&ev, 0, -1.0, true).is_err());
+    }
+
+    #[test]
+    fn encurtar_esperas_longas() {
+        let ev = gravacao();
+        let (n, qtos, ganho) = encurtar_esperas(&ev, 5.0, 1.0);
+        assert_eq!(qtos, 1);
+        assert!((ganho - 46.5).abs() < 1e-6, "{ganho}");
+        assert_eq!(ts(&n), vec![0.5, 1.3, 1.4, 2.4, 2.5]);
+        let r = operar("encurtar_esperas", &ev, &[], &json!({"acima": 5, "para": 1})).unwrap();
+        assert!(r.aviso.unwrap().contains("1 espera(s)"));
+        assert!(operar("encurtar_esperas", &ev, &[], &json!({"acima": 100, "para": 1})).is_err());
+        assert!(operar("encurtar_esperas", &ev, &[], &json!({"acima": 1, "para": 2})).is_err());
+    }
+
+    #[test]
+    fn vista_mostra_a_espera_e_destaca_as_longas() {
+        let v = vista(&gravacao());
+        let l = v["linhas"].as_array().unwrap();
+        assert_eq!(l[0]["espera"], "0.50");
+        assert_eq!(l[3]["espera"], "47.50");
+        assert_eq!((l[2]["longa"].as_bool(), l[3]["longa"].as_bool()), (Some(false), Some(true)));
+        assert_eq!(v["longas"], 1);
+    }
+
+    #[test]
+    fn operar_editar_e_inserir_pela_barra() {
+        let ev = gravacao();
+        let r = operar("editar", &ev, &[2], &json!({"estado": "baixo"})).unwrap();
+        assert_eq!(r.eventos[2]["estado"], "baixo");
+        assert_eq!(r.eventos.len(), 5);
+        let r = operar("inserir", &ev, &[4], &json!({"tipo": "tecla", "vk": 69, "tecla": "E"})).unwrap();
+        assert_eq!((r.eventos.len(), r.selecao.clone()), (7, vec![5, 6]));
+        let r = operar("espera_antes", &ev, &[3], &json!({"valor": 2.0, "deslocar": true})).unwrap();
+        assert_eq!(ts(&r.eventos)[3], 3.4);
     }
 }

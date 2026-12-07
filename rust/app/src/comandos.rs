@@ -221,19 +221,19 @@ pub fn emitir_estado(app: &AppHandle, ctl: &Controle) {
     crate::bandeja::estado(app, estado);
 }
 
-fn sistema(app: &AppHandle, ctl: &Arc<Controle>, cfg: Config) -> Sistema {
+pub(crate) fn sistema(app: &AppHandle, ctl: &Arc<Controle>, cfg: Config) -> Sistema {
     let a = app.clone();
     Sistema::novo(ctl.clone(), cfg, Box::new(move |t| avisar(&a, t)))
 }
 
 /// Ajustes lidos do `autoclick_gui.json` na hora de iniciar (valem a partir da próxima função iniciada).
-struct Ajustes {
-    cfg: Config,
-    atraso: f64,
-    pausa_loop: f64,
+pub(crate) struct Ajustes {
+    pub(crate) cfg: Config,
+    pub(crate) atraso: f64,
+    pub(crate) pausa_loop: f64,
 }
 
-fn ajustes(e: &Estado) -> Ajustes {
+pub(crate) fn ajustes(e: &Estado) -> Ajustes {
     let c = config_gui::ler(&e.config_json());
     let janela = config_gui::livre(&c, "janela").trim().to_string();
     Ajustes {
@@ -387,6 +387,7 @@ pub fn reproduzir(app: AppHandle, e: State<Estado>, nome: String, modo: String, 
             auto_detect: false,
             som: true,
             nome_parar: cfg.nome_parar.clone(),
+            manter_teclas: false,
         };
         let mut sis = sistema(&app2, &ctl, cfg);
         match reproduzir_dados(&dados, &op, &mut sis) {
@@ -500,14 +501,14 @@ pub fn vigiar_atalhos(app: AppHandle, ctl: Arc<Controle>) {
     use autoclick_win::sistema::tecla_pressionada;
     use autoclick_win::teclas::atalho_apertado;
     std::thread::spawn(move || {
-        let mut antes = [false; 4];
+        let mut antes = [false; 5];
         loop {
             let vks = ctl.atalhos();
             if ctl.capturando.load(Ordering::Relaxed) {
                 std::thread::sleep(std::time::Duration::from_millis(50));
                 continue;
             }
-            let agora: [bool; 4] = std::array::from_fn(|i| atalho_apertado(vks[i], &tecla_pressionada));
+            let agora: [bool; 5] = std::array::from_fn(|i| atalho_apertado(vks[i], &tecla_pressionada));
             let novo = |i: usize| agora[i] && !antes[i];
             if novo(1) {
                 ctl.pedir_parar();
@@ -517,6 +518,10 @@ pub fn vigiar_atalhos(app: AppHandle, ctl: Arc<Controle>) {
             }
             if novo(2) || novo(3) {
                 alternar_gravar_ou_reproduzir(&app, &ctl, novo(2));
+            }
+            if novo(4) {
+                // o editor de gravação (se estiver aberto) executa o próximo evento
+                let _ = app.emit("editor_passo", ());
             }
             antes = agora;
             std::thread::sleep(std::time::Duration::from_millis(25));

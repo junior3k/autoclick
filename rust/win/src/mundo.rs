@@ -325,6 +325,7 @@ impl Palco for Sistema {
             auto_detect: false,
             som: false,
             nome_parar: self.cfg.nome_parar.clone(),
+            manter_teclas: false,
         };
         reproduzir(&dados, &op, self)
     }

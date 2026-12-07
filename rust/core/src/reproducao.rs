@@ -76,6 +76,8 @@ pub struct Opcoes {
     pub som: bool,
     /// Nome da tecla de parar, para as mensagens (ex.: "F9").
     pub nome_parar: String,
+    /// Não solta as teclas ainda apertadas ao terminar (passo a passo: o "↑" vem no passo seguinte).
+    pub manter_teclas: bool,
 }
 
 impl Default for Opcoes {
@@ -93,6 +95,7 @@ impl Default for Opcoes {
             auto_detect: true,
             som: true,
             nome_parar: "F9".into(),
+            manter_teclas: false,
         }
     }
 }
@@ -505,8 +508,10 @@ pub fn reproduzir(dados: &Map<String, Value>, op: &Opcoes, mundo: &mut dyn Mundo
     if j.vigia {
         j.m.vigia_parar();
     }
-    for vk in std::mem::take(&mut j.presas) {
-        j.m.tecla(vk, false);
+    if !op.manter_teclas {
+        for vk in std::mem::take(&mut j.presas) {
+            j.m.tecla(vk, false);
+        }
     }
     if r == Resultado::Ok {
         if j.vigia {
@@ -516,4 +521,30 @@ pub fn reproduzir(dados: &Map<String, Value>, op: &Opcoes, mundo: &mut dyn Mundo
         j.m.log("Reprodução concluída.");
     }
     Ok(r)
+}
+
+/// Reproduz só os eventos `de..=ate` (índices da lista), no ritmo original a partir do primeiro deles.
+/// Serve ao passo a passo do editor: sem volta, sem vigia e sem espera final.
+pub fn reproduzir_trecho(dados: &Map<String, Value>, de: usize, ate: usize, op: &Opcoes, mundo: &mut dyn Mundo) -> Result<Resultado, String> {
+    let todos: Vec<Value> = dados.get("eventos").and_then(Value::as_array).cloned().unwrap_or_default();
+    if de >= todos.len() || ate < de {
+        return Err("Selecione os eventos a executar.".into());
+    }
+    let fim = ate.min(todos.len() - 1);
+    let base = num(&todos[de], "t", 0.0);
+    let trecho: Vec<Value> = todos[de..=fim]
+        .iter()
+        .map(|e| {
+            let mut c = e.clone();
+            if let Some(o) = c.as_object_mut() {
+                o.insert("t".into(), serde_json::json!((num(e, "t", 0.0) - base).max(0.0)));
+            }
+            c
+        })
+        .collect();
+    let mut d = dados.clone();
+    d.insert("eventos".into(), Value::Array(trecho));
+    d.insert("cauda".into(), serde_json::json!(0.0));
+    let op = Opcoes { loop_: None, auto_detect: false, teclas: true, ..op.clone() };
+    reproduzir(&d, &op, mundo)
 }

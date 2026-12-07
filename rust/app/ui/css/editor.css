@@ -17,3 +17,20 @@ dialog.ed{width:min(760px,94vw);max-width:none;padding:18px 20px}
 dialog.ed-marcador{width:min(420px,92vw)}
 .ed-campo{display:flex;flex-direction:column;gap:4px;margin-bottom:10px;color:var(--suave)}
 .ed-campo .campo{margin-bottom:0}
+dialog.ed{width:min(1040px,96vw)}
+.ed-tabela{max-height:min(40vh,320px)}
+.ed-tabela td.num.espera{cursor:cell}
+.ed-tabela tr.longa td{color:var(--aviso)}
+.ed-tabela tr.feito td{opacity:.55}
+.ed-tabela tr.atual td{box-shadow:inset 0 -2px 0 var(--acento)}
+.ed-passo{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 10px;padding:10px 12px;border:1px solid var(--borda);border-radius:10px;background:var(--cartao)}
+.ed-passo b{margin-right:4px}
+.ed-contagem{width:64px;display:inline-block;margin:0 4px}
+.ed-registro{flex-basis:100%;font-family:ui-monospace,monospace;font-size:12.5px;color:var(--suave)}
+.ed-tecla{display:flex;gap:8px}.ed-tecla .campo{flex:1}
+.ed-check{flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px}
+.ed-campo small{display:block}
+.ed-tabela tr.tecla{display:table-row;min-width:0;padding:0;background:none;border:0;text-align:inherit;font-weight:inherit}
+dialog.ed-marcador select.campo{width:100%}
+.ed-campo{display:flex;flex-direction:column;gap:4px;margin:8px 0}
+.ed-sep{flex:0 0 12px}

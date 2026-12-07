@@ -212,14 +212,17 @@ impl Entrada for Sistema {
         }
         mud
     }
-    fn roda_ligar(&mut self) -> bool {
+    fn mouse_ligar(&mut self) -> bool {
         self.roda = crate::roda::Roda::ligar();
         self.roda.is_some()
+    }
+    fn clique_exato(&mut self, direito: bool, baixo: bool) -> Option<(i64, i64)> {
+        self.roda.as_ref().and_then(|r| r.clique(direito, baixo))
     }
     fn varrer_roda(&mut self) -> Vec<(i64, i64, i64)> {
         self.roda.as_ref().map(|r| r.varrer()).unwrap_or_default()
     }
-    fn roda_desligar(&mut self) {
+    fn mouse_desligar(&mut self) {
         self.roda = None;
     }
     fn teclas_premidas(&mut self) -> Vec<i64> {

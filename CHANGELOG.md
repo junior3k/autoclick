@@ -2,6 +2,11 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.38.2
+- Precisão do mouse: a conversão de pixel para a coordenada absoluta do `SendInput` errava 1 pixel em alguns pontos da tela (dezenas deles em 4K ou com dois monitores). Agora usa a conta que o Windows desfaz exatamente (testada para todos os pixels de 1280 a 7680 de largura).
+- Precisão do mouse: no fim de cada movimento o programa confere onde o cursor realmente parou e corrige a diferença antes de clicar (até 3 tentativas; desiste sozinho se outro programa prende o cursor).
+- Gravação: a posição do clique agora vem do próprio Windows no instante em que o botão é apertado ou solto (gancho do mouse), em vez de lida a cada 5 ms. Quem mexia o mouse rápido ao clicar gravava o ponto alguns pixels adiante. Se o gancho não ligar, volta à leitura anterior.
+
 ## 0.38.1
 - Todo o código em Python foi para a pasta `legacy/` (autoclick, tests, tools, launcher, `pyproject.toml`, `.spec` e `.bat`). A raiz fica só com `rust/`, `site/`, `perfis/`, `.github/` e a documentação.
 - `build.rs` e `gerar-chave` do Rust agora leem/gravam a chave e o endereço em `legacy/autoclick/`; as ferramentas de golden em `legacy/tools` continuam escrevendo em `rust/core/tests/golden`.

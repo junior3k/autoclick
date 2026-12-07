@@ -37,15 +37,22 @@ pub trait Entrada {
     fn evento_vivo(&mut self, _linha: &str) {}
     fn gravacao_iniciada(&mut self, _t0: f64) {}
     fn som(&mut self, evento: &str);
-    /// Liga a escuta da roda do mouse (só quando o gravador pede). `false` = não deu para ouvir.
-    fn roda_ligar(&mut self) -> bool {
+    /// Liga a escuta do mouse durante a gravação (roda e posição exata dos cliques).
+    /// `false` = não deu para ouvir (a gravação segue, lendo a posição por varredura).
+    fn mouse_ligar(&mut self) -> bool {
         true
+    }
+    /// Posição exata do cursor no último apertar (`baixo`) ou soltar do botão, vista pelo sistema no
+    /// instante do clique (a varredura de 5 ms pode pegar o cursor já alguns pixels adiante).
+    /// Devolve cada posição uma só vez.
+    fn clique_exato(&mut self, _direito: bool, _baixo: bool) -> Option<(i64, i64)> {
+        None
     }
     /// Giros da roda desde a última chamada: `(passos, x, y)`; passos > 0 = para cima (longe de você).
     fn varrer_roda(&mut self) -> Vec<(i64, i64, i64)> {
         vec![]
     }
-    fn roda_desligar(&mut self) {}
+    fn mouse_desligar(&mut self) {}
 }
 
 #[derive(Clone, Debug)]
@@ -165,7 +172,7 @@ pub fn gravar(p: &Params, e: &mut dyn Entrada) -> Map<String, Value> {
         e.som("gravar_inicio");
         t0 = e.agora();
         e.gravacao_iniciada(t0);
-        if p.roda && !e.roda_ligar() {
+        if !e.mouse_ligar() && p.roda {
             e.log("Aviso: não consegui ouvir a roda do mouse; o scroll não será gravado.");
         }
 
@@ -182,7 +189,10 @@ pub fn gravar(p: &Params, e: &mut dyn Entrada) -> Map<String, Value> {
         for (idx, nome) in [(0usize, "esquerdo"), (1, "direito")] {
             let premido = e.botao_premido(idx == 1);
             if premido && abertos[idx].is_none() {
-                let (x, y) = e.posicao();
+                let (x, y) = match e.clique_exato(idx == 1, true) {
+                    Some(pt) => pt,
+                    None => e.posicao(),
+                };
                 if titulo.is_none() {
                     titulo = e.titulo_sob_ponto(x, y).filter(|t| !t.is_empty());
                     if let Some(t) = &titulo {
@@ -193,7 +203,10 @@ pub fn gravar(p: &Params, e: &mut dyn Entrada) -> Map<String, Value> {
                 abertos[idx] = Some(Aberto { t: agora - t0, x, y, botao: e.identificar(x, y), rect });
             } else if !premido {
                 if let Some(a) = abertos[idx].take() {
-                    let (x2, y2) = e.posicao();
+                    let (x2, y2) = match e.clique_exato(idx == 1, false) {
+                        Some(pt) => pt,
+                        None => e.posicao(),
+                    };
                     let rect_fim = e.rect_janela(titulo.as_deref());
                     rect_ultimo = rect_fim.or(a.rect).or(rect_ultimo);
                     let dur = (agora - t0) - a.t;
@@ -293,9 +306,7 @@ pub fn gravar(p: &Params, e: &mut dyn Entrada) -> Map<String, Value> {
         e.dormir(0.005);
     }
     t_fim_total = e.agora() - t0;
-    if p.roda {
-        e.roda_desligar();
-    }
+    e.mouse_desligar();
     e.som("gravar_fim");
     }
 

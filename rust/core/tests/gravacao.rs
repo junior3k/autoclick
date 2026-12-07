@@ -253,7 +253,7 @@ impl Entrada for SoRoda {
         self.log.push(t.to_string());
     }
     fn som(&mut self, _e: &str) {}
-    fn roda_ligar(&mut self) -> bool {
+    fn mouse_ligar(&mut self) -> bool {
         self.ligou = true;
         true
     }
@@ -263,7 +263,7 @@ impl Entrada for SoRoda {
         self.giros = resto;
         prontos.into_iter().map(|g| (g.1, g.2, g.3)).collect()
     }
-    fn roda_desligar(&mut self) {
+    fn mouse_desligar(&mut self) {
         self.desligou = true;
     }
 }
@@ -292,8 +292,9 @@ fn grava_a_roda_juntando_giros_seguidos() {
 }
 
 #[test]
-fn roda_desligada_nao_grava_nem_escuta() {
+fn roda_desligada_nao_grava_a_roda() {
     let (d, f) = gravar_giros(false);
-    assert!(!f.ligou && !f.desligou);
+    // o gancho do mouse liga sempre (posição exata dos cliques), mas a roda não vira evento
+    assert!(f.ligou && f.desligou);
     assert!(d["eventos"].as_array().unwrap().is_empty());
 }

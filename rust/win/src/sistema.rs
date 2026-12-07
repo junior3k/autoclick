@@ -102,6 +102,26 @@ pub fn mover_real(px: i64, py: i64) {
     );
 }
 
+/// Como `mover_real`, mas confere onde o cursor parou e corrige a diferença (até 3 vezes). Serve para o
+/// ponto final do clique: se o Windows arredondou para um pixel vizinho, ele é ajustado antes de clicar.
+/// Se o cursor está preso (jogo com ClipCursor) a correção desiste sozinha.
+pub fn mover_exato(px: i64, py: i64) {
+    let (mut ax, mut ay) = (0i64, 0i64);
+    for _ in 0..3 {
+        mover_real(px + ax, py + ay);
+        std::thread::sleep(Duration::from_millis(3));
+        let (cx, cy) = posicao();
+        if (cx, cy) == (px, py) {
+            return;
+        }
+        ax += px - cx;
+        ay += py - cy;
+        if ax.abs() > 3 || ay.abs() > 3 {
+            return; // não é arredondamento: o cursor está sendo segurado por outro programa
+        }
+    }
+}
+
 /// Trajetória curta com vários eventos reais. `parar` é consultado a cada passo.
 pub fn mover_suave(px: i64, py: i64, duracao: f64, passos: i64, parar: &mut dyn FnMut() -> bool) {
     let de = posicao();
@@ -113,6 +133,7 @@ pub fn mover_suave(px: i64, py: i64, duracao: f64, passos: i64, parar: &mut dyn 
         mover_real(x, y);
         std::thread::sleep(Duration::from_secs_f64((duracao / passos as f64).max(0.0)));
     }
+    mover_exato(px, py);
 }
 
 /// Aperta ou solta uma tecla com código de varredura (o que os jogos costumam ler).

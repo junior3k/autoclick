@@ -22,8 +22,14 @@ fn arred(x: f64) -> i64 {
 }
 
 /// Coordenada absoluta 0..65535 do SendInput para um pixel da área virtual.
+///
+/// O Windows converte de volta com `pixel = n * tamanho / 65536` (arredondando para baixo). Por isso o
+/// valor certo é o menor `n` que cai dentro do pixel: `ceil(px * 65536 / tamanho)`. A fórmula antiga
+/// (`px * 65535 / (tamanho - 1)`) errava 1 pixel em alguns pontos da tela (dezenas deles em 4K).
 pub fn absoluta(px: i64, origem: i64, tamanho: i64) -> i64 {
-    arred((px - origem) as f64 * 65535.0 / (tamanho - 1).max(1) as f64)
+    let t = tamanho.max(1);
+    let v = (px - origem).clamp(0, t - 1);
+    (v * 65536 + t - 1) / t
 }
 
 #[cfg(test)]
@@ -43,7 +49,18 @@ mod testes {
     #[test]
     fn absoluta_cobre_a_tela() {
         assert_eq!(absoluta(0, 0, 1920), 0);
-        assert_eq!(absoluta(1919, 0, 1920), 65535);
+        assert_eq!(absoluta(1919, 0, 1920), 65502);
         assert_eq!(absoluta(-1920, -1920, 3840), 0);
+        assert!((0..=65535).contains(&absoluta(5000, 0, 1920))); // fora da tela não estoura
+    }
+
+    #[test]
+    fn absoluta_cai_exatamente_no_pixel_pedido() {
+        // o Windows faz n * tamanho / 65536 (para baixo)
+        for tamanho in [1280, 1366, 1920, 2560, 3440, 3840, 5760, 7680] {
+            for px in 0..tamanho {
+                assert_eq!(absoluta(px, 0, tamanho) * tamanho / 65536, px, "tamanho {tamanho} pixel {px}");
+            }
+        }
     }
 }

@@ -1,4 +1,5 @@
-//! Escuta a roda do mouse (scroll) durante a gravação, com um gancho de mouse de baixo nível.
+//! Escuta o mouse durante a gravação com um gancho de baixo nível: a roda (scroll) e a posição exata de cada
+//! apertar/soltar de botão.
 //!
 //! O gancho só existe enquanto a gravação roda e só LÊ: devolve o evento ao Windows sem mexer nele,
 //! então o jogo continua recebendo o scroll normalmente. Ele vive numa thread própria com a fila de
@@ -9,7 +10,7 @@ use windows_sys::Win32::Foundation::{LPARAM, WPARAM};
 use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, GetMessageW, PostThreadMessageW, SetWindowsHookExW, UnhookWindowsHookEx, MSG, MSLLHOOKSTRUCT,
-    WH_MOUSE_LL, WM_MOUSEWHEEL, WM_QUIT,
+    WH_MOUSE_LL, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEWHEEL, WM_QUIT, WM_RBUTTONDOWN, WM_RBUTTONUP,
 };
 
 /// Giros ainda não lidos: `(passos, x, y)`. Um passo = um "clique" da roda (120 unidades).
@@ -17,6 +18,16 @@ static PENDENTES: Mutex<Vec<(i64, i64, i64)>> = Mutex::new(Vec::new());
 
 /// Pedaços de giro menores que um passo (roda de precisão) vão somando até fechar um passo.
 static RESTO: Mutex<i64> = Mutex::new(0);
+
+/// Posição do cursor no último apertar/soltar de cada botão, vista pelo sistema no instante do clique.
+/// Índice: `direito * 2 + (soltar ? 1 : 0)`. Cada posição é entregue uma vez.
+static CLIQUES: Mutex<[Option<(i64, i64)>; 4]> = Mutex::new([None; 4]);
+
+fn registrar_clique(indice: usize, x: i64, y: i64) {
+    if let Ok(mut c) = CLIQUES.lock() {
+        c[indice] = Some((x, y));
+    }
+}
 
 fn registrar(delta: i64, x: i64, y: i64) {
     let Ok(mut resto) = RESTO.lock() else { return };
@@ -33,10 +44,17 @@ fn registrar(delta: i64, x: i64, y: i64) {
 }
 
 unsafe extern "system" fn ao_mouse(codigo: i32, wparam: WPARAM, lparam: LPARAM) -> isize {
-    if codigo >= 0 && wparam as u32 == WM_MOUSEWHEEL && lparam != 0 {
+    if codigo >= 0 && lparam != 0 {
         let info = &*(lparam as *const MSLLHOOKSTRUCT);
-        let delta = (info.mouseData >> 16) as u16 as i16 as i64;
-        registrar(delta, info.pt.x as i64, info.pt.y as i64);
+        let (x, y) = (info.pt.x as i64, info.pt.y as i64);
+        match wparam as u32 {
+            WM_MOUSEWHEEL => registrar(((info.mouseData >> 16) as u16 as i16) as i64, x, y),
+            WM_LBUTTONDOWN => registrar_clique(0, x, y),
+            WM_LBUTTONUP => registrar_clique(1, x, y),
+            WM_RBUTTONDOWN => registrar_clique(2, x, y),
+            WM_RBUTTONUP => registrar_clique(3, x, y),
+            _ => {}
+        }
     }
     CallNextHookEx(std::ptr::null_mut(), codigo, wparam, lparam)
 }
@@ -56,6 +74,9 @@ impl Roda {
         if let Ok(mut r) = RESTO.lock() {
             *r = 0;
         }
+        if let Ok(mut c) = CLIQUES.lock() {
+            *c = [None; 4];
+        }
         let (tx, rx) = mpsc::channel::<Option<u32>>();
         let fio = std::thread::spawn(move || unsafe {
             let gancho = SetWindowsHookExW(WH_MOUSE_LL, Some(ao_mouse), std::ptr::null_mut(), 0);
@@ -72,6 +93,12 @@ impl Roda {
             Ok(Some(thread_id)) => Some(Roda { thread_id, fio: Some(fio) }),
             _ => None,
         }
+    }
+
+    /// Posição exata do último apertar (`baixo`) ou soltar do botão; cada uma é entregue uma vez.
+    pub fn clique(&self, direito: bool, baixo: bool) -> Option<(i64, i64)> {
+        let i = usize::from(direito) * 2 + usize::from(!baixo);
+        CLIQUES.lock().ok().and_then(|mut c| c[i].take())
     }
 
     /// Giros desde a última chamada: `(passos, x, y)`, passos > 0 = para cima.

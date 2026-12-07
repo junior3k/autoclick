@@ -2,16 +2,18 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.38.1
+- Todo o código em Python foi para a pasta `legacy/` (autoclick, tests, tools, launcher, `pyproject.toml`, `.spec` e `.bat`). A raiz fica só com `rust/`, `site/`, `perfis/`, `.github/` e a documentação.
+- `build.rs` e `gerar-chave` do Rust agora leem/gravam a chave e o endereço em `legacy/autoclick/`; as ferramentas de golden em `legacy/tools` continuam escrevendo em `rust/core/tests/golden`.
+- Os workflows do Python (`ci.yml`, `publicar.yml`) viraram manuais (Run workflow) e rodam dentro de `legacy/`; só `rust.yml` e `publicar-rust.yml` seguem automáticos.
+- `atualizar.ps1`: na primeira vez move sozinho o Python para `legacy/` (com suas chaves e dados) e passa a reconhecer o projeto por `rust\app\Cargo.toml`.
+
 ## 0.38.0
 - Gravação: agora grava também a roda do mouse (scroll). Giros seguidos para o mesmo lado viram um evento só (`roda`, com a quantidade de passos e a posição na janela); a reprodução refaz o scroll passo a passo, no mesmo ritmo.
 - Configurações › Gravação: novo interruptor "Gravar a roda do mouse" (ligado por padrão). Desligado, o scroll é ignorado ao gravar; roteiros que já têm roda continuam reproduzindo.
 - Editor: o evento aparece como "Roda ↑ para cima ×3 em (x, y)" e pode ser movido, duplicado e apagado como os outros.
 - A escuta da roda só existe durante a gravação e não bloqueia o scroll do jogo.
 - Limpeza: removido o arquivo sem uso `pag_ferramentas.rs`.
-- Todo o código em Python foi para a pasta `legacy/` (autoclick, tests, tools, launcher, `pyproject.toml`, `.spec` e `.bat`). A raiz fica só com `rust/`, `site/`, `perfis/`, `.github/` e a documentação.
-- `build.rs` e `gerar-chave` do Rust agora leem/gravam a chave e o endereço em `legacy/autoclick/`; as ferramentas de golden em `legacy/tools` continuam escrevendo em `rust/core/tests/golden`.
-- Os workflows do Python (`ci.yml`, `publicar.yml`) viraram manuais (Run workflow) e rodam dentro de `legacy/`; só `rust.yml` e `publicar-rust.yml` seguem automáticos.
-- `atualizar.ps1`: na primeira vez move sozinho o Python para `legacy/` (com suas chaves e dados) e passa a reconhecer o projeto por `rust\app\Cargo.toml`.
 
 ## 0.37.1
 - Atualizador: agora registra e traduz os códigos reais de erro do WinHTTP (DNS, timeout, bloqueio, TLS, certificado, proxy 407 e limite do GitHub), força TLS 1.2/1.3 e tenta proxy automático, proxy manual do Windows e conexão direta.

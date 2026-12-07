@@ -7,7 +7,7 @@
 - Editor: “Inserir…” cria tecla (apertar e soltar, só apertar ou só soltar), clique ou roda do mouse no ponto desejado.
 - Editor: nova coluna “Espera (s)” (tempo desde o evento anterior), editável por duplo clique, com a opção de mover os eventos seguintes junto. Esperas acima de 5 s ficam em laranja e há o contador no rodapé.
 - Editor: “Encurtar esperas…” reduz de uma vez todas as esperas longas (ex.: acima de 5 s passam a 1 s). Tudo com desfazer/refazer.
-- Passo a passo de verdade no jogo: “Executar este evento”, “Próximo”, “Voltar”, “Tocar até aqui” e “Tocar daqui em diante”, com contagem editável (padrão 3 s; o Autoclick some da tela durante o teste). Ao terminar mostra o ponto esperado, onde o cursor parou e se a janela do jogo estava ativa.
+- Passo a passo de verdade no jogo: “Executar este evento”, “Próximo” (executa), “Voltar” e “Avançar” (só andam pela linha do tempo, sem executar), “Tocar até aqui” e “Tocar daqui em diante”, com contagem editável (padrão 3 s; o Autoclick some da tela durante o teste). Ao terminar mostra o ponto esperado, onde o cursor parou e se a janela do jogo estava ativa.
 - Novo atalho global “Próximo passo” (padrão F6, em Configurações › Atalhos): executa o próximo evento com o jogo na frente, sem contagem. F9 para; teclas seguradas são soltas ao parar ou fechar o editor.
 
 ## 0.38.2

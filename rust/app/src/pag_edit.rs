@@ -106,6 +106,7 @@ pub fn edit_passo_soltar() {
 /// `contagem` = segundos de espera antes; `esconder` = a janela do Autoclick some durante e volta no fim.
 /// Termina emitindo `editor_passo_fim` com o que era esperado e o que aconteceu.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub fn edit_passo(app: AppHandle, e: State<Estado>, nome: String, eventos: Value, de: usize, ate: usize, contagem: i64, esconder: bool) -> Result<(), String> {
     let arq = caminho_do(&e, &nome)?;
     let (mut dados, _) = edicao::carregar(&arq)?;

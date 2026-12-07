@@ -284,8 +284,9 @@ export async function abrirEditor(nome, aoSalvar) {
     const campoContagem = h("input", { class: "campo ed-contagem", type: "number", min: 0, max: 60, step: 1, value: contagem, "aria-label": "Contagem em segundos",
       onchange: (e) => { const n = Math.max(0, Math.min(60, Math.round(Number(e.target.value) || 0))); contagem = n; e.target.value = n; api.configDefinir("passo_contagem", n).catch(() => {}); } });
     painelEl.replaceChildren(...[h("b", {}, "Passo a passo"),
-      bt("▶ Executar este evento", () => rodar(primeiro(), Math.max(...sel))), bt("⏮ Voltar", async () => voltar(), { disabled: executando || proximo <= 0, title: "Recua um evento na linha do tempo (não desfaz o que já foi feito no jogo)" }),
-      bt("Próximo ⏭", () => rodar(proximo, proximo, { avancar: true })),
+      bt("▶ Executar este evento", () => rodar(primeiro(), Math.max(...sel))), bt("⏮ Voltar", async () => mover(-1), { disabled: executando || proximo <= 0, title: "Volta uma posição na linha do tempo, sem executar (não desfaz o que já foi feito no jogo)" }),
+      bt("Avançar ⏭", async () => mover(1), { disabled: executando || proximo >= eventos.length, title: "Avança uma posição, sem executar" }),
+      bt("▶ Próximo", () => rodar(proximo, proximo, { avancar: true }), { title: "Executa o evento marcado como próximo e avança" }),
       h("span", { class: "mudo" }, proximo < eventos.length ? `Próximo: evento ${proximo + 1}` : "Fim do script"),
       bt("Tocar até aqui", () => rodar(0, Math.max(...sel))), bt("Tocar daqui em diante", () => rodar(primeiro(), eventos.length - 1)),
       h("label", { class: "mudo" }, "Contagem ", campoContagem, " s"),
@@ -308,12 +309,11 @@ export async function abrirEditor(nome, aoSalvar) {
     catch (e) { executando = false; registro = ""; desenhar(); throw e; }
   }
   let ultimo = null;
-  function voltar() {
-    if (executando || proximo <= 0) return;
-    proximo = Math.min(proximo, eventos.length) - 1;
-    for (let k = proximo; k < eventos.length; k++) feitos.delete(k);
-    sel = new Set([proximo]); ancora = proximo;
-    registro = `⏮ voltou para o evento ${proximo + 1} (o jogo não é desfeito; ajuste-o à mão se precisar).`;
+  function mover(d) {
+    if (executando) return;
+    proximo = Math.max(0, Math.min(eventos.length, proximo + d));
+    if (proximo < eventos.length) { sel = new Set([proximo]); ancora = proximo; }
+    registro = d < 0 ? `⏮ voltou para o evento ${proximo + 1} (nada foi executado; o jogo não é desfeito).` : `⏭ avançou para o evento ${proximo + 1} (nada foi executado).`;
     desenhar();
   }
   function terminouPasso(r) {

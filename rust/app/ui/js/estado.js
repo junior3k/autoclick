@@ -20,11 +20,20 @@ export function aoMouse(f) { ouvintesMouse.add(f); return () => ouvintesMouse.de
 const ouvintesAuto = new Set();
 export function aoAuto(f) { ouvintesAuto.add(f); return () => ouvintesAuto.delete(f); }
 
+// Quando uma gravação/reprodução termina (por botão, atalho ou sozinha), os arquivos já foram gravados:
+// as páginas que mostram scripts, histórico ou estatísticas se atualizam por aqui.
+export function aoTerminar(f) { const g = () => f(); window.addEventListener("sessao-terminou", g); return () => window.removeEventListener("sessao-terminou", g); }
+
 export function aplicar(ev) {
   if (typeof ev.tipo === "string" && ev.tipo.startsWith("auto_")) { ouvintesAuto.forEach((f) => f(ev)); return; }
   // O mouse chega ~15 vezes por segundo: só atualiza os números, sem redesenhar páginas.
   if (ev.tipo === "mouse") { ouvintesMouse.forEach((f) => f(ev.x, ev.y)); return; }
-  if (ev.tipo === "estado") { estado.atual = ev.estado; if (ev.estado === "parado") estado.espera = null; }
+  if (ev.tipo === "estado") {
+    const antes = estado.atual;
+    estado.atual = ev.estado;
+    if (ev.estado === "parado") estado.espera = null;
+    if (ev.estado === "parado" && antes !== "parado") setTimeout(() => window.dispatchEvent(new CustomEvent("sessao-terminou", { detail: { antes } })), 0);
+  }
   if (ev.tipo === "log") {
     const espera = /^\s*esperando\s+(\d+(?:\.\d+)?)\s+s\s*$/i.exec(ev.texto ?? ""); // linha que a rotina escreve ao começar uma espera
     if (espera) estado.espera = Date.now() + Number(espera[1]) * 1000;

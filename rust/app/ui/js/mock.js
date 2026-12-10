@@ -33,6 +33,7 @@ export function criarMock() {
   let pausadoMock = false;
   const cfg = { tema: "escuro", coordenadas: "rodape", janela: "", checar_janela: true, teclado: true, gravar_roda: true, atraso: 3, velocidade: 1.0, pausa_loop: 1.0, som_volta: false, som_gravacao: true, som_reproducao: true, som_contagem: false, som_tipo: "sino", som_volume: 37, som_arquivo: "" };
   const estado = (e) => emitir({ tipo: "estado", estado: e });
+  window.__mockEstado = estado; window.__mockScripts = () => scripts; // só para testes no navegador: simula o atalho F9/F10
   const unico = (base) => {
     let n = base, i = 2;
     while (scripts.some((s) => s.nome === n)) n = `${base} ${i++}`;

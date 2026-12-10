@@ -1,7 +1,7 @@
 // Página Jogos: escolher/criar/apagar jogo, reconhecer o jogo e estatísticas. (As ferramentas ficam em Configurações › Jogos.)
 // Layout simples é o padrão; o botão do topo alterna para o completo (acrescenta "Reconhecer o jogo").
 import { api } from "../api.js";
-import { aoMudar, estado } from "../estado.js";
+import { aoMudar, aoTerminar, estado } from "../estado.js";
 import { h } from "../util.js";
 import { confirmar, pedirNome } from "../dialogos.js";
 
@@ -176,6 +176,7 @@ export async function montar(area, abortada = () => false) {
     if (!raiz.isConnected || !raiz.querySelector(".jogos")) return;
     if ((antes === "parado") !== (estado.atual === "parado")) { antes = estado.atual; desenhar(); }
   });
-  desligar = () => { window.removeEventListener("jogo", ao); sai(); };
+  const saiTerminou = aoTerminar(() => { if (raiz.isConnected && raiz.querySelector(".jogos")) recarregarStats(); }); // sessão nova = estatística nova
+  desligar = () => { window.removeEventListener("jogo", ao); sai(); saiTerminou(); };
   return desligar;
 }

@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { estado, aoMudar } from "../estado.js";
+import { estado, aoMudar, aoTerminar } from "../estado.js";
 import { h, icone, resumo, nomeValido } from "../util.js";
 import { confirmar, pedirNome } from "../dialogos.js";
 import { abrirEditor } from "../editor_gravacao.js";
@@ -21,10 +21,13 @@ export async function montar(raiz, abortada = () => false) {
   const parado = () => estado.atual === "parado";
 
   const atual = () => scripts.find((s) => s.nome === alvo);
-  const recarregar = async () => { scripts = await api.scripts(); if (desativada()) return; if (!atual()) alvo = scripts[0]?.nome ?? null; desenhar(); };
+  // Só vale a resposta mais recente: duas atualizações seguidas (botão + fim da gravação) não se atropelam.
+  let seq = 0;
+  const recarregar = async () => { const minha = ++seq; const lista = await api.scripts(); if (desativada() || minha !== seq) return; scripts = lista; if (!atual()) alvo = scripts[0]?.nome ?? null; desenhar(); };
 
   async function gravar() {
-    if (estado.atual === "gravando") { await api.gravarParar(); await recarregar(); return; }
+    // A gravação termina em segundo plano e só então salva o arquivo; quem recarrega a lista é o aviso de “terminou” (abaixo).
+    if (estado.atual === "gravando") { await api.gravarParar(); return; }
     if (!alvo && !(await novo())) return;
     const s = atual();
     if (s && s.eventos > 0) {
@@ -143,9 +146,11 @@ export async function montar(raiz, abortada = () => false) {
   document.addEventListener("click", aoClique);
   document.addEventListener("keydown", aoEsc);
   const sai = aoMudar(desenhar);
+  const saiTerminou = aoTerminar(recarregar); // F9/F10 ou fim sozinho: a lista (nº de eventos) muda sem ninguém clicar
   desenhar();
   return () => {
     ativo = false;
+    saiTerminou();
     document.removeEventListener("click", aoClique);
     document.removeEventListener("keydown", aoEsc);
     sai();

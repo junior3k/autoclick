@@ -2,6 +2,11 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.39.3
+- Corrigido: depois de gravar um script novo, às vezes o “Reproduzir” continuava desativado, como se o app não soubesse que a gravação existia. A lista de scripts só era recarregada ao clicar em botões; se a gravação terminava pelo atalho (F9/F10) ou o clique em “Gravar” chegava antes do arquivo ser salvo, a tela ficava com o número de eventos antigo (0).
+- Agora todas as páginas se atualizam sozinhas quando uma gravação ou reprodução termina: Gravar (lista de scripts e botão Reproduzir), Rotinas (lista de scripts), Histórico (nova sessão aparece sem apertar “Atualizar”) e Jogos (estatísticas).
+- A lista de scripts ignora respostas atrasadas, para duas atualizações seguidas não se atropelarem.
+
 ## 0.39.2
 - Editor, passo a passo: painel refeito para ficar igual à prévia aprovada: Voltar e Próximo em destaque (mesmo estilo), liga/desliga de esconder a janela em formato de chave, registro com as últimas ações, tabela alinhada à esquerda e a linha “◀ marcador: próximo evento daqui”.
 

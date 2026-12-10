@@ -1,5 +1,6 @@
 import { api } from "../api.js";
 import { h } from "../util.js";
+import { aoTerminar } from "../estado.js";
 
 // "1 h 05 min", "4 min 12 s", "38 s"
 function duracao(seg) {
@@ -59,9 +60,10 @@ function tabela(sessoes) {
 
 export async function montar(area, abortada = () => false) {
   let aviso = "";
+  let ativo = true;
   async function desenhar() {
     const d = await api.historico();
-    if (abortada()) return;
+    if (abortada() || !ativo) return;
     const limpar = h("button", { class: "btn leve", onclick: () => {
       limpar.hidden = true; sim.hidden = false; nao.hidden = false; pergunta.hidden = false;
     } }, "Limpar histórico");
@@ -79,4 +81,8 @@ export async function montar(area, abortada = () => false) {
         limpar, pergunta, sim, nao, aviso && h("span", { class: "mudo" }, aviso))));
   }
   await desenhar();
+  // Terminou uma sessão (atalho, rotina, automático…): entra na lista sem precisar de “Atualizar”.
+  // Se a pergunta “Apagar todas as sessões?” está aberta, não mexe nela.
+  const sai = aoTerminar(() => { if (ativo && !area.querySelector(".btn.perigo:not([hidden])")) desenhar(); });
+  return () => { ativo = false; sai(); };
 }

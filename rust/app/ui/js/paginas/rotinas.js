@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { estado, aoMudar } from "../estado.js";
+import { estado, aoMudar, aoTerminar } from "../estado.js";
 import { h, icone, tempo } from "../util.js";
 
 const mm = (t) => `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
@@ -21,7 +21,7 @@ export async function montar(raiz, abortada = () => false) {
   const desativada = () => !ativo || abortada();
   let rot = await api.rotina();
   if (desativada()) return;
-  const scripts = (await api.scripts()).map((s) => s.nome);
+  let scripts = (await api.scripts()).map((s) => s.nome);
   if (desativada()) return;
   let sel = rot.itens.length ? 0 : -1;
   let menu = null;
@@ -157,9 +157,12 @@ export async function montar(raiz, abortada = () => false) {
   document.addEventListener("keydown", aoEsc);
   document.addEventListener("click", aoClique);
   const sai = aoMudar(desenhar);
+  // Gravou ou apagou um script por atalho enquanto esta página estava aberta: a lista de scripts acompanha.
+  const saiTerminou = aoTerminar(async () => { const l = (await api.scripts()).map((s) => s.nome); if (desativada()) return; scripts = l; desenhar(); });
   desenhar();
   return () => {
     ativo = false;
+    saiTerminou();
     clearTimeout(timer);
     document.removeEventListener("keydown", aoEsc);
     document.removeEventListener("click", aoClique);

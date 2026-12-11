@@ -1,11 +1,24 @@
 # Como publicar o Autoclick (GitHub, sem servidor no seu PC)
 
-> **Atenção:** o código em Python (linha até a 0.15.x) foi para a pasta `legacy/` na 0.38.0 e não é mais publicado.
-> Hoje só o Rust publica (tag `vX.Y.Z` com a versão de `rust/app/Cargo.toml` e a seção no `CHANGELOG.md`,
-> workflow `publicar-rust.yml`). Os comandos abaixo valem para o legado e já usam os caminhos novos.
+O Autoclick é o programa em Rust (Tauri). A linha antiga em Python vive só em `legacy/` e não é mais
+construída nem publicada. Tudo abaixo usa somente arquivos da pasta `rust/` e o workflow `publicar-rust.yml`.
 
-A página de download (`https://ac.cabro.me/`) é servida pelo **GitHub Pages** e os arquivos vêm das
-**Releases** do repositório. Nada depende do seu PC ligado.
+## Onde ficam a chave e o endereço
+
+`rust/app/publicacao.json` guarda a **chave pública** e o **endereço do site de atualização**. Nenhum dos dois
+é segredo; o arquivo vai no commit. A compilação lê esse arquivo (ou as variáveis `AC_CHAVE_PUBLICA` e
+`AC_SERVIDOR_URL`, que têm prioridade). Sem eles o atualizador do programa fica desativado e avisa.
+
+```json
+{
+  "chave_publica": "64 letras e números",
+  "servidor_url": "https://ac.cabro.me"
+}
+```
+
+A **chave privada** nunca entra no repositório: ela é o segredo `AC_CHAVE_PRIVADA` do GitHub
+(Settings > Secrets and variables > Actions). Guarde uma cópia FORA do PC. Sem ela não dá para publicar
+versões que quem já tem o programa aceite.
 
 ## Configurar uma vez só
 
@@ -15,58 +28,56 @@ A página de download (`https://ac.cabro.me/`) é servida pelo **GitHub Pages** 
    git config --local user.email "ID+USUARIO@users.noreply.github.com"
    git remote add origin git@github.com:USUARIO/REPO.git
    ```
-   Acesso por SSH com uma chave só deste repositório:
+2. **Chaves** (só se ainda não existirem; gerar de novo invalida as versões já instaladas):
    ```powershell
-   ssh-keygen -t ed25519 -f $HOME\.ssh\id_autoclick -C "autoclick"
-   git config --local core.sshCommand "ssh -i $HOME/.ssh/id_autoclick -o IdentitiesOnly=yes"
+   cargo run -q --manifest-path rust/Cargo.toml -p xtask -- gerar-chave --escrever --url https://ac.cabro.me
    ```
-   Cole `id_autoclick.pub` em GitHub > Settings > SSH keys (ou em Deploy keys do repositório, com escrita).
-2. **Chaves de assinatura** (as atualizações só são aceitas se assinadas por você):
-   ```powershell
-   uv run python legacy/tools/gerar_chave.py --escrever --url https://ac.cabro.me
-   ```
-   - Faça commit de `legacy/autoclick/chave_publica.py` e `legacy/autoclick/servidor_padrao.py` (a chave pública não é segredo).
-   - Cole a **chave privada** mostrada em GitHub > repositório > Settings > Secrets and variables > Actions >
-     New repository secret, com o nome **`AC_CHAVE_PRIVADA`**.
-   - Guarde uma cópia da chave privada FORA do PC (gerenciador de senhas). Sem ela não dá para publicar
-     versões que quem já tem o programa aceite.
-3. **Pages**: Settings > Pages > Source = **GitHub Actions**; em *Custom domain* coloque `ac.cabro.me` e
-   marque *Enforce HTTPS* quando liberar.
-4. **DNS** (onde está o cabro.me): registro `CNAME`  `ac` → `USUARIO.github.io`
-   (na Cloudflare, "somente DNS"/nuvem cinza). Remova antes qualquer rota antiga de `ac.cabro.me` do
-   cloudflared/túnel. Os outros subdomínios e o `cabro.me` não são afetados.
-5. `git push -u origin master`.
+   Isso grava a chave pública em `rust/app/publicacao.json` (faça o commit) e mostra a chave privada uma vez:
+   cole-a no segredo `AC_CHAVE_PRIVADA`.
+3. **Pages**: Settings > Pages > Source = **GitHub Actions**; em *Custom domain* coloque `ac.cabro.me` e marque
+   *Enforce HTTPS*. **DNS**: registro `CNAME` `ac` → `USUARIO.github.io` (Cloudflare: “somente DNS”).
 
 ## Publicar uma versão
 
-1. Ajuste o código, o `CHANGELOG.md` (a seção `## 0.13.0` vira as notas da Release) e a versão em
-   `legacy/autoclick/__init__.py` e `legacy/pyproject.toml`.
-2. ```powershell
-   git commit -am "Versão 0.13.0"
-   git push
-   git tag v0.13.0
-   git push --tags
+1. Ajuste o código e o `CHANGELOG.md` (a seção `## 0.41.0` vira as notas da Release e do site). A versão está em
+   `rust/Cargo.toml`, `rust/app/Cargo.toml`, `rust/win/Cargo.toml`, `rust/app/tauri.conf.json` e `rust/Cargo.lock`.
+2. Atualize o repositório (`.\atualizar.ps1 autoclick-X.zip`), espere o CI ficar verde e crie a tag **igual** à versão:
+   ```powershell
+   git tag v0.41.0 ; git push origin v0.41.0
    ```
-   A tag precisa ser **igual** à versão do código (`v0.13.0` ↔ `0.13.0`).
-3. Em uns 5 a 10 minutos (aba Actions > publicar): testes, `.exe`, assinatura, Release e site no ar.
-4. Mande aos amigos o link `https://ac.cabro.me/`. Quem já tem o programa recebe a atualização
-   (ao abrir, ou em Configurações > Atualizações).
+3. O workflow `publicar-rust.yml` (aba Actions, uns 10 minutos) confere a tag, roda os testes, constrói o `.exe`,
+   assina, cria a Release (`Autoclick-X-windows.zip`, `.exe`, assinaturas, `manifesto-rust.json`,
+   `SHA256SUMS.txt`) e **publica o site** `https://ac.cabro.me/` com a página de download e o `manifesto.json`
+   que o atualizador do programa lê. Quem já tem o programa recebe a atualização ao abrir ou em
+   Configurações › Manutenção.
+4. O site **nunca regride**: se o manifesto no ar já tem uma versão mais nova, o site não é trocado.
 
 ## Dia a dia
 
 - **Aviso para todos / versão mínima obrigatória:** edite `site/config.json`
-  (`{"mensagem": "texto", "minima": "0.13.0"}`), faça commit e push, e rode Actions > publicar > *Run workflow*
-  informando a tag atual.
-- **Versão ruim:** apague a Release no GitHub (e a tag) e rode *Run workflow* com a tag da versão boa
-  anterior: o site volta a oferecer aquela. O site nunca regride sozinho para uma versão mais velha.
-- **Testar a montagem sem publicar** (precisa de uma pasta `dist/Autoclick` já construída):
-  `uv run python legacy/tools/montar_release.py --tag v0.13.0 --repo USUARIO/REPO --dist dist/Autoclick --saida _release`
-  com a variável `AC_CHAVE_PRIVADA` definida.
+  (`{"mensagem": "texto", "minima": "0.40.0"}`), faça commit e push, e rode Actions > publicar-rust >
+  *Run workflow* informando a tag atual (refaz só o site, sem recompilar).
+- **Versão ruim:** apague a Release e a tag no GitHub e rode *Run workflow* com a tag da versão boa anterior:
+  o site volta a oferecer aquela (isso só vale se o manifesto no ar for dela ou mais velho; para voltar de uma
+  versão mais nova, apague antes o `manifesto.json` publicado ou publique uma versão corrigida com número maior).
+- **Captura de tela do site:** `site/capturas/gravar.png` (e `capturas.json` com a versão). Troque quando a
+  interface mudar muito.
+
+## Testar a montagem sem publicar
+
+```powershell
+$env:AC_CHAVE_PRIVADA = "<chave privada>"
+cargo run -q --manifest-path rust/Cargo.toml -p xtask -- montar-release --tag v0.40.1 --exe rust/target/release/autoclick-app.exe --saida _release_rust
+```
 
 ## Limites desta forma de publicar
 
-- Sem painel, canal beta, percentual de liberação, contagem de instalações nem envio de relatórios
-  (o programa salva o relatório num .zip e o amigo manda para você).
-- O `.exe` não tem assinatura de código paga: na primeira abertura o Windows pode mostrar "protegeu seu
-  computador" (Mais informações > Executar assim mesmo). A assinatura Ed25519 protege as atualizações,
+- Sem painel, canal beta, percentual de liberação, contagem de instalações nem envio de relatórios.
+- O `.exe` não tem assinatura de código paga: na primeira abertura o Windows pode mostrar “protegeu seu
+  computador” (Mais informações > Executar assim mesmo). A assinatura Ed25519 protege as atualizações,
   não evita esse aviso.
+
+## Pendente
+
+- **`legacy/` e `perfis/`**: ficam até você confirmar que uma versão publicada pelo Rust atualiza normalmente;
+  depois podem ser apagadas.

@@ -1,25 +1,44 @@
-# Publica uma versão do Autoclick em Rust como Release no GitHub (pré-lançamento, sem tocar no site).
+# Publica uma versão do Autoclick (Rust): Release no GitHub + site de download e manifesto de atualização (GitHub Pages).
 #
-#   (CHANGELOG.md com a seção "## 0.16.0")  ->  git tag v0.16.0 && git push origin v0.16.0
+#   (CHANGELOG.md com a seção "## 0.41.0")  ->  git tag v0.41.0 && git push origin v0.41.0
 #
-# A tag precisa ser igual à versão em rust/app/Cargo.toml. As tags até v0.15.x são do Python (publicar.yml).
+# A tag precisa ser igual à versão em rust/app/Cargo.toml. O site nunca regride para uma versão mais velha
+# que a que já está no ar.
+#
+# Para refazer SÓ o site a partir de uma Release que já existe (ex.: mudou o aviso em site/config.json):
+# Actions > publicar-rust > Run workflow e informe a tag.
 name: publicar-rust
 on:
   push:
     tags: ["v0.1[6-9].*", "v0.[2-9][0-9].*", "v[1-9].*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag já publicada (ex.: v0.41.0) para refazer só o site"
+        required: true
 permissions:
   contents: write
+  pages: write
+  id-token: write
 concurrency:
   group: publicar-rust
   cancel-in-progress: false
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  DOMINIO: ac.cabro.me
 jobs:
   publicar:
     runs-on: windows-latest
+    environment:
+      name: github-pages
+      url: https://ac.cabro.me/
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
@@ -29,22 +48,49 @@ jobs:
         env:
           AC_CHAVE_PRIVADA: ${{ secrets.AC_CHAVE_PRIVADA }}
         run: |
-          cargo run -q -p xtask -- conferir-tag --tag "$GITHUB_REF_NAME"
+          cargo run -q -p xtask -- conferir-tag --tag "$TAG"
           if [ -z "$AC_CHAVE_PRIVADA" ]; then echo "::error::falta o segredo AC_CHAVE_PRIVADA (Settings > Secrets and variables > Actions)"; exit 1; fi
+      # --- versão nova (tag enviada): testa, constrói, assina e cria a Release ---
       - name: Testes
+        if: github.event_name == 'push'
         working-directory: rust
         run: cargo test --workspace
       - name: Constrói o .exe
+        if: github.event_name == 'push'
         working-directory: rust
         env:
           AC_GITHUB_REPO: ${{ github.repository }}
         run: cargo build -p autoclick-app --release
       - name: Monta os arquivos da Release
+        if: github.event_name == 'push'
         id: montar
         env:
           AC_CHAVE_PRIVADA: ${{ secrets.AC_CHAVE_PRIVADA }}
-        run: cargo run -q --manifest-path rust/Cargo.toml -p xtask -- montar-release --tag "$GITHUB_REF_NAME" --exe rust/target/release/autoclick-app.exe --saida _release_rust
+        run: cargo run -q --manifest-path rust/Cargo.toml -p xtask -- montar-release --tag "$TAG" --exe rust/target/release/autoclick-app.exe --saida _release_rust
       - name: Cria a Release (pré-lançamento)
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" _release_rust/Autoclick-*.zip _release_rust/Autoclick-*.exe _release_rust/*.assinatura.json _release_rust/manifesto-rust.json _release_rust/SHA256SUMS.txt --prerelease --title "Autoclick ${{ steps.montar.outputs.versao }} (Rust)" --notes-file _release_rust/notas.md
+        run: gh release create "$TAG" _release_rust/Autoclick-*.zip _release_rust/Autoclick-*.exe _release_rust/*.assinatura.json _release_rust/manifesto-rust.json _release_rust/SHA256SUMS.txt --prerelease --title "Autoclick ${{ steps.montar.outputs.versao }} (Rust)" --notes-file _release_rust/notas.md
+      # --- refazer só o site: baixa os arquivos da Release que já existe ---
+      - name: Baixa a Release existente
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$TAG" --dir _release_rust
+      # --- site ---
+      - name: Manifesto que está no ar hoje (para não regredir)
+        run: curl -fsSL "https://$DOMINIO/manifesto.json" -o _atual.json || echo "(ainda não há site no ar)"
+      - name: Monta o site e o manifesto
+        id: site
+        run: |
+          ATUAL=""; [ -f _atual.json ] && ATUAL="--atual _atual.json"
+          cargo run -q --manifest-path rust/Cargo.toml -p xtask -- montar-site --tag "$TAG" --repo "${{ github.repository }}" --arquivos _release_rust --saida _site --dominio "$DOMINIO" $ATUAL
+      - uses: actions/configure-pages@v5
+        if: steps.site.outputs.deploy == 'true'
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.site.outputs.deploy == 'true'
+        with:
+          path: _site
+      - uses: actions/deploy-pages@v4
+        if: steps.site.outputs.deploy == 'true'

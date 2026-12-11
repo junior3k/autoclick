@@ -1,9 +1,9 @@
-Autoclick 0.39.1 · 2026-12-08 21:23:15
+Autoclick 0.39.3 · 2026-12-10 12:10:35
 [    0.0s] GET https://ac.cabro.me/manifesto.json
-[    0.2s]   ok: 1480 bytes [proxy automático do Windows]
-[    0.2s] fonte site: ok (nova: false)
-[    0.2s] GET https://api.github.com/repos/junior3k/autoclick/releases
-[    1.1s]   ok: 338372 bytes [proxy automático do Windows]
-[    1.1s] GET https://github.com/junior3k/autoclick/releases/download/v0.39.2/manifesto-rust.json
-[    1.6s]   ok: 855 bytes [proxy automático do Windows]
-[    1.6s] fonte GitHub: ok (nova: true)
+[    0.0s]   ok: 1480 bytes [proxy automático do Windows]
+[    0.0s] fonte site: ok (nova: false)
+[    0.0s] GET https://api.github.com/repos/junior3k/autoclick/releases
+[    0.1s]   ok: 350978 bytes [proxy automático do Windows]
+[    0.1s] GET https://github.com/junior3k/autoclick/releases/download/v0.39.3/manifesto-rust.json
+[    0.2s]   ok: 1299 bytes [proxy automático do Windows]
+[    0.2s] fonte GitHub: ok (nova: false)

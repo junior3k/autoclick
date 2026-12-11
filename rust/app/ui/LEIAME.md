@@ -118,7 +118,7 @@ Botões › Mais › "Testar texto (OCR)…" chama `visao_texto(textos)`: captur
 
 ## 21. Publicação em Rust (0.33.0)
 - `rust/xtask` (não faz parte do programa): `gerar-chave [--escrever] [--url U]`, `conferir-tag --tag vX.Y.Z`, `montar-release --tag vX.Y.Z --exe CAMINHO [--saida PASTA] [--repo USUARIO/REPO]`. A chave privada vem de `AC_CHAVE_PRIVADA`. A lógica pura está em `core/src/lancamento.rs` e a assinatura Ed25519 em `core/src/cripto.rs` (`ed25519_chave_publica`, `ed25519_assinar`).
-- `gerar-chave --escrever` ainda grava `legacy/autoclick/chave_publica.py` e `servidor_padrao.py`: o `build.rs` do app lê esses arquivos.
+- `gerar-chave --escrever` grava `rust/app/publicacao.json` (`chave_publica`, `servidor_url`), que o `build.rs` do app lê (as variáveis `AC_CHAVE_PUBLICA` e `AC_SERVIDOR_URL` têm prioridade). Desde a 0.40.0 a compilação não depende de nenhum arquivo do Python.
 
 ## 22. Ferramentas na página Botões (0.34.0)
 - `ui/js/paginas/ferramentas.js` exporta `recortarNovo`, `mostrarMapa`, `escolherDestino` e `calibrarCinza`, usadas pela página Botões e pela aba Ferramentas. Nenhum comando novo no Rust.

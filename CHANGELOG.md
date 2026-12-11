@@ -2,6 +2,20 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.41.0
+- O site de download e o manifesto de atualização agora são gerados pelo Rust (`xtask montar-site`) no `publicar-rust.yml`, no mesmo fluxo da tag: depois da Release, o workflow publica `ac.cabro.me` (página principal, download, `manifesto.json`, `robots.txt`). O manifesto mantém a entrada antiga do Python e acrescenta a do Rust; o site nunca regride para uma versão mais velha.
+- `publicar-rust.yml` ganhou “Run workflow” para refazer só o site a partir de uma Release existente (aviso/versão mínima em `site/config.json`).
+- Removido o workflow antigo `publicar.yml` (Python): ele reescreveria o manifesto sem a entrada do Rust.
+- Captura de tela do site trocada pela interface atual.
+
+## 0.40.1
+- `rust/app/publicacao.json` já vem com o endereço do site (`https://ac.cabro.me`): o atualizador do programa fica ativo sem depender de nenhum arquivo do Python.
+
+## 0.40.0
+- Rust sem depender do Python na compilação: a chave pública e o endereço do site de atualização agora ficam em `rust/app/publicacao.json` (lido pelo `build.rs`) em vez de `chave_publica.py`/`servidor_padrao.py`. O `xtask gerar-chave --escrever` grava nesse arquivo.
+- `atualizar.ps1`: se o `servidor_url` do `publicacao.json` está vazio, preenche uma vez a partir do `servidor_padrao.py` que você já tinha; depois disso não sobrescreve o seu endereço.
+- `PUBLICAR.md` reescrito só para o Rust. Site/manifesto no ar e remoção de `legacy/` e `perfis/` continuam pendentes (dependem da sua autorização).
+
 ## 0.39.3
 - Corrigido: depois de gravar um script novo, às vezes o “Reproduzir” continuava desativado, como se o app não soubesse que a gravação existia. A lista de scripts só era recarregada ao clicar em botões; se a gravação terminava pelo atalho (F9/F10) ou o clique em “Gravar” chegava antes do arquivo ser salvo, a tela ficava com o número de eventos antigo (0).
 - Agora todas as páginas se atualizam sozinhas quando uma gravação ou reprodução termina: Gravar (lista de scripts e botão Reproduzir), Rotinas (lista de scripts), Histórico (nova sessão aparece sem apertar “Atualizar”) e Jogos (estatísticas).

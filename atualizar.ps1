@@ -9,7 +9,7 @@
     - Só copia o que é novo ou mudou (compara SHA-256) e mostra: "+" novo, "~" alterado.
     - NUNCA mexe em: .git, .venv, seus dados (botoes, botoes.json, gravacoes, gravacao.json, rotina.json, jogos,
       autoclick_gui.json, logs, historico, erros, backup, build, dist, _release...) nem em
-      legacy/autoclick/chave_publica.py e legacy/autoclick/servidor_padrao.py (a sua chave e o seu endereço).
+      rust/app/publicacao.json (se o endereço do site já estiver preenchido) e nos .py antigos de chave/endereço.
     - A partir da 0.38.0 todo o Python mora em legacy/. Na primeira vez, o script MOVE sozinho para legacy/ o que
       ainda estiver na raiz (autoclick, tests, tools, pyproject.toml, uv.lock, autoclick_inteligente.py, autoclick.spec,
       construir_exe.bat, iniciar.bat, iniciar.vbs, botoes.exemplo.json), com suas chaves e dados junto. O zip nunca
@@ -110,8 +110,11 @@ $protegidosCaminho = @('legacy/autoclick/chave_publica.py', 'legacy/autoclick/se
 $paraLegacy = @('autoclick', 'autoclick_inteligente.py', 'autoclick.spec', 'construir_exe.bat', 'iniciar.bat',
                 'iniciar.vbs', 'botoes.exemplo.json', 'tests', 'tools', 'pyproject.toml', 'uv.lock')
 
+$script:protegerPublicacao = $false   # ligado quando o seu rust/app/publicacao.json já tem o endereço do site
+
 function Test-Protegido([string]$rel) {
     $r = $rel -replace '\\', '/'
+    if ($script:protegerPublicacao -and $r -eq 'rust/app/publicacao.json') { return $true }
     $partes = $r.Split('/')
     if ($partes -contains '__pycache__' -or $r.EndsWith('.pyc')) { return $true }
     if ($partes[0] -in $protegidosRaiz) { return $true }
@@ -222,6 +225,37 @@ function Invoke-MigracaoLegacy([string]$proj, [bool]$simular) {
     }
 }
 
+# rust/app/publicacao.json guarda a chave pública e o endereço do site de atualização (no lugar dos .py do Python).
+# Se o endereço ainda está vazio, vem uma vez só do servidor_padrao.py que você já tinha.
+function Get-ValorJson([string]$arq, [string]$nome) {
+    if (-not (Test-Path -LiteralPath $arq)) { return '' }
+    try { $v = (Get-Content -LiteralPath $arq -Raw -Encoding UTF8 | ConvertFrom-Json).$nome } catch { return '' }
+    if ($null -eq $v) { return '' }
+    return ([string]$v).Trim()
+}
+
+function Invoke-PublicacaoJson([string]$proj, [bool]$simular) {
+    $arq = Join-Path $proj 'rust/app/publicacao.json'
+    if (-not (Test-Path -LiteralPath $arq)) { return }
+    if ((Get-ValorJson $arq 'servidor_url') -ne '') { return }
+    foreach ($py in 'legacy/autoclick/servidor_padrao.py', 'autoclick/servidor_padrao.py') {
+        $f = Join-Path $proj $py
+        if (-not (Test-Path -LiteralPath $f)) { continue }
+        $m = [regex]::Match((Get-Content -LiteralPath $f -Raw -Encoding UTF8), 'URL_PADRAO\s*=\s*["'']([^"'']+)["'']')
+        if (-not $m.Success) { continue }
+        $url = $m.Groups[1].Value.Trim().TrimEnd('/')
+        Write-Host ''
+        Write-Host "publicacao.json: endereço do site = $url (vindo de $py, uma vez só)" -ForegroundColor Cyan
+        if (-not $simular) {
+            $o = Get-Content -LiteralPath $arq -Raw -Encoding UTF8 | ConvertFrom-Json
+            $o.servidor_url = $url
+            [IO.File]::WriteAllText($arq, (($o | ConvertTo-Json) + "`n"), (New-Object Text.UTF8Encoding($false)))
+        }
+        return
+    }
+    Write-Warning 'rust/app/publicacao.json está sem servidor_url e não achei servidor_padrao.py: o atualizador do programa fica desativado até você preencher.'
+}
+
 function Invoke-Publicacao([string]$proj, [string]$versao) {
     # git add -A ; git commit -m "<versão>" ; git push origin main  (a tag fica para você, depois do CI verde)
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) { throw 'git não encontrado no PATH.' }
@@ -296,6 +330,9 @@ try {
     # ------------------------------------------------------------ Python vai para legacy/ (antes de copiar)
     Invoke-MigracaoLegacy $Projeto ([bool]$Simular)
 
+    # ------------------------------------------------------------ não sobrescrever o endereço do site que você já preencheu
+    $script:protegerPublicacao = ((Get-ValorJson (Join-Path $Projeto 'rust/app/publicacao.json') 'servidor_url') -ne '')
+
     # ------------------------------------------------------------ copia
     $novos = 0; $alterados = 0; $iguais = 0; $falhas = 0
     $nomesNoZip = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
@@ -323,6 +360,8 @@ try {
             }
         }
     }
+
+    Invoke-PublicacaoJson $Projeto ([bool]$Simular)
 
     # ------------------------------------------------------------ obsoletos
     $obsoletos = [System.Collections.Generic.List[string]]::new()

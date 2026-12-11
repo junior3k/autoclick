@@ -2,6 +2,9 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.42.2
+- Corrigido: a janela escolhida pelo título não era achada quando o texto tinha espaço sobrando no começo ou no fim (ex.: `Roblox `).
+
 ## 0.42.1
 - Novo roteiro de testes das telas (`rust/app/ui/testes/telas.js`): abre todas as páginas, confere que Reproduzir habilita depois de gravar, o editor de eventos, o passo a passo com Voltar, o “Escolher janela…” e a página Jogos. Nada muda no programa.
 

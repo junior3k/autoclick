@@ -291,7 +291,7 @@ pub fn achar_janela(alvo: &str) -> Option<Janela> {
         Alvo::Titulo(_) => None,
     };
     let frente = unsafe { GetForegroundWindow() };
-    let mut b = Busca { alvo: alvo.to_lowercase(), programa, frente: if frente.is_null() { frente } else { raiz(frente) }, console: unsafe { GetConsoleWindow() }, achados: vec![] };
+    let mut b = Busca { alvo: alvo.trim().to_lowercase(), programa, frente: if frente.is_null() { frente } else { raiz(frente) }, console: unsafe { GetConsoleWindow() }, achados: vec![] };
     unsafe { EnumWindows(Some(ao_enumerar), &mut b as *mut Busca as LPARAM) };
     b.achados.into_iter().min().map(|(_, _, h)| h)
 }
@@ -308,7 +308,7 @@ pub fn janela_ativa(alvo: &str) -> bool {
     let h = raiz(h);
     match Alvo::de(alvo) {
         Alvo::Programa(p) => !janela_propria(&titulo_de(h)) && programa_de(h) == nome_do_programa(p),
-        Alvo::Titulo(_) => titulo_de(h).to_lowercase().contains(&alvo.to_lowercase()),
+        Alvo::Titulo(t) => titulo_de(h).to_lowercase().contains(&t.to_lowercase()),
     }
 }
 

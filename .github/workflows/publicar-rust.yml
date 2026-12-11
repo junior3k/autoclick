@@ -1,6 +1,6 @@
 # Publica uma versão do Autoclick (Rust): Release no GitHub + site de download e manifesto de atualização (GitHub Pages).
 #
-#   (CHANGELOG.md com a seção "## 0.42.0")  ->  git tag v0.42.0 && git push origin v0.42.0
+#   (CHANGELOG.md com a seção "## 0.42.1")  ->  git tag v0.42.1 && git push origin v0.42.1
 #
 # A tag precisa ser igual à versão em rust/app/Cargo.toml. O site nunca regride para uma versão mais velha
 # que a que já está no ar.
@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag já publicada (ex.: v0.42.0) para refazer só o site"
+        description: "Tag já publicada (ex.: v0.42.1) para refazer só o site"
         required: true
 permissions:
   contents: write

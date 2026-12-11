@@ -126,3 +126,6 @@ Botões › Mais › "Testar texto (OCR)…" chama `visao_texto(textos)`: captur
 ## 23. Editor de gravação (0.35.0)
 - `core/src/edicao.rs` (porta de `interface/edicao.py`) e comandos `edit_carregar(nome)`, `edit_operar(op, eventos, indices, params)` e `edit_salvar(nome, eventos, cauda)` em `app/src/pag_edit.rs`. A tela (`ui/js/editor_gravacao.js`) guarda a lista e o desfazer/refazer; cada operação manda a lista ao Rust e recebe a nova com as linhas prontas.
 - `op`: ver, apagar, duplicar, espera, ajustar, marcador, cortar_antes, cortar_depois. A espera final (`cauda`) é só um número guardado ao salvar.
+
+## 24. Testes das telas (0.42.1)
+- `ui/testes/telas.js` roda a interface no navegador com o `js/mock.js` (sem o app): `npm i playwright` uma vez e depois `node rust/app/ui/testes/telas.js`. Sobe o próprio servidor local, imprime OK/FALHOU por checagem e sai com código 1 se algo falhar. Rode antes de cada versão.

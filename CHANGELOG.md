@@ -2,6 +2,9 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.42.1
+- Novo roteiro de testes das telas (`rust/app/ui/testes/telas.js`): abre todas as páginas, confere que Reproduzir habilita depois de gravar, o editor de eventos, o passo a passo com Voltar, o “Escolher janela…” e a página Jogos. Nada muda no programa.
+
 ## 0.42.0
 - Funciona com qualquer programa ou jogo, sem o Roblox como padrão: Configurações › “Janela do programa ou jogo” ganhou o botão **Escolher janela…**, que lista as janelas abertas. Dá para reconhecer a janela **pelo programa** (ex.: `chrome.exe`, guardado como `exe:chrome.exe`), que continua achando a janela quando o título muda (navegador, documento), ou **pelo título**, como antes. Pelo programa vale a janela da frente e, se nenhuma estiver, a maior.
 - O jogo padrão agora se chama **Geral** (antes “Roblox (geral)”). As pastas não mudam.

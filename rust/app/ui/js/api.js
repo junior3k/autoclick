@@ -25,6 +25,7 @@ function viaTauri() {
     editCarregar: (nome) => chamar("edit_carregar", { nome }),
     editOperar: (op, eventos, indices, params) => chamar("edit_operar", { op, eventos, indices, params }),
     editSalvar: (nome, eventos, cauda) => chamar("edit_salvar", { nome, eventos, cauda }),
+    janelasListar: () => chamar("janelas_listar"),
     editPasso: (nome, eventos, de, ate, contagem, esconder) => chamar("edit_passo", { nome, eventos, de, ate, contagem, esconder }),
     editVoltar: (nome, eventos, indice, contagem, esconder) => chamar("edit_voltar", { nome, eventos, indice, contagem, esconder }),
     editPassoSoltar: () => chamar("edit_passo_soltar"),

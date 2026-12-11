@@ -8,7 +8,9 @@ use windows_sys::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
 use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
 use windows_sys::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_FILENAME, SND_MEMORY, SND_NODEFAULT};
 use windows_sys::Win32::System::Console::GetConsoleWindow;
-use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+use windows_sys::Win32::Foundation::CloseHandle;
+use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION};
+use autoclick_core::alvo::{nome_do_programa, Alvo};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, MapVirtualKeyW, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT,
     KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_SCANCODE, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN,
@@ -17,7 +19,7 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetAncestor, GetClientRect, GetCursorPos, GetForegroundWindow, GetSystemMetrics,
-    GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow, ShowWindow,
+    GetWindowLongW, GetWindowTextW, GetWindowThreadProcessId, GWL_EXSTYLE, WS_EX_TOOLWINDOW, IsIconic, IsWindowVisible, SetForegroundWindow, ShowWindow,
     WindowFromPoint, GA_ROOT, SM_CXSCREEN, SM_CXVIRTUALSCREEN, SM_CYSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
     SM_YVIRTUALSCREEN, SW_RESTORE,
 };
@@ -218,8 +220,33 @@ pub fn retangulo_janela(janela: Janela) -> Option<Regiao> {
 
 struct Busca {
     alvo: String,
+    programa: Option<String>,
+    frente: HWND,
     console: HWND,
     achados: Vec<(i32, i64, isize)>,
+}
+
+/// Nome do programa (.exe, minúsculas) dono da janela; vazio se o Windows não deixa ler.
+fn programa_de(h: HWND) -> String {
+    unsafe {
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(h, &mut pid);
+        if pid == 0 {
+            return String::new();
+        }
+        let proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if proc.is_null() {
+            return String::new();
+        }
+        let mut buf = [0u16; 1024];
+        let mut n = buf.len() as u32;
+        let ok = QueryFullProcessImageNameW(proc, 0, buf.as_mut_ptr(), &mut n);
+        CloseHandle(proc);
+        if ok == 0 {
+            return String::new();
+        }
+        nome_do_programa(&String::from_utf16_lossy(&buf[..n as usize]))
+    }
 }
 
 unsafe extern "system" fn ao_enumerar(h: HWND, lp: LPARAM) -> i32 {
@@ -227,23 +254,44 @@ unsafe extern "system" fn ao_enumerar(h: HWND, lp: LPARAM) -> i32 {
     if IsWindowVisible(h) == 0 || h == b.console {
         return 1;
     }
-    let t = titulo_de(h).to_lowercase();
-    if t.is_empty() || !t.contains(&b.alvo) {
+    let titulo = titulo_de(h);
+    let t = titulo.to_lowercase();
+    if t.is_empty() {
         return 1;
     }
-    let prio = if t == b.alvo { 0 } else if t.starts_with(&b.alvo) { 1 } else { 2 };
+    let prio = match &b.programa {
+        Some(p) => {
+            // Pelo programa: o título não importa (ele muda); a janela da frente vence, depois a maior.
+            if janela_propria(&titulo) || programa_de(h) != *p {
+                return 1;
+            }
+            if h == b.frente { 0 } else { 1 }
+        }
+        None => {
+            if !t.contains(&b.alvo) {
+                return 1;
+            }
+            if t == b.alvo { 0 } else if t.starts_with(&b.alvo) { 1 } else { 2 }
+        }
+    };
     let area = retangulo_janela(h as Janela).map_or(0, |r| r.2 * r.3);
     b.achados.push((prio, -area, h as isize));
     1
 }
 
-/// Janela visível cujo título contém `titulo` (sem diferenciar maiúsculas). Prefere igual >
-/// começa com > contém, e a maior. Ignora o próprio console.
-pub fn achar_janela(titulo: &str) -> Option<Janela> {
-    if titulo.is_empty() {
+/// Janela visível do alvo escolhido: um título (parte dele, sem diferenciar maiúsculas; prefere igual >
+/// começa com > contém, e a maior) ou um programa (`exe:chrome.exe`; prefere a da frente, depois a maior).
+/// Ignora o próprio console.
+pub fn achar_janela(alvo: &str) -> Option<Janela> {
+    if alvo.trim().is_empty() {
         return None;
     }
-    let mut b = Busca { alvo: titulo.to_lowercase(), console: unsafe { GetConsoleWindow() }, achados: vec![] };
+    let programa = match Alvo::de(alvo) {
+        Alvo::Programa(p) => Some(nome_do_programa(p)),
+        Alvo::Titulo(_) => None,
+    };
+    let frente = unsafe { GetForegroundWindow() };
+    let mut b = Busca { alvo: alvo.to_lowercase(), programa, frente: if frente.is_null() { frente } else { raiz(frente) }, console: unsafe { GetConsoleWindow() }, achados: vec![] };
     unsafe { EnumWindows(Some(ao_enumerar), &mut b as *mut Busca as LPARAM) };
     b.achados.into_iter().min().map(|(_, _, h)| h)
 }
@@ -252,9 +300,51 @@ pub fn rect_da_janela(titulo: &str) -> Option<Regiao> {
     achar_janela(titulo).and_then(retangulo_janela)
 }
 
-pub fn janela_ativa(titulo: &str) -> bool {
+pub fn janela_ativa(alvo: &str) -> bool {
     let h = unsafe { GetForegroundWindow() };
-    !h.is_null() && titulo_de(raiz(h)).to_lowercase().contains(&titulo.to_lowercase())
+    if h.is_null() {
+        return false;
+    }
+    let h = raiz(h);
+    match Alvo::de(alvo) {
+        Alvo::Programa(p) => !janela_propria(&titulo_de(h)) && programa_de(h) == nome_do_programa(p),
+        Alvo::Titulo(_) => titulo_de(h).to_lowercase().contains(&alvo.to_lowercase()),
+    }
+}
+
+/// Uma janela aberta, para a pessoa escolher em "Escolher janela".
+pub struct JanelaAberta {
+    pub titulo: String,
+    pub programa: String,
+    pub ativa: bool,
+}
+
+unsafe extern "system" fn ao_listar(h: HWND, lp: LPARAM) -> i32 {
+    let v = &mut *(lp as *mut (Vec<JanelaAberta>, HWND));
+    if IsWindowVisible(h) == 0 || GetWindowLongW(h, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW != 0 {
+        return 1;
+    }
+    let titulo = titulo_de(h);
+    if titulo.trim().is_empty() || janela_propria(&titulo) || titulo == "Program Manager" {
+        return 1;
+    }
+    let programa = programa_de(h);
+    if programa.is_empty() {
+        return 1;
+    }
+    let ativa = h == v.1;
+    v.0.push(JanelaAberta { titulo, programa, ativa });
+    1
+}
+
+/// Janelas abertas agora (as que a pessoa enxerga na barra de tarefas), a ativa primeiro.
+pub fn listar_janelas() -> Vec<JanelaAberta> {
+    let frente = unsafe { GetForegroundWindow() };
+    let mut dados: (Vec<JanelaAberta>, HWND) = (vec![], if frente.is_null() { frente } else { raiz(frente) });
+    unsafe { EnumWindows(Some(ao_listar), &mut dados as *mut (Vec<JanelaAberta>, HWND) as LPARAM) };
+    let mut v = dados.0;
+    v.sort_by_key(|j| !j.ativa);
+    v
 }
 
 /// Traz a janela para o primeiro plano; `true` se ficou em foco.

@@ -4,6 +4,7 @@
 //! (`rotina.json`, `botoes.json`, `jogo.json`...) e se comporta do mesmo jeito.
 //! Nada toca no mouse, na tela ou na janela: isso fica nos outros crates.
 
+pub mod alvo;
 pub mod atalho;
 pub mod botoes;
 pub mod condicoes;

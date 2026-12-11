@@ -2,6 +2,12 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.42.0
+- Funciona com qualquer programa ou jogo, sem o Roblox como padrão: Configurações › “Janela do programa ou jogo” ganhou o botão **Escolher janela…**, que lista as janelas abertas. Dá para reconhecer a janela **pelo programa** (ex.: `chrome.exe`, guardado como `exe:chrome.exe`), que continua achando a janela quando o título muda (navegador, documento), ou **pelo título**, como antes. Pelo programa vale a janela da frente e, se nenhuma estiver, a maior.
+- O jogo padrão agora se chama **Geral** (antes “Roblox (geral)”). As pastas não mudam.
+- A troca automática de jogo pelos logs do Roblox vem **desligada** por padrão e tudo do Roblox (ids, logs, pistas) ficou no cartão “Roblox (opcional)” da página Jogos. Quem já ligou a opção continua com ela.
+- Textos e ajuda sem exemplos do Roblox; mensagens mostram “programa chrome.exe” quando a janela é reconhecida pelo programa.
+
 ## 0.41.0
 - O site de download e o manifesto de atualização agora são gerados pelo Rust (`xtask montar-site`) no `publicar-rust.yml`, no mesmo fluxo da tag: depois da Release, o workflow publica `ac.cabro.me` (página principal, download, `manifesto.json`, `robots.txt`). O manifesto mantém a entrada antiga do Python e acrescenta a do Rust; o site nunca regride para uma versão mais velha.
 - `publicar-rust.yml` ganhou “Run workflow” para refazer só o site a partir de uma Release existente (aviso/versão mínima em `site/config.json`).

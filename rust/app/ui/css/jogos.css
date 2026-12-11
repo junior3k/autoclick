@@ -32,3 +32,4 @@ dialog.ferr-modal{width:min(94vw,1100px);max-width:94vw;max-height:94vh;overflow
 .ferr-legenda{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 10px;font-size:12px;color:var(--mudo)}
 .ferr-legenda i{display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px}
 .ferr-diag{font-size:13px}.ferr-diag.ok{color:var(--suave)}.ferr-diag.aviso{color:var(--aviso)}.ferr-diag.erro{color:var(--perigo-texto)}
+.jg-roblox>summary{cursor:pointer;margin-bottom:8px}

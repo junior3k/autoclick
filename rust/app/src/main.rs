@@ -8,6 +8,7 @@ mod comandos;
 mod pag_botoes;
 mod pag_edit;
 mod pag_ferr;
+mod pag_janela;
 mod pag_jogos;
 mod pag_visao;
 
@@ -50,6 +51,7 @@ fn main() {
             pag_auto::auto_iniciar,
             pag_auto::auto_previsualizar,
             pag_auto::auto_testar_aviso,
+            pag_janela::janelas_listar,
             pag_edit::edit_carregar,
             pag_edit::edit_operar,
             pag_edit::edit_salvar,

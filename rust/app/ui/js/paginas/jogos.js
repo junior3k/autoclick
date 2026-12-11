@@ -7,7 +7,7 @@ import { confirmar, pedirNome } from "../dialogos.js";
 
 let raiz;
 let abortadaAtual = () => false; // a página já foi trocada: respostas atrasadas não podem redesenhar por cima da página nova
-let dados = { atual: "geral", nome_atual: "", jogos: [], detectar_jogo: true };
+let dados = { atual: "geral", nome_atual: "", jogos: [], detectar_jogo: false };
 let sel = "geral";
 let stats = { linhas: [], top: [] };
 let layout = lembrar("layout") === "completo" ? "completo" : "simples";
@@ -54,19 +54,20 @@ const escolhido = () => dados.jogos.find((j) => j.slug === sel) ?? dados.jogos[0
 
 // ---------------------------------------------------------------- aba Jogos
 function cartaoLista() {
+  const comIds = dados.jogos.some((x) => x.ids.length); // a coluna de ids (Roblox) só aparece para quem usa
   const linhas = dados.jogos.map((j) => h("tr", { class: j.slug === sel ? "on" : "", tabindex: 0, "aria-selected": j.slug === sel,
     onclick: () => { sel = j.slug; desenhar(); },
     onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); sel = j.slug; desenhar(); } } },
     h("td", {}, j.slug === dados.atual ? "▶ " : "", j.nome),
-    h("td", { class: "mudo" }, j.ids.length ? j.ids.join(", ") : "—"),
+    comIds && h("td", { class: "mudo" }, j.ids.length ? j.ids.join(", ") : "—"),
     h("td", { class: "n" }, j.botoes == null ? "—" : j.botoes)));
   const bloq = !parado();
   const j = escolhido();
   return h("section", { class: "cx" },
     h("h3", {}, "Seus jogos"),
-    h("p", { class: "mudo" }, `Jogo em uso: ${dados.nome_atual}. Escolha o jogo: as páginas Gravar, Botões e Automático passam a usar os arquivos dele (pasta jogos/NOME).`),
+    h("p", { class: "mudo" }, `Em uso: ${dados.nome_atual}. “Geral” vale para qualquer programa ou jogo; crie um jogo só quando quiser botões e scripts separados. As páginas Gravar, Botões e Automático usam os arquivos do jogo escolhido (pasta jogos/NOME).`),
     h("div", { class: "jg-tabela" }, h("table", { class: "sessoes" },
-      h("thead", {}, h("tr", {}, h("th", {}, "Jogo"), h("th", {}, "Ids do Roblox"), h("th", { class: "n" }, "Botões"))),
+      h("thead", {}, h("tr", {}, h("th", {}, "Jogo"), comIds && h("th", {}, "Ids (Roblox)"), h("th", { class: "n" }, "Botões"))),
       h("tbody", {}, linhas))),
     h("div", { class: "rod" },
       h("button", { class: "btn pri", type: "button", disabled: bloq || !j || j.slug === dados.atual, onclick: () => fazer(() => api.jogosUsar(j.slug), (r) => { dados = r; dizer(`Jogo em uso: ${r.nome_atual}.`); desenhar(); }) }, "Usar este jogo"),
@@ -78,7 +79,7 @@ function cartaoLista() {
 }
 
 async function novo() {
-  const nome = await pedirNome("Novo jogo", "Nome do jogo (ex.: Blox Fruits):");
+  const nome = await pedirNome("Novo jogo", "Nome do programa ou jogo (ex.: Planilha, Blox Fruits):");
   if (!nome) return;
   fazer(() => api.jogosNovo(nome, null), (r) => { dados = r; sel = r.atual; dizer(`Jogo criado e em uso: ${r.nome_atual}.`); recarregarStats(); });
 }
@@ -94,28 +95,44 @@ async function apagar() {
 function cartaoReconhecer() {
   const j = escolhido();
   const geral = !j || j.geral;
-  const ids = h("input", { class: "campo largo", type: "text", value: geral ? "" : j.ids.join(", "), disabled: geral, placeholder: "123456, 789012", spellcheck: false, "aria-label": "Ids do Roblox" });
   const ass = h("input", { class: "campo largo", type: "text", value: geral ? "" : j.assinatura.join(", "), disabled: geral, placeholder: "logo_do_jogo, menu_inicial", spellcheck: false, "aria-label": "Assinatura visual" });
   const info = h("div", { class: "mudo", role: "status" });
-  const botao = (texto, acao, dica) => h("button", { class: "btn leve", type: "button", title: dica, onclick: async (ev) => {
-    const b = ev.currentTarget; b.disabled = true; info.textContent = "…";
-    try { await acao(info); } catch (e) { info.textContent = erroTexto(e); }
-    b.disabled = false;
-  } }, texto);
-  const liga = h("input", { type: "checkbox", checked: !!dados.detectar_jogo, "aria-label": "Trocar de jogo sozinho",
-    onchange: async (e) => { try { await api.configDefinir("detectar_jogo", e.target.checked); dados.detectar_jogo = e.target.checked; } catch (x) { e.target.checked = !e.target.checked; info.textContent = erroTexto(x); } } });
   return h("section", { class: "cx" },
     h("h3", {}, "Reconhecer o jogo"),
-    h("p", { class: "mudo" }, "Ids: o número que aparece no link do jogo (roblox.com/games/NÚMERO/nome). Assinatura: nomes de PNGs (pasta de botões do jogo) que só existem nesse jogo."),
-    h("label", { class: "jg-liga" }, liga, h("span", {}, "Trocar de jogo sozinho pelos logs do Roblox (experimental)")),
-    h("div", { class: "cp" }, h("label", {}, "Ids (separados por vírgula)"), h("div", { class: "cp-ctl" }, ids)),
+    h("p", { class: "mudo" }, geral ? "O jogo Geral não tem assinatura. Escolha ou crie um jogo para cadastrar." : "Assinatura: nomes de PNGs (pasta de botões do jogo) que só existem nesse jogo. Com ela o app percebe qual jogo está na tela."),
     h("div", { class: "cp" }, h("label", {}, "Assinatura visual (nomes de PNG)"), h("div", { class: "cp-ctl" }, ass)),
     h("div", { class: "rod" },
-      botao("Salvar ids e assinatura", async (i) => { dados = await api.jogosIdsSalvar(j.slug, ids.value, ass.value); i.textContent = "Salvo."; desenhar(); }),
-      botao("Detectar pelos logs", async (i) => { const r = await api.jogosDetectarLogs(); dados = r.lista; i.textContent = r.mensagem; recarregarStats(); }),
-      botao("Detectar pela tela", async (i) => { const r = await api.jogosDetectarTela(); dados = r.lista; i.textContent = r.mensagem; recarregarStats(); })),
+      botaoAcao("Salvar assinatura", info, async (i) => { dados = await api.jogosIdsSalvar(j.slug, j.ids.join(", "), ass.value); i.textContent = "Salvo."; desenhar(); }, geral),
+      botaoAcao("Detectar pela tela", info, async (i) => { const r = await api.jogosDetectarTela(); dados = r.lista; i.textContent = r.mensagem; recarregarStats(); })),
+    info);
+}
+
+function botaoAcao(texto, info, acao, desligado = false, dica) {
+  return h("button", { class: "btn leve", type: "button", title: dica, disabled: desligado, onclick: async (ev) => {
+    const b = ev.currentTarget; b.disabled = true; info.textContent = "…";
+    try { await acao(info); } catch (e) { info.textContent = erroTexto(e); }
+    b.disabled = desligado;
+  } }, texto);
+}
+
+// Tudo que só serve para quem joga Roblox fica aqui, fechado por padrão (e a troca por logs vem desligada).
+function cartaoRoblox() {
+  const j = escolhido();
+  const geral = !j || j.geral;
+  const ids = h("input", { class: "campo largo", type: "text", value: geral ? "" : j.ids.join(", "), disabled: geral, placeholder: "123456, 789012", spellcheck: false, "aria-label": "Ids do Roblox" });
+  const info = h("div", { class: "mudo", role: "status" });
+  const liga = h("input", { type: "checkbox", checked: !!dados.detectar_jogo, "aria-label": "Trocar de jogo sozinho",
+    onchange: async (e) => { try { await api.configDefinir("detectar_jogo", e.target.checked); dados.detectar_jogo = e.target.checked; } catch (x) { e.target.checked = !e.target.checked; info.textContent = erroTexto(x); } } });
+  return h("details", { class: "cx jg-roblox", open: !!dados.detectar_jogo || (!geral && j.ids.length > 0) },
+    h("summary", {}, h("b", {}, "Roblox (opcional)")),
+    h("p", { class: "mudo" }, "Só para quem joga Roblox. Se você não usa Roblox, ignore esta parte. Ids: o número que aparece no link do jogo (roblox.com/games/NÚMERO/nome)."),
+    h("label", { class: "jg-liga" }, liga, h("span", {}, "Trocar de jogo sozinho pelos logs do Roblox (experimental)")),
+    h("div", { class: "cp" }, h("label", {}, "Ids (separados por vírgula)"), h("div", { class: "cp-ctl" }, ids)),
     h("div", { class: "rod" },
-      botao("Cadastrar o jogo detectado…", async (i) => {
+      botaoAcao("Salvar ids", info, async (i) => { dados = await api.jogosIdsSalvar(j.slug, ids.value, j.assinatura.join(", ")); i.textContent = "Salvo."; desenhar(); }, geral),
+      botaoAcao("Detectar pelos logs", info, async (i) => { const r = await api.jogosDetectarLogs(); dados = r.lista; i.textContent = r.mensagem; recarregarStats(); })),
+    h("div", { class: "rod" },
+      botaoAcao("Cadastrar o jogo detectado…", info, async (i) => {
         i.textContent = "Perguntando o nome ao Roblox…";
         const s = await api.jogosNomeSugerido();
         i.textContent = s.nome ? "" : "Não consegui o nome pela internet; digite à mão.";
@@ -123,7 +140,7 @@ function cartaoReconhecer() {
         if (!nome) return;
         dados = await api.jogosNovo(nome, s.ids); sel = dados.atual; i.textContent = `Jogo cadastrado: ${dados.nome_atual}.`; recarregarStats();
       }),
-      botao("Coletar pistas dos logs", async (i) => { const r = await api.jogosPistas(); i.textContent = `Salvei ${r.arquivo} (só as linhas úteis; pode mandar esse arquivo). ${r.resumo}`; }, "Só as linhas úteis dos logs do Roblox, sem dados de login")),
+      botaoAcao("Coletar pistas dos logs", info, async (i) => { const r = await api.jogosPistas(); i.textContent = `Salvei ${r.arquivo} (só as linhas úteis; pode mandar esse arquivo). ${r.resumo}`; }, false, "Só as linhas úteis dos logs do Roblox, sem dados de login")),
     info);
 }
 
@@ -155,7 +172,7 @@ function desenhar() {
     layout === "simples" ? "Layout completo" : "Layout simples");
   raiz.replaceChildren(h("div", { class: "pg jogos" },
     h("div", { class: "auto-topo" }, h("h1", {}, "Jogos"), alternar),
-    h("div", { class: "jg-col" }, cartaoLista(), layout === "completo" ? cartaoReconhecer() : false, cartaoStats()),
+    h("div", { class: "jg-col" }, cartaoLista(), layout === "completo" ? cartaoReconhecer() : false, layout === "completo" ? cartaoRoblox() : false, cartaoStats()),
     caixaMsg));
   pintarMsg();
 }

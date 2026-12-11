@@ -39,11 +39,11 @@ versões que quem já tem o programa aceite.
 
 ## Publicar uma versão
 
-1. Ajuste o código e o `CHANGELOG.md` (a seção `## 0.41.0` vira as notas da Release e do site). A versão está em
+1. Ajuste o código e o `CHANGELOG.md` (a seção `## 0.42.0` vira as notas da Release e do site). A versão está em
    `rust/Cargo.toml`, `rust/app/Cargo.toml`, `rust/win/Cargo.toml`, `rust/app/tauri.conf.json` e `rust/Cargo.lock`.
 2. Atualize o repositório (`.\atualizar.ps1 autoclick-X.zip`), espere o CI ficar verde e crie a tag **igual** à versão:
    ```powershell
-   git tag v0.41.0 ; git push origin v0.41.0
+   git tag v0.42.0 ; git push origin v0.42.0
    ```
 3. O workflow `publicar-rust.yml` (aba Actions, uns 10 minutos) confere a tag, roda os testes, constrói o `.exe`,
    assina, cria a Release (`Autoclick-X-windows.zip`, `.exe`, assinaturas, `manifesto-rust.json`,

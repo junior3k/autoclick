@@ -75,12 +75,12 @@ export function criarMock() {
 
   // Jogos (prévia no navegador): lista na memória.
   const jogosMock = [
-    { slug: "geral", nome: "Roblox (geral)", ids: [], assinatura: [], botoes: null, geral: true, opcoes: 0 },
+    { slug: "geral", nome: "Geral", ids: [], assinatura: [], botoes: null, geral: true, opcoes: 0 },
     { slug: "caramel", nome: "Caramel", ids: ["123456", "789012"], assinatura: ["logo_caramel"], botoes: 12, geral: false, opcoes: 3 },
     { slug: "blox-fruits", nome: "Blox Fruits", ids: [], assinatura: [], botoes: 3, geral: false, opcoes: 0 },
   ];
   let atualMock = "caramel";
-  const listaJogos = () => ({ atual: atualMock, nome_atual: jogosMock.find((j) => j.slug === atualMock).nome, jogos: structuredClone(jogosMock), detectar_jogo: cfg.detectar_jogo !== false });
+  const listaJogos = () => ({ atual: atualMock, nome_atual: jogosMock.find((j) => j.slug === atualMock).nome, jogos: structuredClone(jogosMock), detectar_jogo: cfg.detectar_jogo === true });
   const trocarJogo = (slug) => {
     if (!jogosMock.some((j) => j.slug === slug)) return Promise.reject(new Error("Esse jogo não existe."));
     atualMock = slug; const nome = jogosMock.find((j) => j.slug === slug).nome;
@@ -199,6 +199,10 @@ export function criarMock() {
         ouvPasso.forEach((cb) => cb({ ok: true, motivo: "", de, ate, esperado: esp, cursor: esp ? [esp[0] + 1, esp[1]] : null, janela_ativa: true })); }, 150 + contagem * 0);
       return pronto();
     },
+    janelasListar: () => pronto([
+      { titulo: "Planilha de custos — Google Chrome", programa: "chrome.exe", ativa: true, valor_programa: "exe:chrome.exe" },
+      { titulo: "Sem título - Bloco de Notas", programa: "notepad.exe", ativa: false, valor_programa: "exe:notepad.exe" },
+      { titulo: "Roblox", programa: "robloxplayerbeta.exe", ativa: false, valor_programa: "exe:robloxplayerbeta.exe" }]),
     editVoltar(nome, eventos, indice, contagem, esconder) {
       window.__voltas = (window.__voltas ?? []).concat([[indice, contagem, esconder]]);
       const e = eventos[indice];
@@ -305,7 +309,7 @@ export function criarMock() {
       return trocarJogo(slug);
     },
     jogosApagar(slug) {
-      if (slug === "geral") return Promise.reject(new Error("O Roblox (geral) não pode ser apagado."));
+      if (slug === "geral") return Promise.reject(new Error("O jogo Geral não pode ser apagado."));
       if (slug === atualMock) atualMock = "geral";
       jogosMock.splice(jogosMock.findIndex((j) => j.slug === slug), 1);
       emitir({ tipo: "jogo", nome: jogosMock.find((j) => j.slug === atualMock).nome });
@@ -323,7 +327,7 @@ export function criarMock() {
     jogosPistas: () => pronto({ arquivo: "C:\\Autoclick\\pistas_roblox.txt", resumo: "Ids encontrados: 555555" }),
     jogosEstatisticas: () => pronto({ linhas: [
       { jogo: "caramel", nome: "Caramel", sessoes: 14, segundos: 18240, voltas: 96, acoes: 410, voltas_hora: 18.9, seg_por_volta: 190 },
-      { jogo: "geral", nome: "Roblox (geral)", sessoes: 3, segundos: 900, voltas: 0, acoes: 22, voltas_hora: 0, seg_por_volta: 0 }], top: [["maximo", 210], ["proxima", 120]] }),
+      { jogo: "geral", nome: "Geral", sessoes: 3, segundos: 900, voltas: 0, acoes: 22, voltas_hora: 0, seg_por_volta: 0 }], top: [["maximo", 210], ["proxima", 120]] }),
     jogosExportar: () => pronto("C:\\estatisticas.csv"),
     somOuvir(evento) { console.log("som:", evento); return pronto(null); },
     somArquivo() { return pronto("C:\\Sons\\meu_aviso.wav"); },

@@ -1,9 +1,12 @@
-Autoclick 0.39.3 · 2026-12-10 12:10:35
+Autoclick 0.41.0 · 2026-12-11 01:31:11
 [    0.0s] GET https://ac.cabro.me/manifesto.json
-[    0.0s]   ok: 1480 bytes [proxy automático do Windows]
-[    0.0s] fonte site: ok (nova: false)
-[    0.0s] GET https://api.github.com/repos/junior3k/autoclick/releases
-[    0.1s]   ok: 350978 bytes [proxy automático do Windows]
-[    0.1s] GET https://github.com/junior3k/autoclick/releases/download/v0.39.3/manifesto-rust.json
-[    0.2s]   ok: 1299 bytes [proxy automático do Windows]
+[    0.1s]   ok: 2686 bytes [proxy automático do Windows]
+[    0.1s] fonte site: ok (nova: false)
+[    0.1s] GET https://api.github.com/repos/junior3k/autoclick/releases
+[    0.1s] o GitHub recusou a consulta (limite de consultas por hora desta internet; tente mais tarde ou em outra rede) [proxy automático do Windows]
+[    0.1s] API do GitHub falhou (o GitHub recusou a consulta (limite de consultas por hora desta internet; tente mais tarde ou em outra rede)); tentando a lista pública de Releases
+[    0.1s] GET https://github.com/junior3k/autoclick/releases.atom
+[    0.1s]   ok: 14849 bytes [proxy automático do Windows]
+[    0.1s] GET https://github.com/junior3k/autoclick/releases/download/v0.41.0/manifesto-rust.json
+[    0.2s]   ok: 1265 bytes [proxy automático do Windows]
 [    0.2s] fonte GitHub: ok (nova: false)

@@ -25,7 +25,7 @@ fn lista(e: &Estado) -> Value {
             json!({"slug": j.slug, "nome": j.nome, "ids": j.ids, "assinatura": j.assinatura, "botoes": n, "geral": j.geral(), "opcoes": j.opcoes.len()})
         })
         .collect();
-    json!({"atual": atual, "nome_atual": jogos::nome_de(&atual, &raiz), "jogos": itens, "detectar_jogo": config_gui::booleano(&cfg, "detectar_jogo", true)})
+    json!({"atual": atual, "nome_atual": jogos::nome_de(&atual, &raiz), "jogos": itens, "detectar_jogo": config_gui::booleano(&cfg, "detectar_jogo", false)})
 }
 
 /// Troca o jogo em uso: guarda no arquivo de configuração, aplica as opções do jogo e avisa a tela.
@@ -81,7 +81,7 @@ pub fn jogos_novo(app: AppHandle, e: State<Estado>, nome: String, ids: Option<Ve
 #[tauri::command]
 pub fn jogos_apagar(app: AppHandle, e: State<Estado>, slug: String) -> Result<Value, String> {
     if slug == jogos::GERAL {
-        return Err("O Roblox (geral) não pode ser apagado.".into());
+        return Err("O jogo Geral não pode ser apagado.".into());
     }
     if rodando(&e) {
         return Err("Pare a função atual antes de apagar um jogo.".into());
@@ -110,7 +110,7 @@ pub fn jogos_opcoes_salvar(app: AppHandle, e: State<Estado>) -> Result<(), Strin
 #[tauri::command]
 pub fn jogos_ids_salvar(e: State<Estado>, slug: String, ids: String, assinatura: String) -> Result<Value, String> {
     if slug == jogos::GERAL {
-        return Err("O Roblox (geral) não tem ids nem assinatura.".into());
+        return Err("O jogo Geral não tem ids nem assinatura.".into());
     }
     let raiz = e.raiz();
     let mut j = jogos::ler(&slug, &raiz).ok_or("Jogo não encontrado.")?;
@@ -290,7 +290,7 @@ pub fn vigiar(app: AppHandle) {
         loop {
             std::thread::sleep(std::time::Duration::from_secs(10));
             let e = app.state::<Estado>();
-            if !config_gui::booleano(&config_gui::ler(&e.config_json()), "detectar_jogo", true) || rodando(&e) {
+            if !config_gui::booleano(&config_gui::ler(&e.config_json()), "detectar_jogo", false) || rodando(&e) {
                 continue;
             }
             let (slug, id, ids) = olhar_logs(&e);

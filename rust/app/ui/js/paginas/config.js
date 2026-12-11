@@ -64,6 +64,56 @@ function linha(titulo, ajuda, controle, erroEl) {
     h("div", { class: "dica" }, ajuda, erroEl));
 }
 
+// "Janela do programa ou jogo": texto livre (parte do título, ou exe:programa.exe) + botão que lista as janelas abertas.
+function campoJanela(atual) {
+  const erro = h("div", { class: "erro-campo" });
+  const eh_exe = (v) => /^\s*exe:/i.test(v);
+  const dica = h("div", { class: "mudo" });
+  const mostrar = (v) => { dica.textContent = eh_exe(v) ? `Reconhecendo pelo programa ${v.replace(/^\s*exe:/i, "").trim()} (o título pode mudar).` : v ? "Reconhecendo pelo título." : "Vazio: ao gravar, o app usa a janela do seu primeiro clique."; };
+  const campo = h("input", { class: "campo largo", type: "text", value: atual, placeholder: "Bloco de Notas, Chrome, o nome do jogo…", "aria-label": "Janela do programa ou jogo", spellcheck: false,
+    onchange: async (e) => { if (!(await gravar("janela", e.target.value.trim(), erro))) e.target.value = atual; else { atual = e.target.value.trim(); mostrar(atual); } } });
+  mostrar(atual);
+  const escolher = h("button", { class: "btn pri", type: "button", onclick: async () => {
+    const v = await escolherJanela(atual);
+    if (v === null) return;
+    if (await gravar("janela", v, erro)) { atual = v; campo.value = v; mostrar(v); }
+  } }, "Escolher janela…");
+  return linha("Janela do programa ou jogo", "Parte do título basta (ex.: Bloco de Notas, Chrome, o nome do jogo). Gravar e reproduzir só mexem nessa janela.",
+    h("div", { class: "janela-campo" }, campo, escolher), h("div", {}, dica, erro));
+}
+
+/** Janela com as janelas abertas agora. Devolve o texto para guardar em `janela`, ou null se cancelou. */
+function escolherJanela(atual) {
+  return new Promise((resolver) => {
+    const d = h("dialog", { class: "esc-janela", "aria-label": "Escolher a janela" });
+    let lista = [], sel = -1, modo = "programa";
+    const corpo = h("div", {});
+    const fim = (v) => { d.close(); d.remove(); resolver(v); };
+    const desenharLista = () => {
+      const j = lista[sel];
+      corpo.replaceChildren(
+        lista.length ? h("div", { class: "esc-lista", role: "listbox" }, lista.map((x, i) => h("button", { type: "button", role: "option", "aria-selected": i === sel, class: "esc-item" + (i === sel ? " on" : ""),
+          onclick: () => { sel = i; desenharLista(); }, ondblclick: () => { sel = i; confirmar(); } },
+          h("b", {}, x.programa), h("span", {}, x.titulo), x.ativa ? h("em", {}, "ativa") : null))) : h("p", { class: "mudo" }, "Nenhuma janela encontrada. Abra o programa e tente de novo."),
+        h("div", { class: "ajuda" }, h("b", {}, "Como reconhecer a janela")),
+        h("div", { class: "seg", role: "radiogroup" },
+          h("button", { type: "button", class: modo === "programa" ? "on" : "", role: "radio", "aria-checked": modo === "programa", disabled: !j, onclick: () => { modo = "programa"; desenharLista(); } }, j ? `Pelo programa (${j.programa})` : "Pelo programa"),
+          h("button", { type: "button", class: modo === "titulo" ? "on" : "", role: "radio", "aria-checked": modo === "titulo", disabled: !j, onclick: () => { modo = "titulo"; desenharLista(); } }, "Pelo título")),
+        h("p", { class: "mudo esc-dica" }, modo === "programa" ? "Acha a janela mesmo se o título mudar (navegador, documento, aba). Se houver várias do mesmo programa, vale a que está na frente." : "Usa o título que aparece agora; se ele mudar, a janela deixa de ser achada."),
+        h("div", { class: "fim" }, h("button", { class: "btn", type: "button", onclick: () => fim(null) }, "Cancelar"),
+          h("button", { class: "btn pri", type: "button", disabled: !j, onclick: confirmar }, "Usar esta janela")));
+    };
+    const confirmar = () => { const j = lista[sel]; if (j) fim(modo === "programa" ? j.valor_programa : j.titulo); };
+    d.append(h("h2", {}, "Escolher a janela"), h("p", {}, "Mostra as janelas abertas agora. Clique na do programa ou jogo e confirme."), corpo);
+    d.addEventListener("cancel", (e) => { e.preventDefault(); fim(null); });
+    document.body.appendChild(d);
+    d.showModal();
+    corpo.replaceChildren(h("p", { class: "mudo" }, "Procurando janelas…"));
+    api.janelasListar().then((l) => { lista = l; sel = Math.max(0, l.findIndex((x) => atual && (x.valor_programa === atual.trim().toLowerCase() || x.titulo === atual))); if (!l.length) sel = -1; desenharLista(); })
+      .catch((e) => corpo.replaceChildren(h("p", { class: "mudo" }, String(e?.message ?? e)), h("div", { class: "fim" }, h("button", { class: "btn", type: "button", onclick: () => fim(null) }, "Fechar"))));
+  });
+}
+
 function opcao(titulo, ajuda, chave, valores, atual) {
   const erro = h("div", { class: "erro-campo" });
   return linha(titulo, ajuda,
@@ -240,7 +290,7 @@ function conteudo(c) {
   const A = {
     geral: [
       grupo("Jogo", "", 
-        texto("Janela do jogo", "Parte do título basta (ex.: Roblox). Gravar e reproduzir só mexem nessa janela.", "janela", typeof c.janela === "string" ? c.janela : "", "Roblox"),
+        campoJanela(typeof c.janela === "string" ? c.janela : ""),
         interruptor("Conferir a janela antes de clicar", "Traz a janela do jogo para a frente e só clica se ela estiver ativa. Recomendado.", "checar_janela", bo("checar_janela", true))),
       grupo("Janela", "",
         interruptor("Ícone na bandeja", "Mostra um ícone perto do relógio (cinza parado, verde reproduzindo, amarelo pausado, vermelho gravando) com menu rápido. Com ele ligado, fechar a janela (X) só a esconde; use Sair no menu do ícone para encerrar.", "icone_bandeja", bo("icone_bandeja", true))),

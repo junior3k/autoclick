@@ -1,5 +1,5 @@
 //! Jogos: cada jogo tem sua pasta `jogos/<slug>/` com `jogo.json`, botões e regras próprios.
-//! O "Roblox (geral)" vale para qualquer jogo. Só lógica de arquivos e texto (sem rede).
+//! O jogo "Geral" vale para qualquer programa ou jogo. Só lógica de arquivos e texto (sem rede).
 
 use crate::py::{arredondar, arredondar_1, como_f64, como_i64, ler_json, repr_float, texto, gravar_json};
 use regex::Regex;
@@ -13,7 +13,7 @@ use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
 
 pub const RAIZ: &str = "jogos";
 pub const GERAL: &str = "geral";
-pub const NOME_GERAL: &str = "Roblox (geral)";
+pub const NOME_GERAL: &str = "Geral";
 pub const ARQ_JOGO: &str = "jogo.json";
 
 /// Opções que cada jogo pode guardar (campos da janela de configurações).

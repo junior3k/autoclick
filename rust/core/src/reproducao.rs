@@ -172,7 +172,8 @@ impl Jogador<'_> {
             }
             if !avisou {
                 self.m.log(&format!(
-                    "  A janela '{titulo}' não está ativa; aguardando ({} ou mouse no canto para parar)...",
+                    "  A janela {} não está ativa; aguardando ({} ou mouse no canto para parar)...",
+                    crate::alvo::rotulo(titulo),
                     self.op.nome_parar
                 ));
                 avisou = true;
@@ -182,7 +183,7 @@ impl Jogador<'_> {
             }
             let espera_max = self.op.espera_janela;
             if espera_max != 0.0 && self.m.agora() - inicio > espera_max {
-                self.m.log(&format!("  A janela '{titulo}' não ficou ativa em {}s; parando.", fmt_g(espera_max)));
+                self.m.log(&format!("  A janela {} não ficou ativa em {}s; parando.", crate::alvo::rotulo(titulo), fmt_g(espera_max)));
                 return None;
             }
             self.m.dormir(0.3);
@@ -440,7 +441,7 @@ pub fn reproduzir(dados: &Map<String, Value>, op: &Opcoes, mundo: &mut dyn Mundo
     });
     match (&titulo, op.checar_janela) {
         (None, true) => mundo.log("Aviso: a gravação não tem janela; não dá para conferir se o jogo está ativo (use --janela \"Título\")."),
-        (Some(t), true) => mundo.log(&format!("Só age com a janela '{t}' ativa (--sem-checar-janela desliga).")),
+        (Some(t), true) => mundo.log(&format!("Só age com a janela {} ativa (--sem-checar-janela desliga).", crate::alvo::rotulo(t))),
         _ => {}
     }
     for aviso in mundo.conferir_resolucao(dados, titulo.as_deref()) {

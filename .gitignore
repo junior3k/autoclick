@@ -1,24 +1,20 @@
-# Python
-__pycache__/
-*.py[oc]
-*.egg-info
-wheels/
-.venv/
-
 # Build e dados gerados pelo programa
 build/
 dist/
 _release/
+_release_rust/
+_atualizacao/
 logs/
 historico/
 erros/
 backup/
-_atualizacao/
 autoclick_instalacao.txt
+diagnostico.txt
 
 # Dados de uso (só da sua máquina; tire daqui o que quiser versionar)
 /autoclick_gui.json
 config/autoclick_gui.json
+config/atualizacao.log
 /jogos/
 /botoes/
 /botoes.json
@@ -29,20 +25,18 @@ config/autoclick_gui.json
 /previa_viva.png
 
 # Compilação (Rust/Tauri)
-/rust/target/
+/target/
 **/target/
-/rust/app/gen/schemas/
+/crates/desktop/gen/
 *.pdb
 *.rlib
 *.rmeta
 *.exe
 *.antigo
 
-# Python
-*.pyc
-.pytest_cache/
-
-# Gerados por testes e publicação
-/_release/
-/_release_rust/
-/_atualizacao/
+# Frontend (Svelte/Vite/Playwright)
+/ui/node_modules/
+/ui/dist/
+/ui/.svelte-kit/
+/ui/test-results/
+/ui/playwright-report/

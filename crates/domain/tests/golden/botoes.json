@@ -1,0 +1,1074 @@
+{
+ "regras": [
+  {
+   "original": {},
+   "campos": {
+    "acao": "clicar",
+    "auto_detect": "padrão",
+    "vezes": "0",
+    "intervalo": "",
+    "off_x": "0",
+    "off_y": "0",
+    "reiniciar_loop": "0",
+    "escolha": "",
+    "grupo": "",
+    "requer": "",
+    "ignorar_se": "",
+    "etapa": "",
+    "confirmar_cinza": "0",
+    "queda": "0.5",
+    "tentativas": "3",
+    "espera_conf": "0.7",
+    "ao_ver": "avisar",
+    "reconectar_com": "",
+    "dest_tipo": "nenhum",
+    "dest_x": "",
+    "dest_y": "",
+    "dest_fx": "",
+    "dest_fy": "",
+    "dest_ancora": "",
+    "dest_dx": "0",
+    "dest_dy": "0"
+   },
+   "regra": {
+    "acao": "clicar"
+   },
+   "erros": []
+  },
+  {
+   "original": {
+    "acao": "clicar",
+    "auto_detect": true
+   },
+   "campos": {
+    "acao": "clicar",
+    "auto_detect": "sim",
+    "vezes": "0",
+    "intervalo": "",
+    "off_x": "0",
+    "off_y": "0",
+    "reiniciar_loop": "0",
+    "escolha": "",
+    "grupo": "",
+    "requer": "",
+    "ignorar_se": "",
+    "etapa": "",
+    "confirmar_cinza": "0",
+    "queda": "0.5",
+    "tentativas": "3",
+    "espera_conf": "0.7",
+    "ao_ver": "avisar",
+    "reconectar_com": "",
+    "dest_tipo": "nenhum",
+    "dest_x": "",
+    "dest_y": "",
+    "dest_fx": "",
+    "dest_fy": "",
+    "dest_ancora": "",
+    "dest_dx": "0",
+    "dest_dy": "0"
+   },
+   "regra": {
+    "acao": "clicar",
+    "auto_detect": true
+   },
+   "erros": []
+  },
+  {
+   "original": {
+    "acao": "clicar",
+    "auto_detect": false,
+    "intervalo": 2,
+    "reiniciar_loop": true,
+    "vezes": 3
+   },
+   "campos": {
+    "acao": "clicar",
+    "auto_detect": "não",
+    "vezes": "3",
+    "intervalo": "2",
+    "off_x": "0",
+    "off_y": "0",
+    "reiniciar_loop": "1",
+    "escolha": "",
+    "grupo": "",
+    "requer": "",
+    "ignorar_se": "",
+    "etapa": "",
+    "confirmar_cinza": "0",
+    "queda": "0.5",
+    "tentativas": "3",
+    "espera_conf": "0.7",
+    "ao_ver": "avisar",
+    "reconectar_com": "",
+    "dest_tipo": "nenhum",
+    "dest_x": "",
+    "dest_y": "",
+    "dest_fx": "",
+    "dest_fy": "",
+    "dest_ancora": "",
+    "dest_dx": "0",
+    "dest_dy": "0"
+   },
+   "regra": {
+    "acao": "clicar",
+    "auto_detect": false,
+    "vezes": 3,
+    "intervalo": 2.0,
+    "reiniciar_loop": true
+   },
+   "erros": []
+  },
+  {
+   "original": {
+    "acao": "arrastar",
+    "vezes": 1,
+    "destino": {
+     "ancora": "mapa_ref",
+     "offset": [
+      320,
+      -140
+     ]
+    }
+   },
+   "campos": {
+    "acao": "arrastar",
+    "auto_detect": "padrão",
+    "vezes": "1",
+    "intervalo": "",
+    "off_x": "0",
+    "off_y": "0",
+    "reiniciar_loop": "0",
+    "escolha": "",
+    "grupo": "",
+    "requer": "",
+    "ignorar_se": "",
+    "etapa": "",
+    "confirmar_cinza": "1",
+    "queda": "0.5",
+    "tentativas": "3",
+    "espera_conf": "0.7",
+    "ao_ver": "avisar",
+    "reconectar_com": "",
+    "dest_tipo": "ancora",
+    "dest_x": "",
+    "dest_y": "",
+    "dest_fx": "",
+    "dest_fy": "",
+    "dest_ancora": "mapa_ref",
+    "dest_dx": "320",
+    "dest_dy": "-140"
+   },
+   "regra": {
+    "acao": "arrastar",
+    "destino": {
+     "ancora": "mapa_ref",
+     "offset": [
+      320,
+      -140
+     ]
+    }
+   },
+   "erros": []
+  },
+  {
+   "original": {
+    "acao": "arrastar",
+    "destino": [
+     10,
+     20
+    ],
+    "confirmar_cinza": false,
+    "queda_saturacao": 0.4,
+    "tentativas": 5,
+    "espera_confirmacao": 1.5,
+    "extra": "fica"
+   },
+   "campos": {
+    "acao": "arrastar",
+    "auto_detect": "padrão",
+    "vezes": "1",
+    "intervalo": "",
+    "off_x": "0",
+    "off_y": "0",
+    "reiniciar_loop": "0",
+    "escolha": "",
+    "grupo": "",
+    "requer": "",
+    "ignorar_se": "",
+    "etapa": "",
+    "confirmar_cinza": "0",
+    "queda": "0.4",
+    "tentativas": "5",
+    "espera_conf": "1.5",
+    "ao_ver": "avisar",
+    "reconectar_com": "",
+    "dest_tipo": "fixo",
+    "dest_x": "10",
+    "dest_y": "20",
+    "dest_fx": "",
+    "dest_fy": "",
+    "dest_ancora": "",
+    "dest_dx": "0",
+    "dest_dy": "0"
+   },
+   "regra": {
+    "extra": "fica",
+    "acao": "arrastar",
+    "confirmar_cinza": false,
+    "queda_saturacao": 0.4,
+    "tentativas": 5,
+    "espera_confirmacao": 1.5,
+    "destino": [
+     10,
+     20
+    ]
+   },
+   "erros": []
+  },
+  {
+   "original": {
+    "acao": "arrastar",
+    "destino": {
+     "janela": [
+      0.5,
+      0.25
+     ]
+    }
+   },
+   "campos": {
+    "acao": "arrastar",
+    "auto_detect": "padrão",
+    "vezes": "1",
+    "intervalo": "",
+    "off_x": "0",
+    "off_y": "0",
+    "reiniciar_loop": "0",
+    "escolha": "",
+    "grupo": "",
+    "requer": "",
+    "ignorar_se": "",
+    "etapa": "",
+    "confirmar_cinza": "1",
+    "queda": "0.5",
+    "tentativas": "3",
+    "espera_conf": "0.7",
+    "ao_ver": "avisar",
+    "reconectar_com": "",
+    "dest_tipo": "janela",
+    "dest_x": "",
+    "dest_y": "",
+    "dest_fx": "0.5",
+    "dest_fy": "0.25",
+    "dest_ancora": "",
+    "dest_dx": "0",
+    "dest_dy": "0"
+   },
+   "regra": {
+    "acao": "arrastar",
+    "destino": {
+     "janela": [
+      0.5,
+      0.25
+     ]
+    }
+   },
+   "erros": []
+  },
+  {
+   "original": {
+    "acao": "erro",
+    "ao_ver": "reconectar",
+    "reconectar_com": "ok"
+   },
+   "campos": {
+    "acao": "erro",
+    "auto_detect": "padrão",
+    "vezes": "0",
+    "intervalo": "",
+    "off_x": "0",
+    "off_y": "0",
+    "reiniciar_loop": "0",
+    "escolha": "",
+    "grupo": "",
+    "requer": "",
+    "ignorar_se": "",
+    "etapa": "",
+    "confirmar_cinza": "0",
+    "queda": "0.5",
+    "tentativas": "3",
+    "espera_conf": "0.7",
+    "ao_ver": "reconectar",
+    "reconectar_com": "ok",
+    "dest_tipo": "nenhum",
+    "dest_x": "",
+    "dest_y": "",
+    "dest_fx": "",
+    "dest_fy": "",
+    "dest_ancora": "",
+    "dest_dx": "0",
+    "dest_dy": "0"
+   },
+   "regra": {
+    "acao": "erro",
+    "ao_ver": "reconectar",
+    "reconectar_com": "ok"
+   },
+   "erros": []
+  },
+  {
+   "original": {
+    "acao": "marcador",
+    "requer": [
+     "a",
+     "b"
+    ],
+    "ignorar_se": "c",
+    "etapa": "fase1",
+    "escolha": "aleatorio",
+    "grupo": "g",
+    "offset": [
+     3,
+     -4
+    ]
+   },
+   "campos": {
+    "acao": "marcador",
+    "auto_detect": "padrão",
+    "vezes": "0",
+    "intervalo": "",
+    "off_x": "3",
+    "off_y": "-4",
+    "reiniciar_loop": "0",
+    "escolha": "aleatorio",
+    "grupo": "g",
+    "requer": "a, b",
+    "ignorar_se": "c",
+    "etapa": "fase1",
+    "confirmar_cinza": "0",
+    "queda": "0.5",
+    "tentativas": "3",
+    "espera_conf": "0.7",
+    "ao_ver": "avisar",
+    "reconectar_com": "",
+    "dest_tipo": "nenhum",
+    "dest_x": "",
+    "dest_y": "",
+    "dest_fx": "",
+    "dest_fy": "",
+    "dest_ancora": "",
+    "dest_dx": "0",
+    "dest_dy": "0"
+   },
+   "regra": {
+    "acao": "marcador",
+    "offset": [
+     3,
+     -4
+    ],
+    "escolha": "aleatorio",
+    "grupo": "g",
+    "requer": [
+     "a",
+     "b"
+    ],
+    "ignorar_se": [
+     "c"
+    ],
+    "etapa": "fase1"
+   },
+   "erros": []
+  },
+  {
+   "original": {
+    "acao": "inicio",
+    "intervalo": 0.25,
+    "_nota": 1
+   },
+   "campos": {
+    "acao": "inicio",
+    "auto_detect": "padrão",
+    "vezes": "0",
+    "intervalo": "0.25",
+    "off_x": "0",
+    "off_y": "0",
+    "reiniciar_loop": "0",
+    "escolha": "",
+    "grupo": "",
+    "requer": "",
+    "ignorar_se": "",
+    "etapa": "",
+    "confirmar_cinza": "0",
+    "queda": "0.5",
+    "tentativas": "3",
+    "espera_conf": "0.7",
+    "ao_ver": "avisar",
+    "reconectar_com": "",
+    "dest_tipo": "nenhum",
+    "dest_x": "",
+    "dest_y": "",
+    "dest_fx": "",
+    "dest_fy": "",
+    "dest_ancora": "",
+    "dest_dx": "0",
+    "dest_dy": "0"
+   },
+   "regra": {
+    "_nota": 1,
+    "acao": "inicio",
+    "intervalo": 0.25
+   },
+   "erros": []
+  }
+ ],
+ "campos": [
+  {
+   "campos": {
+    "acao": "clicar",
+    "auto_detect": "sim",
+    "vezes": "0",
+    "intervalo": "1,5",
+    "off_x": "10",
+    "off_y": "-2",
+    "reiniciar_loop": "0",
+    "escolha": "",
+    "grupo": "",
+    "requer": "a; b, c",
+    "ignorar_se": "",
+    "etapa": "",
+    "confirmar_cinza": "0",
+    "queda": "0.5",
+    "tentativas": "3",
+    "espera_conf": "0.7",
+    "ao_ver": "avisar",
+    "reconectar_com": "",
+    "dest_tipo": "nenhum",
+    "dest_x": "",
+    "dest_y": "",
+    "dest_fx": "",
+    "dest_fy": "",
+    "dest_ancora": "",
+    "dest_dx": "0",
+    "dest_dy": "0"
+   },
+   "regra": {
+    "extra": 1,
+    "acao": "clicar",
+    "auto_detect": true,
+    "intervalo": 1.5,
+    "offset": [
+     10,
+     -2
+    ],
+    "requer": [
+     "a",
+     "b",
+     "c"
+    ]
+   },
+   "erros": []
+  },
+  {
+   "campos": {
+    "acao": "clicar",
+    "auto_detect": "padrão",
+    "vezes": "abc",
+    "intervalo": "",
+    "off_x": "0",
+    "off_y": "0",
+    "reiniciar_loop": "0",
+    "escolha": "",
+    "grupo": "",
+    "requer": "",
+    "ignorar_se": "",
+    "etapa": "",
+    "confirmar_cinza": "0",
+    "queda": "0.5",
+    "tentativas": "3",
+    "espera_conf": "0.7",
+    "ao_ver": "avisar",
+    "reconectar_com": "",
+    "dest_tipo": "nenhum",
+    "dest_x": "",
+    "dest_y": "",
+    "dest_fx": "",
+    "dest_fy": "",
+    "dest_ancora": "",
+    "dest_dx": "0",
+    "dest_dy": "0"
+   },
+   "regra": {
+    "extra": 1,
+    "acao": "clicar"
+   },
+   "erros": [
+    "“vezes” deve ser um número inteiro."
+   ]
+  },
+  {
+   "campos": {
+    "acao": "clicar",
+    "auto_detect": "padrão",
+    "vezes": "-1",
+    "intervalo": "",
+    "off_x": "0",
+    "off_y": "0",
+    "reiniciar_loop": "0",
+    "escolha": "",
+    "grupo": "",
+    "requer": "",
+    "ignorar_se": "",
+    "etapa": "",
+    "confirmar_cinza": "0",
+    "queda": "0.5",
+    "tentativas": "3",
+    "espera_conf": "0.7",
+    "ao_ver": "avisar",
+    "reconectar_com": "",
+    "dest_tipo": "nenhum",
+    "dest_x": "",
+    "dest_y": "",
+    "dest_fx": "",
+    "dest_fy": "",
+    "dest_ancora": "",
+    "dest_dx": "0",
+    "dest_dy": "0"
+   },
+   "regra": {
+    "extra": 1,
+    "acao": "clicar",
+    "vezes": -1
+   },
+   "erros": [
+    "“vezes” deve ser pelo menos 0."
+   ]
+  },
+  {
+   "campos": {
+    "acao": "clicar",
+    "auto_detect": "padrão",
+    "vezes": "0",
+    "intervalo": "-3",
+    "off_x": "0",
+    "off_y": "0",
+    "reiniciar_loop": "0",
+    "escolha": "",
+    "grupo": "",
+    "requer": "",
+    "ignorar_se": "",
+    "etapa": "",
+    "confirmar_cinza": "0",
+    "queda": "0.5",
+    "tentativas": "3",
+    "espera_conf": "0.7",
+    "ao_ver": "avisar",
+    "reconectar_com": "",
+    "dest_tipo": "nenhum",
+    "dest_x": "",
+    "dest_y": "",
+    "dest_fx": "",
+    "dest_fy": "",
+    "dest_ancora": "",
+    "dest_dx": "0",
+    "dest_dy": "0"
+   },
+   "regra": {
+    "extra": 1,
+    "acao": "clicar",
+    "intervalo": -3.0
+   },
+   "erros": [
+    "“intervalo” não pode ser negativo."
+   ]
+  },
+  {
+   "campos": {
+    "acao": "arrastar",
+    "auto_detect": "padrão",
+    "vezes": "0",
+    "intervalo": "",
+    "off_x": "0",
+    "off_y": "0",
+    "reiniciar_loop": "0",
+    "escolha": "",
+    "grupo": "",
+    "requer": "",
+    "ignorar_se": "",
+    "etapa": "",
+    "confirmar_cinza": "0",
+    "queda": "0.5",
+    "tentativas": "3",
+    "espera_conf": "0.7",
+    "ao_ver": "avisar",
+    "reconectar_com": "",
+    "dest_tipo": "nenhum",
+    "dest_x": "",
+    "dest_y": "",
+    "dest_fx": "",
+    "dest_fy": "",
+    "dest_ancora": "",
+    "dest_dx": "0",
+    "dest_dy": "0"
+   },
+   "regra": {
+    "extra": 1,
+    "acao": "arrastar",
+    "vezes": 0,
+    "confirmar_cinza": false
+   },
+   "erros": [
+    "“arrastar” precisa de um destino (fixo, fração da janela ou âncora)."
+   ]
+  },
+  {
+   "campos": {
+    "acao": "arrastar",
+    "auto_detect": "padrão",
+    "vezes": "0",
+    "intervalo": "",
+    "off_x": "0",
+    "off_y": "0",
+    "reiniciar_loop": "0",
+    "escolha": "",
+    "grupo": "",
+    "requer": "",
+    "ignorar_se": "",
+    "etapa": "",
+    "confirmar_cinza": "1",
+    "queda": "0.5",
+    "tentativas": "3",
+    "espera_conf": "0.7",
+    "ao_ver": "avisar",
+    "reconectar_com": "",
+    "dest_tipo": "fixo",
+    "dest_x": "100",
+    "dest_y": "200",
+    "dest_fx": "",
+    "dest_fy": "",
+    "dest_ancora": "",
+    "dest_dx": "0",
+    "dest_dy": "0"
+   },
+   "regra": {
+    "extra": 1,
+    "acao": "arrastar",
+    "vezes": 0,
+    "destino": [
+     100,
+     200
+    ]
+   },
+   "erros": []
+  },
+  {
+   "campos": {
+    "acao": "arrastar",
+    "auto_detect": "padrão",
+    "vezes": "0",
+    "intervalo": "",
+    "off_x": "0",
+    "off_y": "0",
+    "reiniciar_loop": "0",
+    "escolha": "",
+    "grupo": "",
+    "requer": "",
+    "ignorar_se": "",
+    "etapa": "",
+    "confirmar_cinza": "0",
+    "queda": "2",
+    "tentativas": "0",
+    "espera_conf": "0.7",
+    "ao_ver": "avisar",
+    "reconectar_com": "",
+    "dest_tipo": "fixo",
+    "dest_x": "",
+    "dest_y": "x",
+    "dest_fx": "",
+    "dest_fy": "",
+    "dest_ancora": "",
+    "dest_dx": "0",
+    "dest_dy": "0"
+   },
+   "regra": {
+    "extra": 1,
+    "acao": "arrastar",
+    "vezes": 0,
+    "confirmar_cinza": false,
+    "tentativas": 0,
+    "destino": [
+     0,
+     0
+    ]
+   },
+   "erros": [
+    "“queda de saturação” deve estar entre 0 e 1.",
+    "“tentativas” deve ser pelo menos 1.",
+    "“destino Y” deve ser um número inteiro."
+   ]
+  },
+  {
+   "campos": {
+    "acao": "arrastar",
+    "auto_detect": "padrão",
+    "vezes": "0",
+    "intervalo": "",
+    "off_x": "0",
+    "off_y": "0",
+    "reiniciar_loop": "0",
+    "escolha": "",
+    "grupo": "",
+    "requer": "",
+    "ignorar_se": "",
+    "etapa": "",
+    "confirmar_cinza": "0",
+    "queda": "0.3",
+    "tentativas": "3",
+    "espera_conf": "0.7",
+    "ao_ver": "avisar",
+    "reconectar_com": "",
+    "dest_tipo": "janela",
+    "dest_x": "",
+    "dest_y": "",
+    "dest_fx": "1.5",
+    "dest_fy": "0.5",
+    "dest_ancora": "",
+    "dest_dx": "0",
+    "dest_dy": "0"
+   },
+   "regra": {
+    "extra": 1,
+    "acao": "arrastar",
+    "vezes": 0,
+    "confirmar_cinza": false,
+    "queda_saturacao": 0.3,
+    "destino": {
+     "janela": [
+      1.5,
+      0.5
+     ]
+    }
+   },
+   "erros": [
+    "A fração do destino deve estar entre 0 e 1 (0.5 = meio da janela)."
+   ]
+  },
+  {
+   "campos": {
+    "acao": "arrastar",
+    "auto_detect": "padrão",
+    "vezes": "0",
+    "intervalo": "",
+    "off_x": "0",
+    "off_y": "0",
+    "reiniciar_loop": "0",
+    "escolha": "",
+    "grupo": "",
+    "requer": "",
+    "ignorar_se": "",
+    "etapa": "",
+    "confirmar_cinza": "0",
+    "queda": "0.5",
+    "tentativas": "3",
+    "espera_conf": "0.7",
+    "ao_ver": "avisar",
+    "reconectar_com": "",
+    "dest_tipo": "ancora",
+    "dest_x": "",
+    "dest_y": "",
+    "dest_fx": "",
+    "dest_fy": "",
+    "dest_ancora": " ",
+    "dest_dx": "1",
+    "dest_dy": "z"
+   },
+   "regra": {
+    "extra": 1,
+    "acao": "arrastar",
+    "vezes": 0,
+    "confirmar_cinza": false,
+    "destino": {
+     "ancora": "",
+     "offset": [
+      1,
+      0
+     ]
+    }
+   },
+   "erros": [
+    "Escolha a imagem âncora do destino.",
+    "“deslocamento Y da âncora” deve ser um número inteiro."
+   ]
+  },
+  {
+   "campos": {
+    "acao": "arrastar",
+    "auto_detect": "padrão",
+    "vezes": "0",
+    "intervalo": "",
+    "off_x": "0",
+    "off_y": "0",
+    "reiniciar_loop": "0",
+    "escolha": "",
+    "grupo": "",
+    "requer": "",
+    "ignorar_se": "",
+    "etapa": "",
+    "confirmar_cinza": "0",
+    "queda": "0.5",
+    "tentativas": "3",
+    "espera_conf": "2",
+    "ao_ver": "avisar",
+    "reconectar_com": "",
+    "dest_tipo": "ancora",
+    "dest_x": "",
+    "dest_y": "",
+    "dest_fx": "",
+    "dest_fy": "",
+    "dest_ancora": " mapa ",
+    "dest_dx": "5",
+    "dest_dy": "6"
+   },
+   "regra": {
+    "extra": 1,
+    "acao": "arrastar",
+    "vezes": 0,
+    "confirmar_cinza": false,
+    "espera_confirmacao": 2.0,
+    "destino": {
+     "ancora": "mapa",
+     "offset": [
+      5,
+      6
+     ]
+    }
+   },
+   "erros": []
+  },
+  {
+   "campos": {
+    "acao": "clicar",
+    "auto_detect": "padrão",
+    "vezes": "0",
+    "intervalo": "",
+    "off_x": "0",
+    "off_y": "0",
+    "reiniciar_loop": "0",
+    "escolha": "primeiro",
+    "grupo": " g1 ",
+    "requer": "",
+    "ignorar_se": "",
+    "etapa": " e ",
+    "confirmar_cinza": "1",
+    "queda": "0.5",
+    "tentativas": "3",
+    "espera_conf": "0.7",
+    "ao_ver": "avisar",
+    "reconectar_com": "",
+    "dest_tipo": "nenhum",
+    "dest_x": "",
+    "dest_y": "",
+    "dest_fx": "",
+    "dest_fy": "",
+    "dest_ancora": "",
+    "dest_dx": "0",
+    "dest_dy": "0"
+   },
+   "regra": {
+    "extra": 1,
+    "acao": "clicar",
+    "escolha": "primeiro",
+    "grupo": "g1",
+    "etapa": "e",
+    "confirmar_cinza": true
+   },
+   "erros": []
+  },
+  {
+   "campos": {
+    "acao": "erro",
+    "auto_detect": "padrão",
+    "vezes": "0",
+    "intervalo": "",
+    "off_x": "0",
+    "off_y": "0",
+    "reiniciar_loop": "0",
+    "escolha": "",
+    "grupo": "",
+    "requer": "",
+    "ignorar_se": "",
+    "etapa": "",
+    "confirmar_cinza": "0",
+    "queda": "0.5",
+    "tentativas": "3",
+    "espera_conf": "0.7",
+    "ao_ver": "parar",
+    "reconectar_com": "",
+    "dest_tipo": "nenhum",
+    "dest_x": "",
+    "dest_y": "",
+    "dest_fx": "",
+    "dest_fy": "",
+    "dest_ancora": "",
+    "dest_dx": "0",
+    "dest_dy": "0"
+   },
+   "regra": {
+    "extra": 1,
+    "acao": "erro",
+    "ao_ver": "parar"
+   },
+   "erros": []
+  },
+  {
+   "campos": {
+    "acao": "erro",
+    "auto_detect": "padrão",
+    "vezes": "0",
+    "intervalo": "",
+    "off_x": "0",
+    "off_y": "0",
+    "reiniciar_loop": "0",
+    "escolha": "",
+    "grupo": "",
+    "requer": "",
+    "ignorar_se": "",
+    "etapa": "",
+    "confirmar_cinza": "0",
+    "queda": "0.5",
+    "tentativas": "3",
+    "espera_conf": "0.7",
+    "ao_ver": "reconectar",
+    "reconectar_com": " x ",
+    "dest_tipo": "nenhum",
+    "dest_x": "",
+    "dest_y": "",
+    "dest_fx": "",
+    "dest_fy": "",
+    "dest_ancora": "",
+    "dest_dx": "0",
+    "dest_dy": "0"
+   },
+   "regra": {
+    "extra": 1,
+    "acao": "erro",
+    "ao_ver": "reconectar",
+    "reconectar_com": "x"
+   },
+   "erros": []
+  }
+ ],
+ "etapas": [
+  {
+   "etapa": {
+    "etapa": "fase1",
+    "quando": [
+     "a",
+     "b"
+    ],
+    "timeout": 30,
+    "ao_estourar": "parar"
+   },
+   "campos": {
+    "etapa": "fase1",
+    "quando": "a, b",
+    "timeout": "30",
+    "ao_estourar": "parar"
+   }
+  },
+  {
+   "etapa": {
+    "etapa": "x",
+    "quando": "a"
+   },
+   "campos": {
+    "etapa": "x",
+    "quando": "a",
+    "timeout": "",
+    "ao_estourar": "avisar"
+   }
+  },
+  {
+   "etapa": {
+    "etapa": "y",
+    "quando": [
+     "z"
+    ],
+    "timeout": 0
+   },
+   "campos": {
+    "etapa": "y",
+    "quando": "z",
+    "timeout": "",
+    "ao_estourar": "avisar"
+   }
+  }
+ ],
+ "etapas_edit": [
+  {
+   "campos": {
+    "etapa": "n",
+    "quando": "a, b",
+    "timeout": "12,5",
+    "ao_estourar": "reiniciar"
+   },
+   "etapa": {
+    "etapa": "n",
+    "quando": [
+     "a",
+     "b"
+    ],
+    "timeout": 12.5,
+    "ao_estourar": "reiniciar"
+   },
+   "erros": []
+  },
+  {
+   "campos": {
+    "etapa": "",
+    "quando": "",
+    "timeout": "-1",
+    "ao_estourar": "avisar"
+   },
+   "etapa": {
+    "etapa": "",
+    "quando": []
+   },
+   "erros": [
+    "Dê um nome à etapa.",
+    "Informe ao menos um botão em “aparece quando”.",
+    "O tempo limite não pode ser negativo."
+   ]
+  },
+  {
+   "campos": {
+    "etapa": "k",
+    "quando": "a",
+    "timeout": "0",
+    "ao_estourar": "avisar"
+   },
+   "etapa": {
+    "etapa": "k",
+    "quando": [
+     "a"
+    ]
+   },
+   "erros": []
+  },
+  {
+   "campos": {
+    "etapa": "k",
+    "quando": "a",
+    "timeout": "abc"
+   },
+   "etapa": {
+    "etapa": "k",
+    "quando": [
+     "a"
+    ]
+   },
+   "erros": [
+    "“tempo limite” deve ser um número."
+   ]
+  }
+ ]
+}

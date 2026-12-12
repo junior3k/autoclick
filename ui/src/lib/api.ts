@@ -27,7 +27,8 @@ export type AppEvent =
   | { kind: 'preview_updated'; url: string }
   | { kind: 'finished'; modo: string; motivo: string }
   | { kind: 'hotkey_triggered'; action: string }
-  | { kind: 'hotkey_conflicts'; conflicts: HotkeyConflict[] };
+  | { kind: 'hotkey_conflicts'; conflicts: HotkeyConflict[] }
+  | { kind: 'game_changed'; slug: string; nome: string };
 
 export async function subscribeAppEvents(
   handler: (ev: AppEvent) => void,

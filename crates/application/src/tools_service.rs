@@ -54,13 +54,21 @@ pub fn analyze_and_save_crop(
     let photo = decode_png(&png_bytes)?;
     let (crop, analysis) = analyze_crop(&photo, rect);
     let saved_path = if let Some(name) = save_as_button.filter(|n| !n.trim().is_empty()) {
+        let name_trimmed = name.trim();
         let slug = ctx.active_game_slug();
         let dir = ctx.game_dir(&slug).join("botoes");
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        let file = dir.join(format!("{}.png", name.trim()));
+        let file = dir.join(format!("{name_trimmed}.png"));
         let encoded = encode_png(&crop)?;
         std::fs::write(&file, encoded).map_err(|e| e.to_string())?;
         ctx.template_cache.clear();
+        ctx.emit_log(
+            "ferramentas",
+            format!(
+                "✔ Imagem “{name_trimmed}” salva ({}x{} px).",
+                crop.w, crop.h
+            ),
+        );
         Some(file.display().to_string())
     } else {
         None
@@ -120,6 +128,10 @@ pub fn calibrate_saturation(
         let mut raw = load_buttons_raw(&cfg_path).unwrap_or_default();
         write_saturation_drop(&mut raw, name, val);
         save_buttons_raw(&cfg_path, &raw)?;
+        ctx.emit_log(
+            "ferramentas",
+            format!("✔ “{name}”: queda_saturacao = {val} gravado."),
+        );
     }
     Ok((limit, warnings))
 }
@@ -141,6 +153,10 @@ pub fn save_drag_target_from_point(
     let mut raw = load_buttons_raw(&cfg_path).unwrap_or_default();
     write_drag_target(&mut raw, button_name, target.clone());
     save_buttons_raw(&cfg_path, &raw)?;
+    ctx.emit_log(
+        "ferramentas",
+        format!("✔ Destino de “{button_name}” gravado."),
+    );
     Ok(target)
 }
 

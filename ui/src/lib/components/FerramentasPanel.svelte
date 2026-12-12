@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api } from '../api';
+  import { api, isTauri } from '../api';
   import type { LabeledHit } from '../bindings';
   import { appStore } from '../stores/app.svelte';
 
@@ -182,7 +182,9 @@
       onclick={() =>
         runBusy(async () => {
           dragResult = await api.cmdSaveDragTarget(dragButton, dragX, dragY, 0, 0);
-          appStore.addLog(`Destino de arrasto salvo para ${dragButton}.`);
+          if (!isTauri) {
+            appStore.addLog(`Destino de arrasto salvo para ${dragButton}.`);
+          }
         })}
     >
       Gravar destino

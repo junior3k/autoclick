@@ -290,16 +290,8 @@ fn main() {
             };
             match action.as_str() {
                 "parar" => ctx.run.request_stop(),
-                "pausar" if ctx.run.running.load(std::sync::atomic::Ordering::SeqCst) => {
-                    let paused = ctx.run.toggle_pause();
-                    let mode = ctx
-                        .run
-                        .active_mode
-                        .lock()
-                        .ok()
-                        .and_then(|g| g.clone())
-                        .unwrap_or_else(|| "reproduzir".into());
-                    ctx.emit_run_state(&mode, true, paused);
+                "pausar" => {
+                    let _ = ctx.toggle_pause_and_notify();
                 }
                 _ => {}
             }
@@ -334,6 +326,7 @@ fn main() {
             sink.bind(app.handle().clone());
             let _ = apply_hotkeys(&ctx_setup);
             spawn_mouse_watcher(ctx_setup.clone());
+            autoclick_application::game_service::spawn_roblox_watcher(ctx_setup.clone());
             tray::create_tray(app.handle(), &ctx_setup)?;
             Ok(())
         })

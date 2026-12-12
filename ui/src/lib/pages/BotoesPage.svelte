@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api } from '../api';
+  import { api, isTauri } from '../api';
   import type { ButtonsOverview_Serialize, LabeledHit } from '../bindings';
   import { appStore } from '../stores/app.svelte';
   import Thumbnail from '../components/Thumbnail.svelte';
@@ -179,7 +179,9 @@
   async function saveCrop() {
     try {
       const r = await api.cmdAnalyzeAndSaveCrop(cropX, cropY, cropW, cropH, cropName);
-      appStore.addLog(`Botão "${cropName}" salvo (${r.occurrences}× na tela).`);
+      if (!isTauri) {
+        appStore.addLog(`Botão "${cropName}" salvo (${r.occurrences}× na tela).`);
+      }
       modalKind = null;
       await refresh();
     } catch (e) {

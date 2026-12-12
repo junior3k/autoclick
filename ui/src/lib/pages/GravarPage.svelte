@@ -93,7 +93,6 @@
         if (!imported) return;
         appStore.selectedScript = imported;
         await refreshScripts();
-        appStore.addLog(`Script "${imported}" importado.`);
       } else {
         const path = await appStore.askPrompt(
           'Importar script',

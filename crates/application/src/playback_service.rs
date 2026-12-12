@@ -381,7 +381,7 @@ pub fn start_playback(ctx: &Arc<AppContext>, args: PlaybackStartArgs) -> Result<
             };
             let total_actions: i64 =
                 world.clicks.values().sum::<i64>() + world.drags.values().sum::<i64>();
-            let _ = append_session(
+            if let Err(e) = append_session(
                 &history_file_path(&ctx_bg.base_dir),
                 &SessionRecord {
                     modo: "reproduzir".into(),
@@ -395,7 +395,12 @@ pub fn start_playback(ctx: &Arc<AppContext>, args: PlaybackStartArgs) -> Result<
                     arrastos: world.drags,
                     falhas: BTreeMap::default(),
                 },
-            );
+            ) {
+                ctx_bg.emit_log(
+                    "reproduzir",
+                    format!("⚠ Não consegui gravar o histórico: {e}"),
+                );
+            }
             ctx_bg.run.finish();
             ctx_bg.events.emit(AppEvent::Finished {
                 modo: "reproduzir".into(),

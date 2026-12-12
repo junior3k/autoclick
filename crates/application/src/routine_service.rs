@@ -271,7 +271,7 @@ pub fn start_routine(ctx: &Arc<AppContext>) -> Result<(), String> {
             };
             let acoes =
                 stage.total_clicks.values().sum::<i64>() + stage.total_drags.values().sum::<i64>();
-            let _ = append_session(
+            if let Err(e) = append_session(
                 &history_file_path(&ctx_bg.base_dir),
                 &SessionRecord {
                     modo: "rotina".into(),
@@ -285,7 +285,9 @@ pub fn start_routine(ctx: &Arc<AppContext>) -> Result<(), String> {
                     arrastos: stage.total_drags,
                     falhas: BTreeMap::default(),
                 },
-            );
+            ) {
+                ctx_bg.emit_log("rotina", format!("⚠ Não consegui gravar o histórico: {e}"));
+            }
             ctx_bg.run.finish();
             ctx_bg.events.emit(AppEvent::Finished {
                 modo: "rotina".into(),

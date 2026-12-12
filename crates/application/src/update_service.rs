@@ -77,6 +77,10 @@ pub fn install_update(ctx: &AppContext, offer_dto: &UpdateCheckDto) -> Result<()
         message: offer_dto.message.clone(),
         failures: offer_dto.failures.clone(),
     };
+    ctx.emit_log(
+        "atualizador",
+        format!("⬆ Instalando a versão {}…", offer.version),
+    );
     let resp = ctx.ports.http.get(&offer.url)?;
     if resp.status < 200 || resp.status >= 300 {
         return Err(format!("Falha ao baixar pacote: HTTP {}", resp.status));

@@ -244,8 +244,10 @@ pub fn start_recording(ctx: &Arc<AppContext>, args: RecordStartArgs) -> Result<(
                 .get("eventos")
                 .and_then(Value::as_array)
                 .map_or(0, Vec::len) as i64;
-            let _ = write_atomic_json(&dest_path, &Value::Object(data));
-            let _ = append_session(
+            if let Err(e) = write_atomic_json(&dest_path, &Value::Object(data)) {
+                ctx_bg.emit_log("gravar", format!("✖ Não consegui salvar a gravação: {e}"));
+            }
+            if let Err(e) = append_session(
                 &history_file_path(&ctx_bg.base_dir),
                 &SessionRecord {
                     modo: "gravar".into(),
@@ -259,7 +261,9 @@ pub fn start_recording(ctx: &Arc<AppContext>, args: RecordStartArgs) -> Result<(
                     arrastos: BTreeMap::default(),
                     falhas: BTreeMap::default(),
                 },
-            );
+            ) {
+                ctx_bg.emit_log("gravar", format!("⚠ Não consegui gravar o histórico: {e}"));
+            }
             ctx_bg.run.finish();
             ctx_bg.events.emit(AppEvent::Finished {
                 modo: "gravar".into(),

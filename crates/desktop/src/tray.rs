@@ -149,7 +149,7 @@ pub fn create_tray(app: &AppHandle, ctx: &Arc<AppContext>) -> tauri::Result<()> 
         .on_menu_event(move |app, ev| match ev.id().as_ref() {
             "mostrar" => show_main_window(app),
             "pausar" => {
-                let _ = ctx_menu.run.toggle_pause();
+                let _ = ctx_menu.toggle_pause_and_notify();
             }
             "reproduzir" => {
                 if ctx_menu
@@ -158,21 +158,21 @@ pub fn create_tray(app: &AppHandle, ctx: &Arc<AppContext>) -> tauri::Result<()> 
                     .load(std::sync::atomic::Ordering::SeqCst)
                 {
                     ctx_menu.run.request_stop();
-                } else {
-                    let _ = start_playback(
-                        &ctx_menu,
-                        PlaybackStartArgs {
-                            script: None,
-                            velocidade: None,
-                            atraso: None,
-                            loop_count: None,
-                            pausa_loop: None,
-                            janela: None,
-                            checar_janela: None,
-                            teclas: None,
-                            auto_detect: None,
-                        },
-                    );
+                } else if let Err(e) = start_playback(
+                    &ctx_menu,
+                    PlaybackStartArgs {
+                        script: None,
+                        velocidade: None,
+                        atraso: None,
+                        loop_count: None,
+                        pausa_loop: None,
+                        janela: None,
+                        checar_janela: None,
+                        teclas: None,
+                        auto_detect: None,
+                    },
+                ) {
+                    ctx_menu.emit_log("tray", format!("⚠ {e}"));
                 }
             }
             "gravar" => {
@@ -182,18 +182,18 @@ pub fn create_tray(app: &AppHandle, ctx: &Arc<AppContext>) -> tauri::Result<()> 
                     .load(std::sync::atomic::Ordering::SeqCst)
                 {
                     ctx_menu.run.request_stop();
-                } else {
-                    let _ = start_recording(
-                        &ctx_menu,
-                        RecordStartArgs {
-                            script: None,
-                            duracao: None,
-                            atraso: None,
-                            janela: None,
-                            teclado: None,
-                            roda: None,
-                        },
-                    );
+                } else if let Err(e) = start_recording(
+                    &ctx_menu,
+                    RecordStartArgs {
+                        script: None,
+                        duracao: None,
+                        atraso: None,
+                        janela: None,
+                        teclado: None,
+                        roda: None,
+                    },
+                ) {
+                    ctx_menu.emit_log("tray", format!("⚠ {e}"));
                 }
             }
             "parar" => ctx_menu.run.request_stop(),

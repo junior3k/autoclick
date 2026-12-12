@@ -16,7 +16,7 @@ use autoclick_application::history_service::{clear_all, export_csv, get_history}
 use autoclick_application::playback_service::{
     PlaybackStartArgs, play_editor_slice_sync, start_playback,
 };
-use autoclick_application::ports::{HotkeyConflict, SystemDiagnostics, WindowInfo};
+use autoclick_application::ports::{AppEvent, HotkeyConflict, SystemDiagnostics, WindowInfo};
 use autoclick_application::recording_service::{
     EditorOp, RecordStartArgs, apply_editor_op, compute_inverse_for_event, create_game_script,
     delete_game_script, duplicate_game_script, generate_rules_from_script, import_game_script,
@@ -179,19 +179,7 @@ pub fn get_run_status(state: State<'_, DesktopState>) -> RunStatusDto {
 
 #[tauri::command]
 pub fn toggle_pause(state: State<'_, DesktopState>) -> bool {
-    let paused = state.ctx.run.toggle_pause();
-    if state.ctx.run.running.load(Ordering::SeqCst) {
-        let mode = state
-            .ctx
-            .run
-            .active_mode
-            .lock()
-            .ok()
-            .and_then(|g| g.clone())
-            .unwrap_or_else(|| "reproduzir".into());
-        state.ctx.emit_run_state(&mode, true, paused);
-    }
-    paused
+    state.ctx.toggle_pause_and_notify()
 }
 
 #[tauri::command]
@@ -650,6 +638,9 @@ pub async fn cmd_pick_import_script(
     };
     let path = fp.into_path().map_err(|e| e.to_string())?;
     let name = import_game_script(&state.ctx, &path)?;
+    state
+        .ctx
+        .emit_log("gravar", format!("✔ Importado: {name}."));
     Ok(Some(name))
 }
 
@@ -706,6 +697,10 @@ pub async fn cmd_export_game_statistics_csv_dialog(
     };
     let path = fp.into_path().map_err(|e| e.to_string())?;
     export_game_statistics_csv(&state.ctx, &path)?;
+    state.ctx.emit_log(
+        "jogos",
+        format!("✔ Estatísticas salvas em {}", path.display()),
+    );
     if let Ok(raw) = std::fs::read(&path)
         && !raw.starts_with(&[0xEF, 0xBB, 0xBF])
     {
@@ -760,9 +755,16 @@ pub fn cmd_test_auto_alert(state: State<'_, DesktopState>) -> String {
 }
 
 #[tauri::command]
-pub fn cmd_app_ready() {
+pub fn cmd_app_ready(state: State<'_, DesktopState>) {
     if let Some(Some(path)) = CONFIRM_PATH.get() {
         let _ = std::fs::write(path, "ok");
+    }
+    if state.ctx.mouse_coord_enabled.load(Ordering::SeqCst) {
+        let pos = state.ctx.ports.input.cursor_pos();
+        state
+            .ctx
+            .events
+            .emit(AppEvent::Mouse { x: pos.0, y: pos.1 });
     }
 }
 

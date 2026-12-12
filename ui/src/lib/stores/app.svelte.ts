@@ -1,4 +1,4 @@
-import { api, type AppEvent } from '../api';
+import { api, isTauri, type AppEvent } from '../api';
 import type {
   GameProfile,
   HotkeyConflict,
@@ -281,11 +281,13 @@ class AppStore {
   }
 
   async switchGame(slug: string) {
-    await api.cmdSwitchGame(slug);
+    const game = await api.cmdSwitchGame(slug);
     const cfgRaw = await api.getConfigJson();
     this.config = JSON.parse(cfgRaw) as Record<string, unknown>;
     applyThemeToDocument(this.config.tema === 'claro' ? 'claro' : 'escuro');
-    this.addLog(`Jogo ativo: ${slug}`);
+    if (!isTauri) {
+      this.addLog(`🎮 Jogo: ${game.nome}`);
+    }
   }
 
   async handleHotkeyAction(action: string) {
@@ -337,11 +339,9 @@ class AppStore {
         this.mouseCoord = { x: ev.x, y: ev.y };
         break;
       case 'log':
-      case 'live_event': {
-        const line = ev.kind === 'log' ? `[${ev.source}] ${ev.line}` : ev.line;
-        this.addLog(line);
+      case 'live_event':
+        this.addLog(ev.line);
         break;
-      }
       case 'status':
         this.runStatus = {
           running: ev.rodando,
@@ -363,7 +363,17 @@ class AppStore {
         this.runStatus = { running: false, paused: false, mode: null };
         this.waitUntilMs = null;
         this.lastFinishedSeq += 1;
-        this.addLog(`${ev.modo}: ${ev.motivo}`);
+        break;
+      case 'game_changed':
+        void (async () => {
+          const [cfgRaw, gamesList] = await Promise.all([
+            api.getConfigJson(),
+            api.cmdListGames(),
+          ]);
+          this.config = JSON.parse(cfgRaw) as Record<string, unknown>;
+          applyThemeToDocument(this.config.tema === 'claro' ? 'claro' : 'escuro');
+          this.games = gamesList;
+        })();
         break;
       case 'hotkey_conflicts':
         this.hotkeyConflicts = ev.conflicts;

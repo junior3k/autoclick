@@ -133,6 +133,7 @@ pub fn save_button_fields(
         stack.push(&cfg_path, prev);
     }
     save_buttons_raw(&cfg_path, &raw)?;
+    ctx.emit_log("botoes", format!("✔ Regra “{name}” salva."));
     Ok(vec![])
 }
 
@@ -147,6 +148,10 @@ pub fn delete_button_rule(ctx: &AppContext, name: &str) -> Result<(), String> {
             stack.push(&cfg_path, prev);
         }
         save_buttons_raw(&cfg_path, &raw)?;
+        ctx.emit_log(
+            "botoes",
+            format!("Regra “{name}” removida (a imagem continua na pasta)."),
+        );
     }
     Ok(())
 }
@@ -173,6 +178,7 @@ pub fn save_stages(ctx: &AppContext, stages: &[FormFields]) -> Result<Vec<String
         stack.push(&cfg_path, prev);
     }
     save_buttons_raw(&cfg_path, &raw)?;
+    ctx.emit_log("botoes", "✔ Etapas do jogo salvas.");
     Ok(vec![])
 }
 

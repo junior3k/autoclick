@@ -15,6 +15,14 @@
   import AjudaPage from './lib/pages/AjudaPage.svelte';
 
   let nowMs = $state(Date.now());
+  let consoleLogEl = $state<HTMLDivElement | null>(null);
+
+  $effect(() => {
+    void appStore.logEntries.length;
+    if (consoleLogEl) {
+      consoleLogEl.scrollTop = consoleLogEl.scrollHeight;
+    }
+  });
 
   const estadoAttr = $derived.by(() => {
     if (!appStore.runStatus.running) return 'parado';
@@ -113,9 +121,14 @@
 
     void (async () => {
       try {
+        unlisten = await subscribeAppEvents((ev) => appStore.handleEvent(ev));
+        if (!active) {
+          unlisten();
+          unlisten = null;
+          return;
+        }
         await appStore.refreshCore();
         if (!active) return;
-        unlisten = await subscribeAppEvents((ev) => appStore.handleEvent(ev));
         if (appStore.config.atualizar_ao_abrir !== false) {
           api
             .cmdCheckUpdates()
@@ -398,7 +411,7 @@
             Limpar
           </button>
         </div>
-        <div class="console-log" id="console-log" role="log">
+        <div class="console-log" id="console-log" role="log" bind:this={consoleLogEl}>
           {appStore.logs.join('\n') || 'Pronto.'}
         </div>
       </div>

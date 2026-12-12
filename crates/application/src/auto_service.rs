@@ -329,6 +329,13 @@ pub fn start_auto(ctx: &Arc<AppContext>, args: AutoStartArgs) -> Result<(), Stri
                     })
             };
 
+            let modo_nome = match mode.as_str() {
+                "texto" => "Texto",
+                "auto" => "Automático",
+                _ => "Imagem",
+            };
+            ctx_bg.emit_log("automatico", format!("▶ Automático ({modo_nome}) ligado."));
+
             let mut scene = LiveScannerScene {
                 ctx: ctx_bg.clone(),
                 t_epoch: Instant::now(),
@@ -362,10 +369,21 @@ pub fn start_auto(ctx: &Arc<AppContext>, args: AutoStartArgs) -> Result<(), Stri
                 if let Some(par) = rp.parent() {
                     let _ = std::fs::create_dir_all(par);
                 }
-                let _ = std::fs::write(&rp, report.format_for_path(&relatorio_rel));
+                match std::fs::write(&rp, report.format_for_path(&relatorio_rel)) {
+                    Ok(()) => {
+                        ctx_bg
+                            .emit_log("automatico", format!("Relatório salvo em {}", rp.display()));
+                    }
+                    Err(e) => {
+                        ctx_bg.emit_log(
+                            "automatico",
+                            format!("⚠ Não consegui salvar o relatório ({e})"),
+                        );
+                    }
+                }
             }
 
-            let _ = append_session(
+            if let Err(e) = append_session(
                 &history_file_path(&ctx_bg.base_dir),
                 &SessionRecord {
                     modo: "automatico".into(),
@@ -379,7 +397,19 @@ pub fn start_auto(ctx: &Arc<AppContext>, args: AutoStartArgs) -> Result<(), Stri
                     arrastos: outcome.telemetria.arrastos,
                     falhas: outcome.telemetria.falhas,
                 },
-            );
+            ) {
+                ctx_bg.emit_log(
+                    "automatico",
+                    format!("⚠ Não consegui gravar o histórico: {e}"),
+                );
+            }
+
+            if !matches!(outcome.motivo.as_str(), "concluído" | "parado") {
+                ctx_bg.emit_log(
+                    "automatico",
+                    format!("⚠ Automático encerrado: {}.", outcome.motivo),
+                );
+            }
 
             ctx_bg.run.finish();
             ctx_bg.events.emit(AppEvent::Finished {

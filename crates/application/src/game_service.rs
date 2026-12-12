@@ -1,6 +1,8 @@
 //! Game profile management, atomic batch switching, Roblox log detection, and stats.
 
+use crate::ports::AppEvent;
 use crate::state::AppContext;
+use autoclick_domain::config::get_bool;
 use autoclick_domain::games::{
     GAME_OPTION_KEYS, GENERAL_SLUG, GameProfile, game_statistics, parse_id_list, slugify_game_name,
     statistics_to_csv,
@@ -16,6 +18,8 @@ use serde_json::{Map, Value, json};
 use specta::Type;
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct DetectGameResult {
@@ -30,7 +34,11 @@ pub fn list_all_games(ctx: &AppContext) -> Vec<GameProfile> {
 }
 
 /// Switches the active game and applies all per-game saved options in a single atomic write.
-pub fn switch_game(ctx: &AppContext, slug: &str) -> Result<GameProfile, String> {
+pub fn switch_game_with_reason(
+    ctx: &AppContext,
+    slug: &str,
+    reason: &str,
+) -> Result<GameProfile, String> {
     let root = games_root_dir(&ctx.base_dir);
     let target_slug = if slug.trim().is_empty() {
         GENERAL_SLUG
@@ -48,7 +56,22 @@ pub fn switch_game(ctx: &AppContext, slug: &str) -> Result<GameProfile, String> 
         }
     }
     update_many(&ctx.config_path(), updates).map_err(|e| e.to_string())?;
+    let suffix = if reason.is_empty() {
+        String::new()
+    } else {
+        format!(" ({reason})")
+    };
+    ctx.emit_log("jogos", format!("🎮 Jogo: {}{suffix}", game.nome));
+    ctx.events.emit(AppEvent::GameChanged {
+        slug: game.slug.clone(),
+        nome: game.nome.clone(),
+    });
     Ok(game)
+}
+
+/// Switches the active game and applies all per-game saved options in a single atomic write.
+pub fn switch_game(ctx: &AppContext, slug: &str) -> Result<GameProfile, String> {
+    switch_game_with_reason(ctx, slug, "")
 }
 
 pub fn create_game(ctx: &AppContext, nome: &str, ids_csv: &str) -> Result<GameProfile, String> {
@@ -86,18 +109,38 @@ pub fn update_game(
     }
     game.ids = parse_id_list(ids_csv);
     game.assinatura = parse_id_list(assinatura_csv);
+    let saved_options = opcoes.is_some();
     if let Some(opts) = opcoes {
         game.opcoes = opts;
     }
     save_game(&game, &root).map_err(|e| e.to_string())?;
+    if saved_options {
+        ctx.emit_log(
+            "jogos",
+            format!(
+                "✔ Opções guardadas em “{}” (intervalo, variação, rigor, som…).",
+                game.nome
+            ),
+        );
+    }
     Ok(game)
 }
 
 pub fn delete_game(ctx: &AppContext, slug: &str) -> Result<bool, String> {
     let root = games_root_dir(&ctx.base_dir);
+    let nome = read_game(slug, &root).map_or_else(|| slug.to_string(), |g| g.nome);
     let moved = move_game_to_trash(slug, &root).map_err(|e| e.to_string())?;
     if moved.is_some() && ctx.active_game_slug() == slug {
         let _ = switch_game(ctx, GENERAL_SLUG);
+    }
+    if let Some(ref onde) = moved {
+        ctx.emit_log(
+            "jogos",
+            format!(
+                "✔ “{nome}” foi para {} (apague essa pasta se quiser liberar espaço).",
+                onde.display()
+            ),
+        );
     }
     Ok(moved.is_some())
 }
@@ -143,4 +186,43 @@ pub fn export_game_statistics_csv(ctx: &AppContext, dest: &Path) -> Result<(), S
         .collect();
     let csv = statistics_to_csv(&sessions, &names);
     std::fs::write(dest, csv.as_bytes()).map_err(|e| format!("{}: {e}", dest.display()))
+}
+
+pub fn spawn_roblox_watcher(ctx: Arc<AppContext>) {
+    let _ = std::thread::Builder::new()
+        .name("autoclick-roblox-watch".into())
+        .spawn(move || {
+            let mut visto = String::new();
+            let mut avisado = String::new();
+            loop {
+                std::thread::sleep(std::time::Duration::from_secs(10));
+                let cfg = ctx.load_config();
+                if !get_bool(&cfg, "detectar_jogo", false)
+                    || ctx.run.running.load(Ordering::SeqCst)
+                {
+                    continue;
+                }
+                let games = list_all_games(&ctx);
+                let (slug, id) = detect_game_from_logs(&games, None);
+                let novo = !id.is_empty() && id != visto;
+                if !id.is_empty() {
+                    visto.clone_from(&id);
+                }
+                match slug {
+                    Some(s) if novo && s != ctx.active_game_slug() => {
+                        let _ = switch_game_with_reason(&ctx, &s, "detectado pelos logs do Roblox");
+                    }
+                    None if !id.is_empty() && id != avisado => {
+                        avisado.clone_from(&id);
+                        ctx.emit_log(
+                            "jogos",
+                            format!(
+                                "ℹ Jogo novo nos logs do Roblox (ids {id}). Cadastre em Jogos › “Cadastrar o jogo detectado”."
+                            ),
+                        );
+                    }
+                    _ => {}
+                }
+            }
+        });
 }

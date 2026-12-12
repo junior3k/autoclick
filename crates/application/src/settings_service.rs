@@ -48,6 +48,10 @@ pub fn save_config_batch(
     if let Some(enabled) = coord_changed {
         ctx.mouse_coord_enabled
             .store(enabled, std::sync::atomic::Ordering::SeqCst);
+        if enabled {
+            let pos = ctx.ports.input.cursor_pos();
+            ctx.events.emit(AppEvent::Mouse { x: pos.0, y: pos.1 });
+        }
     }
     if let Some(profile) = cpu_changed {
         ctx.vision_pool.set_profile(profile);

@@ -256,4 +256,28 @@ impl AppContext {
             avisos: 0,
         });
     }
+
+    pub fn toggle_pause_and_notify(&self) -> bool {
+        if !self.run.running.load(Ordering::SeqCst) {
+            return false;
+        }
+        let paused = self.run.toggle_pause();
+        let mode = self
+            .run
+            .active_mode
+            .lock()
+            .ok()
+            .and_then(|g| g.clone())
+            .unwrap_or_else(|| "reproduzir".into());
+        self.emit_run_state(&mode, true, paused);
+        self.emit_log(
+            "motor",
+            if paused {
+                "⏸ Pausado."
+            } else {
+                "▶ Continuando."
+            },
+        );
+        paused
+    }
 }

@@ -146,6 +146,10 @@ pub enum AppEvent {
     HotkeyConflicts {
         conflicts: Vec<HotkeyConflict>,
     },
+    GameChanged {
+        slug: String,
+        nome: String,
+    },
 }
 
 pub trait EventSink: Send + Sync {

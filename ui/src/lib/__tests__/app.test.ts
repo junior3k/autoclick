@@ -176,4 +176,46 @@ describe('Autoclick restored original UI', () => {
       expect(screen.getByText(/Ainda não há sessões/i)).toBeInTheDocument();
     });
   });
+
+  it('formats footer logs without source prefix, parses wait countdown, and preserves last log on finished', async () => {
+    render(App);
+
+    appStore.handleEvent({
+      kind: 'log',
+      source: 'automatico',
+      line: '▶ Automático (Imagem) ligado.',
+    });
+    await waitFor(() => {
+      const text = document.getElementById('console-resumo')?.textContent ?? '';
+      expect(text).toContain('▶ Automático (Imagem) ligado.');
+      expect(text).not.toContain('[automatico]');
+    });
+
+    appStore.handleEvent({
+      kind: 'log',
+      source: 'rotina',
+      line: '  esperando 15 s',
+    });
+    await waitFor(() => {
+      const text = document.getElementById('console-resumo')?.textContent ?? '';
+      expect(text).toContain('Esperando');
+      expect(text).toContain('15');
+    });
+
+    appStore.handleEvent({
+      kind: 'log',
+      source: 'automatico',
+      line: 'Fim. Total de ações: 0',
+    });
+    appStore.handleEvent({
+      kind: 'finished',
+      modo: 'automatico',
+      motivo: 'parado',
+    });
+    await waitFor(() => {
+      const text = document.getElementById('console-resumo')?.textContent ?? '';
+      expect(text).toContain('Fim. Total de ações: 0');
+      expect(text).not.toContain('automatico: parado');
+    });
+  });
 });

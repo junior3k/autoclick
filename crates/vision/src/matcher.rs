@@ -1,12 +1,15 @@
-//! Normalized cross-correlation (`TM_CCOEFF_NORMED`) using cached integral images and `VisionPool`.
+//! Normalized cross-correlation (`TM_CCOEFF_NORMED`) using runtime AVX2+FMA SIMD,
+//! cached integral images, lazy color ROIs, and `VisionPool`.
 
 use crate::image_io::BgrImage;
 use crate::pool::VisionPool;
 use crate::scene::{
-    CachedPlane, Plane, Scene, bgr_planes, resize_image, resize_plane, round_even, to_gray,
+    CachedPlane, IntegralTables, Plane, Scene, bgr_planes, crop_bgr_planes, resize_image,
+    resize_plane, round_even, to_gray,
 };
 use autoclick_domain::vision_types::{LabeledHit, dedupe_hits};
 use rayon::prelude::*;
+use std::borrow::Borrow;
 
 pub struct CorrelationMap {
     pub w: usize,
@@ -14,7 +17,8 @@ pub struct CorrelationMap {
     pub v: Vec<f32>,
 }
 
-fn dot_product(a: &[f32], b: &[f32]) -> f32 {
+#[must_use]
+pub fn dot_product_scalar(a: &[f32], b: &[f32]) -> f32 {
     let mut acc = [0.0f32; 8];
     let (ca, ra) = a.as_chunks::<8>();
     let (cb, rb) = b.as_chunks::<8>();
@@ -30,15 +34,68 @@ fn dot_product(a: &[f32], b: &[f32]) -> f32 {
     s
 }
 
-#[must_use]
-pub fn correlate(base: &[&CachedPlane], t: &[Plane]) -> Option<CorrelationMap> {
-    let (bw, bh, tw, th) = (base[0].plane.w, base[0].plane.h, t[0].w, t[0].h);
-    if tw > bw || th > bh || tw == 0 || th == 0 {
-        return None;
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[allow(unsafe_code)]
+#[target_feature(enable = "avx2,fma")]
+unsafe fn dot_product_avx2(a: &[f32], b: &[f32]) -> f32 {
+    #[cfg(target_arch = "x86")]
+    use std::arch::x86::{
+        _mm_add_ps, _mm_add_ss, _mm_cvtss_f32, _mm_movehl_ps, _mm_shuffle_ps, _mm256_add_ps,
+        _mm256_castps256_ps128, _mm256_extractf128_ps, _mm256_fmadd_ps, _mm256_loadu_ps,
+        _mm256_setzero_ps,
+    };
+    #[cfg(target_arch = "x86_64")]
+    use std::arch::x86_64::{
+        _mm_add_ps, _mm_add_ss, _mm_cvtss_f32, _mm_movehl_ps, _mm_shuffle_ps, _mm256_add_ps,
+        _mm256_castps256_ps128, _mm256_extractf128_ps, _mm256_fmadd_ps, _mm256_loadu_ps,
+        _mm256_setzero_ps,
+    };
+
+    let len = a.len().min(b.len());
+    let pa = a.as_ptr();
+    let pb = b.as_ptr();
+    let mut i = 0usize;
+
+    // SAFETY: All pointer reads are bounded by `len <= a.len().min(b.len())` and AVX2+FMA are enabled via target_feature.
+    unsafe {
+        let mut acc0 = _mm256_setzero_ps();
+        let mut acc1 = _mm256_setzero_ps();
+        while i + 16 <= len {
+            let va0 = _mm256_loadu_ps(pa.add(i));
+            let vb0 = _mm256_loadu_ps(pb.add(i));
+            acc0 = _mm256_fmadd_ps(va0, vb0, acc0);
+            let va1 = _mm256_loadu_ps(pa.add(i + 8));
+            let vb1 = _mm256_loadu_ps(pb.add(i + 8));
+            acc1 = _mm256_fmadd_ps(va1, vb1, acc1);
+            i += 16;
+        }
+        acc0 = _mm256_add_ps(acc0, acc1);
+        while i + 8 <= len {
+            let va = _mm256_loadu_ps(pa.add(i));
+            let vb = _mm256_loadu_ps(pb.add(i));
+            acc0 = _mm256_fmadd_ps(va, vb, acc0);
+            i += 8;
+        }
+        let lo = _mm256_castps256_ps128(acc0);
+        let hi = _mm256_extractf128_ps(acc0, 1);
+        let sum128 = _mm_add_ps(lo, hi);
+        let hi64 = _mm_movehl_ps(sum128, sum128);
+        let sum64 = _mm_add_ps(sum128, hi64);
+        let hi32 = _mm_shuffle_ps(sum64, sum64, 0x55);
+        let sum32 = _mm_add_ss(sum64, hi32);
+        let mut s = _mm_cvtss_f32(sum32);
+        while i < len {
+            s += *pa.add(i) * *pb.add(i);
+            i += 1;
+        }
+        s
     }
-    let (mw, mh) = (bw - tw + 1, bh - th + 1);
+}
+
+fn center_template(t: &[Plane]) -> (Vec<Plane>, f64) {
+    let (tw, th) = (t[0].w, t[0].h);
     let n = (tw * th) as f64;
-    let mut t0: Vec<Plane> = Vec::with_capacity(t.len());
+    let mut t0 = Vec::with_capacity(t.len());
     let mut norm2 = 0.0f64;
     for p in t {
         let m = p.v.iter().map(|&x| f64::from(x)).sum::<f64>() / n;
@@ -53,6 +110,174 @@ pub fn correlate(base: &[&CachedPlane], t: &[Plane]) -> Option<CorrelationMap> {
                 .sum::<f64>();
         t0.push(q);
     }
+    (t0, norm2)
+}
+
+#[allow(unsafe_code)]
+#[inline]
+fn correlate_gray_row_impl(
+    y: usize,
+    row: &mut [f32],
+    bw: usize,
+    tw: usize,
+    th: usize,
+    bv: &[f32],
+    t0: &[f32],
+    tbl: &IntegralTables,
+    inv_n: f64,
+    norm: f64,
+    dot_fn: unsafe fn(&[f32], &[f32]) -> f32,
+) {
+    let iw = tbl.iw;
+    let sum = &tbl.sum;
+    let sum_sq = &tbl.sum_sq;
+    let row_y = y * iw;
+    let row_yth = (y + th) * iw;
+    for (x, dst) in row.iter_mut().enumerate() {
+        let a1 = sum[row_yth + x + tw] - sum[row_y + x + tw] - sum[row_yth + x] + sum[row_y + x];
+        let a2 = sum_sq[row_yth + x + tw] - sum_sq[row_y + x + tw] - sum_sq[row_yth + x]
+            + sum_sq[row_y + x];
+        let var = a2 - a1 * a1 * inv_n;
+        if var <= 1e-6 {
+            *dst = 0.0;
+            continue;
+        }
+        let mut dot = 0.0f32;
+        for j in 0..th {
+            let a = &t0[j * tw..(j + 1) * tw];
+            let o = (y + j) * bw + x;
+            // SAFETY: Either `dot_product_scalar` or `dot_product_avx2` after CPU feature detection.
+            dot += unsafe { dot_fn(a, &bv[o..o + tw]) };
+        }
+        let den = norm * var.sqrt();
+        *dst = if den > 1e-6 {
+            (f64::from(dot) / den) as f32
+        } else {
+            0.0
+        };
+    }
+}
+
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[allow(unsafe_code)]
+#[target_feature(enable = "avx2,fma")]
+unsafe fn correlate_gray_row_avx2(
+    y: usize,
+    row: &mut [f32],
+    bw: usize,
+    tw: usize,
+    th: usize,
+    bv: &[f32],
+    t0: &[f32],
+    tbl: &IntegralTables,
+    inv_n: f64,
+    norm: f64,
+) {
+    correlate_gray_row_impl(
+        y,
+        row,
+        bw,
+        tw,
+        th,
+        bv,
+        t0,
+        tbl,
+        inv_n,
+        norm,
+        dot_product_avx2,
+    );
+}
+
+fn dot_product_scalar_fn(a: &[f32], b: &[f32]) -> f32 {
+    dot_product_scalar(a, b)
+}
+
+#[allow(unsafe_code)]
+#[must_use]
+pub fn correlate_gray(base: &CachedPlane, t: &Plane) -> Option<CorrelationMap> {
+    let (bw, bh, tw, th) = (base.plane.w, base.plane.h, t.w, t.h);
+    if tw > bw || th > bh || tw == 0 || th == 0 {
+        return None;
+    }
+    let (mw, mh) = (bw - tw + 1, bh - th + 1);
+    let n = (tw * th) as f64;
+    let inv_n = 1.0 / n;
+    let (t0_vec, norm2) = center_template(std::slice::from_ref(t));
+    let mut out = CorrelationMap {
+        w: mw,
+        h: mh,
+        v: vec![0.0; mw * mh],
+    };
+    if norm2 < 1e-9 {
+        return Some(out);
+    }
+    let norm = norm2.sqrt();
+    let tbl = base.integrals();
+    let bv = &base.plane.v;
+    let t0 = &t0_vec[0].v;
+
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    let use_avx2 = is_x86_feature_detected!("avx2") && is_x86_feature_detected!("fma");
+    #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+    let use_avx2 = false;
+
+    let run_row = |y: usize, row: &mut [f32]| {
+        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        if use_avx2 {
+            // SAFETY: Guarded by `is_x86_feature_detected!("avx2") && is_x86_feature_detected!("fma")`.
+            unsafe {
+                correlate_gray_row_avx2(y, row, bw, tw, th, bv, t0, tbl, inv_n, norm);
+            }
+            return;
+        }
+        correlate_gray_row_impl(
+            y,
+            row,
+            bw,
+            tw,
+            th,
+            bv,
+            t0,
+            tbl,
+            inv_n,
+            norm,
+            dot_product_scalar_fn,
+        );
+    };
+
+    if mh >= 32 && rayon::current_num_threads() > 1 {
+        out.v
+            .par_chunks_mut(mw)
+            .enumerate()
+            .for_each(|(y, row)| run_row(y, row));
+    } else {
+        for (y, row) in out.v.chunks_mut(mw).enumerate() {
+            run_row(y, row);
+        }
+    }
+
+    for v in &mut out.v {
+        if !v.is_finite() {
+            *v = 0.0;
+        }
+    }
+    Some(out)
+}
+
+#[allow(unsafe_code)]
+#[must_use]
+pub fn correlate(base: &[&CachedPlane], t: &[Plane]) -> Option<CorrelationMap> {
+    if base.len() == 1 && t.len() == 1 {
+        return correlate_gray(base[0], &t[0]);
+    }
+    let (bw, bh, tw, th) = (base[0].plane.w, base[0].plane.h, t[0].w, t[0].h);
+    if tw > bw || th > bh || tw == 0 || th == 0 {
+        return None;
+    }
+    let (mw, mh) = (bw - tw + 1, bh - th + 1);
+    let n = (tw * th) as f64;
+    let inv_n = 1.0 / n;
+    let (t0, norm2) = center_template(t);
     let mut out = CorrelationMap {
         w: mw,
         h: mh,
@@ -64,6 +289,11 @@ pub fn correlate(base: &[&CachedPlane], t: &[Plane]) -> Option<CorrelationMap> {
     let norm = norm2.sqrt();
     let integrals: Vec<_> = base.iter().map(|p| p.integrals()).collect();
 
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    let use_avx2 = is_x86_feature_detected!("avx2") && is_x86_feature_detected!("fma");
+    #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+    let use_avx2 = false;
+
     let compute_row = |y: usize, row: &mut [f32]| {
         for (x, dst) in row.iter_mut().enumerate() {
             let mut num = 0.0f64;
@@ -74,19 +304,32 @@ pub fn correlate(base: &[&CachedPlane], t: &[Plane]) -> Option<CorrelationMap> {
                 for j in 0..th {
                     let a = &t0[c].v[j * tw..(j + 1) * tw];
                     let o = (y + j) * bw + x;
-                    dot += dot_product(a, &bv[o..o + tw]);
+                    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+                    if use_avx2 {
+                        // SAFETY: Guarded by `is_x86_feature_detected!("avx2") && is_x86_feature_detected!("fma")`.
+                        dot += unsafe { dot_product_avx2(a, &bv[o..o + tw]) };
+                        continue;
+                    }
+                    dot += dot_product_scalar(a, &bv[o..o + tw]);
                 }
                 num += f64::from(dot);
                 let tbl = integrals[c];
                 let iw = tbl.iw;
-                let box_sum = |s: &[f64]| {
-                    s[(y + th) * iw + x + tw] - s[y * iw + x + tw] - s[(y + th) * iw + x]
-                        + s[y * iw + x]
-                };
-                let (a1, a2) = (box_sum(&tbl.sum), box_sum(&tbl.sum_sq));
-                var += a2 - a1 * a1 / n;
+                let row_y = y * iw;
+                let row_yth = (y + th) * iw;
+                let a1 = tbl.sum[row_yth + x + tw] - tbl.sum[row_y + x + tw] - tbl.sum[row_yth + x]
+                    + tbl.sum[row_y + x];
+                let a2 = tbl.sum_sq[row_yth + x + tw]
+                    - tbl.sum_sq[row_y + x + tw]
+                    - tbl.sum_sq[row_yth + x]
+                    + tbl.sum_sq[row_y + x];
+                var += a2 - a1 * a1 * inv_n;
             }
-            let den = norm * var.max(0.0).sqrt();
+            if var <= 1e-6 {
+                *dst = 0.0;
+                continue;
+            }
+            let den = norm * var.sqrt();
             *dst = if den > 1e-6 { (num / den) as f32 } else { 0.0 };
         }
     };
@@ -114,46 +357,38 @@ fn coarse_threshold(confidence: f64) -> f64 {
     (confidence - 0.2).max(0.5)
 }
 
-fn coarse_response(scene: &Scene, t: &BgrImage) -> Option<(CorrelationMap, usize)> {
-    let (th, tw) = (t.h, t.w);
+fn coarse_response_gray(scene: &Scene, tg: &Plane) -> Option<(CorrelationMap, usize)> {
+    let (th, tw) = (tg.h, tg.w);
     if th > scene.img.h || tw > scene.img.w {
         return None;
     }
     let min_dim = th.min(tw);
     let max_dim = scene.img.h.max(scene.img.w);
-    let factor = if min_dim >= 40 && max_dim >= 800 {
+    let factor = if min_dim >= 32 && max_dim >= 800 {
         4
-    } else if min_dim >= 20 && max_dim >= 600 {
+    } else if min_dim >= 12 && max_dim >= 600 {
         2
     } else {
         1
     };
-    let tg = to_gray(t);
-    let (base, tg) = if factor == 1 {
-        (scene.gray.clone(), tg)
+    let (base, tg_scaled) = if factor == 1 {
+        (scene.gray.clone(), None)
     } else {
         (
             scene.reduced_gray(factor),
-            resize_plane(
-                &tg,
+            Some(resize_plane(
+                tg,
                 round_even(tw as f64 / factor as f64),
                 round_even(th as f64 / factor as f64),
-            ),
+            )),
         )
     };
-    if tg.h > base.plane.h || tg.w > base.plane.w || tg.h.min(tg.w) < 4 {
+    let target = tg_scaled.as_ref().unwrap_or(tg);
+    if target.h > base.plane.h || target.w > base.plane.w || target.h.min(target.w) < 4 {
         return None;
     }
-    let m = correlate(&[base.as_ref()], std::slice::from_ref(&tg))?;
+    let m = correlate_gray(base.as_ref(), target)?;
     Some((m, factor))
-}
-
-fn crop_plane(p: &Plane, x: usize, y: usize, w: usize, h: usize) -> Plane {
-    let mut out = Plane::new(w, h);
-    for j in 0..h {
-        out.v[j * w..(j + 1) * w].copy_from_slice(&p.v[(y + j) * p.w + x..(y + j) * p.w + x + w]);
-    }
-    out
 }
 
 fn match_template(
@@ -166,7 +401,8 @@ fn match_template(
     let Some(t) = resize_image(tpl, scale) else {
         return Vec::new();
     };
-    let Some((res, factor)) = coarse_response(scene, &t) else {
+    let tg = to_gray(&t);
+    let Some((res, factor)) = coarse_response_gray(scene, &tg) else {
         return Vec::new();
     };
     let (th, tw) = (t.h as i64, t.w as i64);
@@ -213,19 +449,13 @@ fn match_template(
         if y1 - y0 < th || x1 - x0 < tw {
             continue;
         }
-        let roi_planes: Vec<CachedPlane> = scene
-            .color
-            .iter()
-            .map(|p| {
-                CachedPlane::new(crop_plane(
-                    &p.plane,
-                    x0 as usize,
-                    y0 as usize,
-                    (x1 - x0) as usize,
-                    (y1 - y0) as usize,
-                ))
-            })
-            .collect();
+        let roi_planes = crop_bgr_planes(
+            &scene.img,
+            x0 as usize,
+            y0 as usize,
+            (x1 - x0) as usize,
+            (y1 - y0) as usize,
+        );
         let roi_refs: Vec<&CachedPlane> = roi_planes.iter().collect();
         let Some(fine) = correlate(&roi_refs, &tcor) else {
             continue;
@@ -252,20 +482,26 @@ fn match_template(
     hits
 }
 
-fn hits_at_scale(
+fn hits_at_scale<T: Borrow<BgrImage> + Sync>(
     scene: &Scene,
-    tpls: &[(String, BgrImage)],
+    tpls: &[(String, T)],
     scale: f64,
     confidence: f64,
 ) -> Vec<LabeledHit> {
+    if tpls.len() > 1 {
+        let _ = scene.reduced_gray(4).integrals();
+        let _ = scene.reduced_gray(2).integrals();
+    }
     let all: Vec<LabeledHit> = if tpls.len() > 1 && rayon::current_num_threads() > 1 {
         tpls.par_iter()
-            .flat_map_iter(|(name, tpl)| match_template(scene, tpl, name, scale, confidence))
+            .flat_map_iter(|(name, tpl)| {
+                match_template(scene, tpl.borrow(), name, scale, confidence)
+            })
             .collect()
     } else {
         let mut v = Vec::new();
         for (name, tpl) in tpls {
-            v.extend(match_template(scene, tpl, name, scale, confidence));
+            v.extend(match_template(scene, tpl.borrow(), name, scale, confidence));
         }
         v
     };
@@ -329,9 +565,9 @@ impl ScaleConfig {
     }
 }
 
-fn search_scale(
+fn search_scale<T: Borrow<BgrImage> + Sync>(
     scene: &Scene,
-    tpls: &[(String, BgrImage)],
+    tpls: &[(String, T)],
     confidence: f64,
     cfg: &ScaleConfig,
 ) -> Option<f64> {
@@ -342,31 +578,48 @@ fn search_scale(
         scales.push(e);
         e *= 0.94;
     }
-    // Pre-warm the reduced gray / integral cache in parallel-safe manner
-    let results: Vec<(usize, f64, f64)> = scales
+
+    // Pre-compute template gray planes once and warm downscaled scene integrals before parallel fan-out.
+    let tpl_grays: Vec<Plane> = tpls.iter().map(|(_, t)| to_gray(t.borrow())).collect();
+    let _ = scene.reduced_gray(4).integrals();
+    let _ = scene.reduced_gray(2).integrals();
+    let _ = scene.gray.integrals();
+
+    let jobs: Vec<(usize, usize)> = (0..scales.len())
+        .flat_map(|si| (0..tpl_grays.len()).map(move |ti| (si, ti)))
+        .collect();
+
+    let job_scores: Vec<(usize, f32)> = jobs
         .par_iter()
-        .filter_map(|&sc| {
-            let mut count = 0usize;
-            let mut sum = 0.0f64;
-            for (_, tpl) in tpls {
-                if let Some(t) = resize_image(tpl, sc)
-                    && let Some((m, _)) = coarse_response(scene, &t)
-                {
-                    let v = m.v.iter().copied().fold(f32::MIN, f32::max);
-                    if v >= threshold - 0.05 {
-                        count += 1;
-                        sum += f64::from(v);
-                    }
+        .filter_map(|&(si, ti)| {
+            let sc = scales[si];
+            let tg = &tpl_grays[ti];
+            let scaled = if (sc - 1.0).abs() < 0.005 {
+                tg.clone()
+            } else {
+                let w = round_even(tg.w as f64 * sc);
+                let h = round_even(tg.h as f64 * sc);
+                if w < 8 || h < 8 {
+                    return None;
                 }
-            }
-            (count > 0).then_some((count, sum, sc))
+                resize_plane(tg, w, h)
+            };
+            let (m, _) = coarse_response_gray(scene, &scaled)?;
+            let v = m.v.iter().copied().fold(f32::MIN, f32::max);
+            (v >= threshold - 0.05).then_some((si, v))
         })
         .collect();
 
+    let mut agg = vec![(0usize, 0.0f64); scales.len()];
+    for (si, v) in job_scores {
+        agg[si].0 += 1;
+        agg[si].1 += f64::from(v);
+    }
+
     let mut best: Option<(usize, f64, f64)> = None;
-    for r in results {
-        if best.is_none_or(|b| is_better((r.0, r.1), (b.0, b.1))) {
-            best = Some(r);
+    for (si, (count, sum)) in agg.into_iter().enumerate() {
+        if count > 0 && best.is_none_or(|b| is_better((count, sum), (b.0, b.1))) {
+            best = Some((count, sum, scales[si]));
         }
     }
     let base = best?.2;
@@ -381,9 +634,9 @@ fn search_scale(
     fine.map(|f| f.2)
 }
 
-pub fn detect_images(
+pub fn detect_images<T: Borrow<BgrImage> + Sync>(
     img: BgrImage,
-    tpls: &[(String, BgrImage)],
+    tpls: &[(String, T)],
     confidence: f64,
     cfg: &mut ScaleConfig,
     now: f64,
@@ -393,10 +646,10 @@ pub fn detect_images(
     detect_with_pool(&DEFAULT_POOL, img, tpls, confidence, cfg, now)
 }
 
-pub fn detect_with_pool(
+pub fn detect_with_pool<T: Borrow<BgrImage> + Sync>(
     pool: &VisionPool,
     img: BgrImage,
-    tpls: &[(String, BgrImage)],
+    tpls: &[(String, T)],
     confidence: f64,
     cfg: &mut ScaleConfig,
     now: f64,
@@ -408,9 +661,9 @@ pub fn detect_with_pool(
     pool.install(|| detect_in_scene(&scene, tpls, confidence, cfg, now))
 }
 
-fn detect_in_scene(
+fn detect_in_scene<T: Borrow<BgrImage> + Sync>(
     scene: &Scene,
-    tpls: &[(String, BgrImage)],
+    tpls: &[(String, T)],
     confidence: f64,
     cfg: &mut ScaleConfig,
     now: f64,

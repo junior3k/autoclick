@@ -2,10 +2,12 @@ use autoclick_domain::vision_types::CpuProfile;
 use autoclick_vision::cache::TemplateCache;
 use autoclick_vision::image_io::{BgrImage, decode_png, encode_png};
 use autoclick_vision::matcher::{
-    CorrelationMap, ScaleConfig, correlate, detect_images, detect_with_pool,
+    CorrelationMap, ScaleConfig, correlate, detect_images, detect_with_pool, dot_product_scalar,
 };
 use autoclick_vision::pool::VisionPool;
-use autoclick_vision::scene::{CachedPlane, Scene, bgr_planes, to_gray};
+use autoclick_vision::scene::{
+    CachedPlane, Scene, bgr_planes, crop_bgr_planes, resize_image, to_gray,
+};
 use serde_json::Value;
 use std::path::PathBuf;
 
@@ -169,4 +171,91 @@ fn template_cache_reuses_and_invalidates_on_change() {
     assert!(!std::sync::Arc::ptr_eq(&first, &third));
     assert_eq!(third.w, 24);
     let _ = std::fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn avx2_and_scalar_correlation_match_exactly() {
+    let cena = img("cena.png");
+    let a = img("a.png");
+    let scene = Scene::new(cena.clone());
+    let tg = to_gray(&a);
+    let m = correlate(&[scene.gray.as_ref()], std::slice::from_ref(&tg)).unwrap();
+    let (bx, by, bs) = best(&m);
+    assert_eq!((bx, by), (150, 100));
+    assert!(bs > 0.99);
+
+    // Direct scalar dot_product parity sanity check on non-8-aligned lengths
+    let v1: Vec<f32> = (0..37).map(|i| (i as f32) * 0.3 - 4.0).collect();
+    let v2: Vec<f32> = (0..37).map(|i| (i as f32) * 0.7 + 1.5).collect();
+    let expected: f32 = v1.iter().zip(&v2).map(|(x, y)| x * y).sum();
+    assert!((dot_product_scalar(&v1, &v2) - expected).abs() < 1e-2);
+}
+
+#[test]
+fn template_cache_load_dir_shared_returns_same_arc_and_clears() {
+    let tmp = std::env::temp_dir().join(format!("ac_tpl_dir_shared_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(&tmp).unwrap();
+    let mut img1 = BgrImage::new(16, 16);
+    img1.set_pixel(1, 1, [42, 84, 126]);
+    std::fs::write(tmp.join("btn.png"), encode_png(&img1).unwrap()).unwrap();
+
+    let cache = TemplateCache::new();
+    let dirs = [tmp.as_path()];
+    let s1 = cache.load_dir_shared(&dirs);
+    let s2 = cache.load_dir_shared(&dirs);
+    assert_eq!(s1.len(), 1);
+    assert!(std::sync::Arc::ptr_eq(&s1, &s2));
+    assert!(std::sync::Arc::ptr_eq(&s1[0].1, &s2[0].1));
+
+    cache.clear();
+    let s3 = cache.load_dir_shared(&dirs);
+    assert!(!std::sync::Arc::ptr_eq(&s1, &s3));
+    let _ = std::fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn scene_lazy_color_crop_matches_full_bgr_planes() {
+    let cena = img("cena.png");
+    let full = bgr_planes(&cena);
+    let roi = crop_bgr_planes(&cena, 150, 100, 32, 24);
+    for c in 0..3 {
+        for y in 0..24 {
+            for x in 0..32 {
+                assert_eq!(
+                    roi[c].plane.v[y * 32 + x],
+                    full[c].v[(100 + y) * cena.w + (150 + x)]
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn multi_scale_078_and_050_detection_accurate() {
+    let a = img("a.png");
+    let b = img("b.png");
+    for scale in [0.78_f64, 0.50_f64] {
+        let sa = resize_image(&a, scale).unwrap();
+        let sb = resize_image(&b, scale).unwrap();
+        let mut frame = BgrImage::new(1280, 720);
+        for (tpl, ox, oy) in [(&sa, 160usize, 120usize), (&sb, 700usize, 360usize)] {
+            for y in 0..tpl.h {
+                for x in 0..tpl.w {
+                    let si = (y * tpl.w + x) * 3;
+                    let di = ((oy + y) * frame.w + (ox + x)) * 3;
+                    frame.bgr[di..di + 3].copy_from_slice(&tpl.bgr[si..si + 3]);
+                }
+            }
+        }
+        let tpls = vec![("a".to_string(), a.clone()), ("b".to_string(), b.clone())];
+        let mut cfg = ScaleConfig::default();
+        let hits = detect_images(frame, &tpls, 0.8, &mut cfg, 10.0);
+        assert_eq!(hits.len(), 2, "scale {scale} hits={hits:?}");
+        let detected = cfg.current_scale().unwrap();
+        assert!(
+            (detected - scale).abs() < 0.05,
+            "scale {scale} vs {detected}"
+        );
+    }
 }

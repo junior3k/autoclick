@@ -87,7 +87,11 @@ impl RoutineEnv for LiveRoutineStage {
                 return None;
             }
             let all_tpls = load_active_templates(&self.ctx);
-            let tpls: Vec<_> = all_tpls.into_iter().filter(|(n, _)| n == button).collect();
+            let tpls: Vec<_> = all_tpls
+                .iter()
+                .filter(|(n, _)| n == button)
+                .cloned()
+                .collect();
             if tpls.is_empty() {
                 return Some(false);
             }

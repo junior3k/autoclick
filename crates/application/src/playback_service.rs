@@ -92,13 +92,16 @@ impl LivePlaybackWorld {
             return vec![];
         };
         let all_tpls = load_active_templates(&self.ctx);
-        let tpls: Vec<_> = if filter.is_empty() {
-            all_tpls
+        let filtered: Vec<_>;
+        let tpls = if filter.is_empty() {
+            all_tpls.as_ref()
         } else {
-            all_tpls
-                .into_iter()
+            filtered = all_tpls
+                .iter()
                 .filter(|(n, _)| filter.contains(n))
-                .collect()
+                .cloned()
+                .collect();
+            filtered.as_slice()
         };
         if tpls.is_empty() {
             return vec![];
@@ -107,7 +110,7 @@ impl LivePlaybackWorld {
         let hits = detect_with_pool(
             &self.ctx.vision_pool,
             img,
-            &tpls,
+            tpls,
             self.confidence,
             &mut self.scale_cfg,
             now,

@@ -1,11 +1,13 @@
-//! Template PNG cache keyed by `(PathBuf, modified_time, file_len)`.
+//! Template PNG cache keyed by `(PathBuf, modified_time, file_len)` plus zero-copy directory snapshots.
 
 use crate::image_io::{BgrImage, decode_png};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::SystemTime;
+use std::time::{Duration, Instant, SystemTime};
+
+const DIR_SNAPSHOT_TTL: Duration = Duration::from_millis(500);
 
 struct Entry {
     mtime: SystemTime,
@@ -13,9 +15,16 @@ struct Entry {
     img: Arc<BgrImage>,
 }
 
+struct DirSnapshot {
+    checked_at: Instant,
+    dir_mtimes: Vec<Option<SystemTime>>,
+    items: Arc<[(String, Arc<BgrImage>)]>,
+}
+
 #[derive(Default)]
 pub struct TemplateCache {
     entries: Mutex<HashMap<PathBuf, Entry>>,
+    dir_snapshots: Mutex<HashMap<Vec<PathBuf>, DirSnapshot>>,
 }
 
 impl TemplateCache {
@@ -35,7 +44,7 @@ impl TemplateCache {
                 && e.mtime == mtime
                 && e.len == len
             {
-                return Ok(e.img.clone());
+                return Ok(Arc::clone(&e.img));
             }
         }
 
@@ -48,14 +57,49 @@ impl TemplateCache {
             Entry {
                 mtime,
                 len,
-                img: decoded.clone(),
+                img: Arc::clone(&decoded),
             },
         );
         Ok(decoded)
     }
 
-    pub fn load_dir(&self, dirs: &[&Path]) -> Vec<(String, BgrImage)> {
-        let mut seen = std::collections::HashSet::new();
+    /// Zero-copy directory load returning shared `Arc` slice.
+    /// Reuses cached snapshot within `500 ms` with 0 syscalls, then checks only directory mtimes.
+    #[must_use]
+    pub fn load_dir_shared(&self, dirs: &[&Path]) -> Arc<[(String, Arc<BgrImage>)]> {
+        let key: Vec<PathBuf> = dirs.iter().map(|d| d.to_path_buf()).collect();
+
+        {
+            let guard = self
+                .dir_snapshots
+                .lock()
+                .expect("dir snapshot mutex poisoned");
+            if let Some(snap) = guard.get(&key)
+                && snap.checked_at.elapsed() < DIR_SNAPSHOT_TTL
+            {
+                return Arc::clone(&snap.items);
+            }
+        }
+
+        let cur_mtimes: Vec<Option<SystemTime>> = dirs
+            .iter()
+            .map(|d| fs::metadata(d).and_then(|m| m.modified()).ok())
+            .collect();
+
+        {
+            let mut guard = self
+                .dir_snapshots
+                .lock()
+                .expect("dir snapshot mutex poisoned");
+            if let Some(snap) = guard.get_mut(&key)
+                && snap.dir_mtimes == cur_mtimes
+            {
+                snap.checked_at = Instant::now();
+                return Arc::clone(&snap.items);
+            }
+        }
+
+        let mut seen = HashSet::new();
         let mut out = Vec::new();
         for dir in dirs {
             let Ok(rd) = fs::read_dir(dir) else { continue };
@@ -77,17 +121,42 @@ impl TemplateCache {
                     continue;
                 }
                 if let Ok(img) = self.load_png(&p) {
-                    out.push((stem.to_string(), (*img).clone()));
+                    out.push((stem.to_string(), img));
                 }
             }
         }
-        out
+
+        let items: Arc<[(String, Arc<BgrImage>)]> = out.into();
+        let mut guard = self
+            .dir_snapshots
+            .lock()
+            .expect("dir snapshot mutex poisoned");
+        guard.insert(
+            key,
+            DirSnapshot {
+                checked_at: Instant::now(),
+                dir_mtimes: cur_mtimes,
+                items: Arc::clone(&items),
+            },
+        );
+        items
+    }
+
+    pub fn load_dir(&self, dirs: &[&Path]) -> Vec<(String, BgrImage)> {
+        self.load_dir_shared(dirs)
+            .iter()
+            .map(|(name, img)| (name.clone(), (**img).clone()))
+            .collect()
     }
 
     pub fn clear(&self) {
         self.entries
             .lock()
             .expect("template cache poisoned")
+            .clear();
+        self.dir_snapshots
+            .lock()
+            .expect("dir snapshot mutex poisoned")
             .clear();
     }
 }

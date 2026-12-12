@@ -1,4 +1,5 @@
 //! Thread-safe `Scene` with `Arc<OnceLock<...>>` caching for gray planes, downscaled pyramids, and integral tables.
+//! Color BGR planes are extracted lazily only for small candidate ROIs instead of eagerly for the entire frame.
 
 use crate::image_io::BgrImage;
 use std::sync::{Arc, OnceLock};
@@ -86,6 +87,36 @@ pub fn bgr_planes(img: &BgrImage) -> [Plane; 3] {
         r.v[i] = f32::from(px[2]);
     }
     [b, g, r]
+}
+
+/// Extract 3 BGR `CachedPlane`s only for the candidate ROI `[x0..x0+w, y0..y0+h]`.
+#[must_use]
+pub fn crop_bgr_planes(
+    img: &BgrImage,
+    x0: usize,
+    y0: usize,
+    w: usize,
+    h: usize,
+) -> [CachedPlane; 3] {
+    let mut b = Plane::new(w, h);
+    let mut g = Plane::new(w, h);
+    let mut r = Plane::new(w, h);
+    for j in 0..h {
+        let row_start = ((y0 + j) * img.w + x0) * 3;
+        let row_bytes = &img.bgr[row_start..row_start + w * 3];
+        let dst_row = j * w;
+        for (x, px) in row_bytes.as_chunks::<3>().0.iter().enumerate() {
+            let idx = dst_row + x;
+            b.v[idx] = f32::from(px[0]);
+            g.v[idx] = f32::from(px[1]);
+            r.v[idx] = f32::from(px[2]);
+        }
+    }
+    [
+        CachedPlane::new(b),
+        CachedPlane::new(g),
+        CachedPlane::new(r),
+    ]
 }
 
 #[must_use]
@@ -182,7 +213,6 @@ pub fn resize_image(img: &BgrImage, scale: f64) -> Option<BgrImage> {
 
 pub struct Scene {
     pub img: BgrImage,
-    pub color: [Arc<CachedPlane>; 3],
     pub gray: Arc<CachedPlane>,
     half_gray: Arc<OnceLock<Arc<CachedPlane>>>,
     quarter_gray: Arc<OnceLock<Arc<CachedPlane>>>,
@@ -192,14 +222,8 @@ impl Scene {
     #[must_use]
     pub fn new(img: BgrImage) -> Self {
         let gray = Arc::new(CachedPlane::new(to_gray(&img)));
-        let [b, g, r] = bgr_planes(&img);
         Self {
             img,
-            color: [
-                Arc::new(CachedPlane::new(b)),
-                Arc::new(CachedPlane::new(g)),
-                Arc::new(CachedPlane::new(r)),
-            ],
             gray,
             half_gray: Arc::new(OnceLock::new()),
             quarter_gray: Arc::new(OnceLock::new()),

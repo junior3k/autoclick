@@ -120,25 +120,25 @@ impl ScannerScene for LiveScannerScene {
     fn detect(&mut self, img: &FrameImage, now: f64) -> Result<Vec<LabeledHit>, String> {
         let bgr = BgrImage::from_frame_image(img);
         let mut hits = Vec::new();
-        if self.mode == "imagem" || self.mode == "auto" {
-            let tpls = load_active_templates(&self.ctx);
-            if !tpls.is_empty() {
-                hits.extend(detect_with_pool(
-                    &self.ctx.vision_pool,
-                    bgr.clone(),
-                    &tpls,
-                    self.confidence,
-                    &mut self.scale_cfg,
-                    now,
-                ));
-            }
-        }
         if (self.mode == "texto" || self.mode == "auto") && !self.words.is_empty() {
             let lines = self.ctx.ports.ocr.read_lines(&bgr)?;
             if self.mode == "auto" {
                 hits.extend(find_text_in_line(&lines, &self.words));
             } else {
                 hits.extend(find_text_exact_words(&lines, &self.words));
+            }
+        }
+        if self.mode == "imagem" || self.mode == "auto" {
+            let tpls = load_active_templates(&self.ctx);
+            if !tpls.is_empty() {
+                hits.extend(detect_with_pool(
+                    &self.ctx.vision_pool,
+                    bgr,
+                    &tpls,
+                    self.confidence,
+                    &mut self.scale_cfg,
+                    now,
+                ));
             }
         }
         Ok(dedupe_hits(hits, 15))

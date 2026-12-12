@@ -60,6 +60,7 @@ pub fn analyze_and_save_crop(
         let file = dir.join(format!("{}.png", name.trim()));
         let encoded = encode_png(&crop)?;
         std::fs::write(&file, encoded).map_err(|e| e.to_string())?;
+        ctx.template_cache.clear();
         Some(file.display().to_string())
     } else {
         None
@@ -72,13 +73,15 @@ pub fn analyze_and_save_crop(
     })
 }
 
-/// Loads templates from BOTH the active game `botoes/` and `geral/botoes/`.
+/// Loads templates from BOTH the active game `botoes/` and `geral/botoes/` (zero-copy `Arc`).
 #[must_use]
-pub fn load_active_templates(ctx: &AppContext) -> Vec<(String, BgrImage)> {
+pub fn load_active_templates(
+    ctx: &AppContext,
+) -> std::sync::Arc<[(String, std::sync::Arc<BgrImage>)]> {
     let slug = ctx.active_game_slug();
     let dirs: Vec<PathBuf> = ctx.buttons_dirs(&slug);
     let refs: Vec<&std::path::Path> = dirs.iter().map(PathBuf::as_path).collect();
-    ctx.template_cache.load_dir(&refs)
+    ctx.template_cache.load_dir_shared(&refs)
 }
 
 pub fn test_vision_on_reference(

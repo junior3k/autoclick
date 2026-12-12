@@ -1,13 +1,14 @@
-//! Screen capture: borderless `Windows.Graphics.Capture` (WGC) with transparent GDI `BitBlt` fallback.
+//! Screen capture: persistent borderless `Windows.Graphics.Capture` (`CreateForMonitor`)
+//! with transparent GDI `BitBlt` fallback.
 
 use crate::input::virtual_screen_bounds;
 use autoclick_domain::vision_types::{CaptureMode, Region};
 use autoclick_vision::image_io::BgrImage;
-use std::sync::mpsc;
+use std::sync::{Arc, Condvar, Mutex, OnceLock, mpsc};
 use std::time::Duration;
 use windows::Foundation::TypedEventHandler;
 use windows::Graphics::Capture::{
-    Direct3D11CaptureFramePool, GraphicsCaptureItem, GraphicsCaptureSession,
+    Direct3D11CaptureFrame, Direct3D11CaptureFramePool, GraphicsCaptureItem, GraphicsCaptureSession,
 };
 use windows::Graphics::DirectX::DirectXPixelFormat;
 use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_HARDWARE;
@@ -17,6 +18,7 @@ use windows::Win32::Graphics::Direct3D11::{
     D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext, ID3D11Texture2D,
 };
 use windows::Win32::Graphics::Dxgi::IDXGIDevice;
+use windows::Win32::Graphics::Gdi::HMONITOR;
 use windows::Win32::System::WinRT::Direct3D11::{
     CreateDirect3D11DeviceFromDXGIDevice, IDirect3DDxgiInterfaceAccess,
 };
@@ -25,10 +27,9 @@ use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize};
 use windows::core::Interface;
 use windows_sys::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CAPTUREBLT, CreateCompatibleBitmap,
-    CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetDIBits, ReleaseDC,
-    SRCCOPY, SelectObject,
+    CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetDIBits, GetMonitorInfoW,
+    MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromPoint, ReleaseDC, SRCCOPY, SelectObject,
 };
-use windows_sys::Win32::UI::WindowsAndMessaging::GetDesktopWindow;
 
 #[must_use]
 pub fn capture_gdi(region: Region) -> Option<BgrImage> {
@@ -85,8 +86,13 @@ pub fn capture_gdi(region: Region) -> Option<BgrImage> {
                 );
                 if rows == h as i32 {
                     let mut bgr = vec![0u8; (w * h * 3) as usize];
-                    for (i, px) in buf.as_chunks::<4>().0.iter().enumerate() {
-                        bgr[i * 3..i * 3 + 3].copy_from_slice(&px[..3]);
+                    for (dst, px) in bgr
+                        .as_chunks_mut::<3>()
+                        .0
+                        .iter_mut()
+                        .zip(buf.as_chunks::<4>().0)
+                    {
+                        dst.copy_from_slice(&px[..3]);
                     }
                     img = Some(BgrImage {
                         w: w as usize,
@@ -117,181 +123,382 @@ pub fn is_wgc_supported() -> bool {
     GraphicsCaptureSession::IsSupported().unwrap_or(false)
 }
 
+fn monitor_for_point(px: i32, py: i32) -> Option<(isize, Region)> {
+    // SAFETY: `MonitorFromPoint` and `GetMonitorInfoW` operate on stack-allocated `MONITORINFO`.
+    unsafe {
+        let hmon = MonitorFromPoint(
+            windows_sys::Win32::Foundation::POINT { x: px, y: py },
+            MONITOR_DEFAULTTOPRIMARY,
+        );
+        if hmon.is_null() {
+            return None;
+        }
+        let mut mi = MONITORINFO {
+            cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+            rcMonitor: windows_sys::Win32::Foundation::RECT {
+                left: 0,
+                top: 0,
+                right: 0,
+                bottom: 0,
+            },
+            rcWork: windows_sys::Win32::Foundation::RECT {
+                left: 0,
+                top: 0,
+                right: 0,
+                bottom: 0,
+            },
+            dwFlags: 0,
+        };
+        if GetMonitorInfoW(hmon, &raw mut mi) == 0 {
+            return None;
+        }
+        let r = mi.rcMonitor;
+        Some((
+            hmon as isize,
+            (
+                i64::from(r.left),
+                i64::from(r.top),
+                i64::from(r.right - r.left),
+                i64::from(r.bottom - r.top),
+            ),
+        ))
+    }
+}
+
+fn region_fits_monitor(reg: Region, mon: Region) -> bool {
+    reg.0 >= mon.0
+        && reg.1 >= mon.1
+        && reg.0 + reg.2 <= mon.0 + mon.2
+        && reg.1 + reg.3 <= mon.1 + mon.3
+}
+
+struct LatestFrameSlot {
+    frame: Mutex<Option<Direct3D11CaptureFrame>>,
+    cvar: Condvar,
+}
+
+struct WgcSession {
+    hmon: isize,
+    mon_rect: Region,
+    d3d_dev: ID3D11Device,
+    d3d_ctx: ID3D11DeviceContext,
+    pool: Direct3D11CaptureFramePool,
+    session: GraphicsCaptureSession,
+    token: i64,
+    latest: Arc<LatestFrameSlot>,
+    staging: Option<(u32, u32, ID3D11Texture2D)>,
+    has_staging_frame: bool,
+}
+
+impl Drop for WgcSession {
+    fn drop(&mut self) {
+        let _ = self.pool.RemoveFrameArrived(self.token);
+        let _ = self.session.Close();
+        let _ = self.pool.Close();
+    }
+}
+
+impl WgcSession {
+    fn open(hmon: isize, mon_rect: Region) -> Result<Self, String> {
+        // SAFETY: `RoInitialize` is idempotent on this dedicated MTA thread.
+        unsafe {
+            let _ = RoInitialize(RO_INIT_MULTITHREADED);
+        }
+        let interop = windows::core::factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>()
+            .map_err(|e| format!("WGC interop: {e}"))?;
+        // SAFETY: `hmon` is a valid monitor handle from `MonitorFromPoint`.
+        let item: GraphicsCaptureItem = unsafe {
+            interop
+                .CreateForMonitor(HMONITOR(hmon as *mut core::ffi::c_void))
+                .map_err(|e| format!("WGC CreateForMonitor: {e}"))?
+        };
+
+        let mut d3d_dev: Option<ID3D11Device> = None;
+        let mut d3d_ctx: Option<ID3D11DeviceContext> = None;
+        // SAFETY: Creating hardware D3D11 device for WinRT frame pool.
+        unsafe {
+            D3D11CreateDevice(
+                None,
+                D3D_DRIVER_TYPE_HARDWARE,
+                windows::Win32::Foundation::HMODULE::default(),
+                D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                None,
+                D3D11_SDK_VERSION,
+                Some(&raw mut d3d_dev),
+                None,
+                Some(&raw mut d3d_ctx),
+            )
+            .map_err(|e| format!("D3D11CreateDevice: {e}"))?;
+        }
+        let d3d_dev = d3d_dev.ok_or_else(|| "D3D11 device nulo".to_string())?;
+        let d3d_ctx = d3d_ctx.ok_or_else(|| "D3D11 context nulo".to_string())?;
+        let dxgi_dev: IDXGIDevice = d3d_dev.cast().map_err(|e| format!("IDXGIDevice: {e}"))?;
+        // SAFETY: `dxgi_dev` is a valid `IDXGIDevice`.
+        let winrt_dev = unsafe {
+            CreateDirect3D11DeviceFromDXGIDevice(&dxgi_dev)
+                .map_err(|e| format!("CreateDirect3D11DeviceFromDXGIDevice: {e}"))?
+        };
+        let winrt_d3d: windows::Graphics::DirectX::Direct3D11::IDirect3DDevice =
+            winrt_dev
+                .cast()
+                .map_err(|e| format!("IDirect3DDevice: {e}"))?;
+
+        let size = item.Size().map_err(|e| format!("WGC Size: {e}"))?;
+        let pool = Direct3D11CaptureFramePool::CreateFreeThreaded(
+            &winrt_d3d,
+            DirectXPixelFormat::B8G8R8A8UIntNormalized,
+            2,
+            size,
+        )
+        .map_err(|e| format!("WGC FramePool: {e}"))?;
+
+        let session = pool
+            .CreateCaptureSession(&item)
+            .map_err(|e| format!("WGC CreateCaptureSession: {e}"))?;
+        let _ = session.SetIsBorderRequired(false);
+        let _ = session.SetIsCursorCaptureEnabled(false);
+
+        let latest = Arc::new(LatestFrameSlot {
+            frame: Mutex::new(None),
+            cvar: Condvar::new(),
+        });
+        let latest_cb = Arc::clone(&latest);
+
+        let token = pool
+            .FrameArrived(&TypedEventHandler::new(
+                move |sender: windows::core::Ref<Direct3D11CaptureFramePool>, _| {
+                    if let Ok(p) = sender.ok()
+                        && let Ok(frame) = p.TryGetNextFrame()
+                        && let Ok(mut guard) = latest_cb.frame.lock()
+                    {
+                        *guard = Some(frame);
+                        latest_cb.cvar.notify_all();
+                    }
+                    Ok(())
+                },
+            ))
+            .map_err(|e| format!("WGC FrameArrived: {e}"))?;
+
+        session
+            .StartCapture()
+            .map_err(|e| format!("WGC StartCapture: {e}"))?;
+
+        Ok(Self {
+            hmon,
+            mon_rect,
+            d3d_dev,
+            d3d_ctx,
+            pool,
+            session,
+            token,
+            latest,
+            staging: None,
+            has_staging_frame: false,
+        })
+    }
+
+    fn take_latest_frame(&self, wait: Duration) -> Option<Direct3D11CaptureFrame> {
+        let mut guard = self.latest.frame.lock().ok()?;
+        if let Some(f) = guard.take() {
+            return Some(f);
+        }
+        if wait.is_zero() {
+            return None;
+        }
+        let (mut guard, _) = self.latest.cvar.wait_timeout(guard, wait).ok()?;
+        guard.take()
+    }
+
+    fn capture_region(&mut self, region: Region) -> Result<BgrImage, String> {
+        let frame_opt = if self.has_staging_frame {
+            self.take_latest_frame(Duration::from_millis(2))
+        } else {
+            Some(
+                self.take_latest_frame(Duration::from_millis(450))
+                    .ok_or_else(|| "WGC timeout aguardando primeiro frame".to_string())?,
+            )
+        };
+
+        if let Some(frame) = frame_opt {
+            let surface = frame.Surface().map_err(|e| format!("WGC Surface: {e}"))?;
+            let access: IDirect3DDxgiInterfaceAccess =
+                surface.cast().map_err(|e| format!("DXGI access: {e}"))?;
+            // SAFETY: Extracting `ID3D11Texture2D` from the WinRT capture frame surface.
+            let tex: ID3D11Texture2D = unsafe {
+                access
+                    .GetInterface()
+                    .map_err(|e| format!("GetInterface<ID3D11Texture2D>: {e}"))?
+            };
+            let mut desc = D3D11_TEXTURE2D_DESC::default();
+            // SAFETY: `desc` is a valid out-parameter.
+            unsafe { tex.GetDesc(&raw mut desc) };
+
+            let need_new_staging = self
+                .staging
+                .as_ref()
+                .is_none_or(|(sw, sh, _)| *sw != desc.Width || *sh != desc.Height);
+            if need_new_staging {
+                desc.Usage = D3D11_USAGE_STAGING;
+                desc.BindFlags = 0;
+                desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ.0 as u32;
+                desc.MiscFlags = 0;
+                let mut staging: Option<ID3D11Texture2D> = None;
+                // SAFETY: Creating reusable CPU-readable staging texture.
+                unsafe {
+                    self.d3d_dev
+                        .CreateTexture2D(&raw const desc, None, Some(&raw mut staging))
+                        .map_err(|e| format!("CreateTexture2D staging: {e}"))?;
+                }
+                let staging = staging.ok_or_else(|| "Staging texture nula".to_string())?;
+                self.staging = Some((desc.Width, desc.Height, staging));
+            }
+            if let Some((_, _, ref staging)) = self.staging {
+                // SAFETY: `staging` and `tex` have identical dimensions and format.
+                unsafe {
+                    self.d3d_ctx.CopyResource(staging, &tex);
+                }
+                self.has_staging_frame = true;
+            }
+        }
+
+        let (full_w, full_h, staging) = self
+            .staging
+            .as_ref()
+            .ok_or_else(|| "Staging WGC indisponível".to_string())?;
+        let full_w = *full_w as usize;
+        let full_h = *full_h as usize;
+
+        let ox = ((region.0 - self.mon_rect.0).max(0) as usize).min(full_w);
+        let oy = ((region.1 - self.mon_rect.1).max(0) as usize).min(full_h);
+        let cw = (region.2.max(0) as usize).min(full_w.saturating_sub(ox));
+        let ch = (region.3.max(0) as usize).min(full_h.saturating_sub(oy));
+        if cw == 0 || ch == 0 {
+            return Err("Recorte fora da área capturada".into());
+        }
+
+        let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
+        // SAFETY: Mapping staging texture for CPU read, unmapped immediately after copying the crop.
+        unsafe {
+            self.d3d_ctx
+                .Map(staging, 0, D3D11_MAP_READ, 0, Some(&raw mut mapped))
+                .map_err(|e| format!("D3D11 Map: {e}"))?;
+        }
+
+        let pitch = mapped.RowPitch as usize;
+        let mut out = vec![0u8; cw * ch * 3];
+        // SAFETY: `mapped.pData` covers `full_h * pitch` bytes until `Unmap`.
+        let src_bytes =
+            unsafe { std::slice::from_raw_parts(mapped.pData.cast::<u8>(), full_h * pitch) };
+        for y in 0..ch {
+            let src_row = &src_bytes[(oy + y) * pitch + ox * 4..(oy + y) * pitch + (ox + cw) * 4];
+            let dst_row = &mut out[y * cw * 3..(y + 1) * cw * 3];
+            for (dst, px) in dst_row
+                .as_chunks_mut::<3>()
+                .0
+                .iter_mut()
+                .zip(src_row.as_chunks::<4>().0)
+            {
+                dst.copy_from_slice(&px[..3]);
+            }
+        }
+
+        // SAFETY: Balancing `Map` above.
+        unsafe {
+            self.d3d_ctx.Unmap(staging, 0);
+        }
+
+        Ok(BgrImage {
+            w: cw,
+            h: ch,
+            bgr: out,
+        })
+    }
+}
+
+struct WgcReq {
+    hmon: isize,
+    mon_rect: Region,
+    region: Region,
+    reply: mpsc::Sender<Result<BgrImage, String>>,
+}
+
+fn wgc_worker_tx() -> &'static Mutex<mpsc::Sender<WgcReq>> {
+    static TX: OnceLock<Mutex<mpsc::Sender<WgcReq>>> = OnceLock::new();
+    TX.get_or_init(|| {
+        let (tx, rx) = mpsc::channel::<WgcReq>();
+        let _ = std::thread::Builder::new()
+            .name("autoclick-wgc".into())
+            .spawn(move || {
+                let mut active: Option<WgcSession> = None;
+                while let Ok(req) = rx.recv() {
+                    if active
+                        .as_ref()
+                        .is_some_and(|s| s.hmon != req.hmon || s.mon_rect != req.mon_rect)
+                    {
+                        active = None;
+                    }
+                    if active.is_none() {
+                        match WgcSession::open(req.hmon, req.mon_rect) {
+                            Ok(s) => active = Some(s),
+                            Err(e) => {
+                                let _ = req.reply.send(Err(e));
+                                continue;
+                            }
+                        }
+                    }
+                    let res = active
+                        .as_mut()
+                        .expect("wgc session initialized")
+                        .capture_region(req.region);
+                    if res.is_err() {
+                        active = None;
+                    }
+                    let _ = req.reply.send(res);
+                }
+            });
+        Mutex::new(tx)
+    })
+}
+
 fn capture_wgc_monitor(region: Region) -> Result<BgrImage, String> {
     if !is_wgc_supported() {
         return Err("WGC não suportado nesta versão do Windows".into());
     }
-    let (rx, ry, rw, rh) = region;
-    if rw <= 0 || rh <= 0 {
+    if region.2 <= 0 || region.3 <= 0 {
         return Err("Região inválida".into());
     }
+    let cx = (region.0 + region.2 / 2) as i32;
+    let cy = (region.1 + region.3 / 2) as i32;
+    let (hmon, mon_rect) =
+        monitor_for_point(cx, cy).ok_or_else(|| "Monitor não encontrado para WGC".to_string())?;
+    if !region_fits_monitor(region, mon_rect) {
+        return Err("Região cruza múltiplos monitores; usando GDI".into());
+    }
 
-    // SAFETY: `GetDesktopWindow` returns the desktop HWND for primary screen capture.
-    let hwnd = unsafe { GetDesktopWindow() };
-    let interop = windows::core::factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>()
-        .map_err(|e| format!("WGC interop: {e}"))?;
-    // SAFETY: `hwnd` is a valid HWND.
-    let item: GraphicsCaptureItem = unsafe {
-        interop
-            .CreateForWindow(windows::Win32::Foundation::HWND(hwnd))
-            .map_err(|e| format!("WGC CreateForWindow: {e}"))?
+    let (reply_tx, reply_rx) = mpsc::channel();
+    let req = WgcReq {
+        hmon,
+        mon_rect,
+        region,
+        reply: reply_tx,
     };
-
-    let mut d3d_dev: Option<ID3D11Device> = None;
-    let mut d3d_ctx: Option<ID3D11DeviceContext> = None;
-    // SAFETY: Creating a hardware D3D11 device with BGRA support for WinRT interop.
-    unsafe {
-        D3D11CreateDevice(
-            None,
-            D3D_DRIVER_TYPE_HARDWARE,
-            windows::Win32::Foundation::HMODULE::default(),
-            D3D11_CREATE_DEVICE_BGRA_SUPPORT,
-            None,
-            D3D11_SDK_VERSION,
-            Some(&raw mut d3d_dev),
-            None,
-            Some(&raw mut d3d_ctx),
-        )
-        .map_err(|e| format!("D3D11CreateDevice: {e}"))?;
-    }
-    let d3d_dev = d3d_dev.ok_or_else(|| "D3D11 device nulo".to_string())?;
-    let d3d_ctx = d3d_ctx.ok_or_else(|| "D3D11 context nulo".to_string())?;
-    let dxgi_dev: IDXGIDevice = d3d_dev.cast().map_err(|e| format!("IDXGIDevice: {e}"))?;
-    // SAFETY: `dxgi_dev` is a valid `IDXGIDevice`.
-    let winrt_dev = unsafe {
-        CreateDirect3D11DeviceFromDXGIDevice(&dxgi_dev)
-            .map_err(|e| format!("CreateDirect3D11DeviceFromDXGIDevice: {e}"))?
-    };
-    let winrt_d3d: windows::Graphics::DirectX::Direct3D11::IDirect3DDevice = winrt_dev
-        .cast()
-        .map_err(|e| format!("IDirect3DDevice: {e}"))?;
-
-    let size = item.Size().map_err(|e| format!("WGC Size: {e}"))?;
-    let pool = Direct3D11CaptureFramePool::CreateFreeThreaded(
-        &winrt_d3d,
-        DirectXPixelFormat::B8G8R8A8UIntNormalized,
-        1,
-        size,
-    )
-    .map_err(|e| format!("WGC FramePool: {e}"))?;
-
-    let session = pool
-        .CreateCaptureSession(&item)
-        .map_err(|e| format!("WGC CreateCaptureSession: {e}"))?;
-    // Hide the yellow capture border when supported (Windows 11 / Win10 21H1+).
-    let _ = session.SetIsBorderRequired(false);
-
-    let (tx, rx_chan) = mpsc::channel();
-    let token = pool
-        .FrameArrived(&TypedEventHandler::new(
-            move |sender: windows::core::Ref<Direct3D11CaptureFramePool>, _| {
-                if let Ok(p) = sender.ok()
-                    && let Ok(frame) = p.TryGetNextFrame()
-                {
-                    let _ = tx.send(frame);
-                }
-                Ok(())
-            },
-        ))
-        .map_err(|e| format!("WGC FrameArrived: {e}"))?;
-
-    session
-        .StartCapture()
-        .map_err(|e| format!("WGC StartCapture: {e}"))?;
-
-    let frame = rx_chan
-        .recv_timeout(Duration::from_millis(500))
-        .map_err(|_| "WGC timeout aguardando frame".to_string())?;
-    let _ = pool.RemoveFrameArrived(token);
-    let _ = session.Close();
-
-    let surface = frame.Surface().map_err(|e| format!("WGC Surface: {e}"))?;
-    let access: IDirect3DDxgiInterfaceAccess =
-        surface.cast().map_err(|e| format!("DXGI access: {e}"))?;
-    // SAFETY: Extracting the underlying `ID3D11Texture2D` from the WinRT surface.
-    let tex: ID3D11Texture2D = unsafe {
-        access
-            .GetInterface()
-            .map_err(|e| format!("GetInterface<ID3D11Texture2D>: {e}"))?
-    };
-
-    let mut desc = D3D11_TEXTURE2D_DESC::default();
-    // SAFETY: `desc` is a valid out-param.
-    unsafe { tex.GetDesc(&raw mut desc) };
-    desc.Usage = D3D11_USAGE_STAGING;
-    desc.BindFlags = 0;
-    desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ.0 as u32;
-    desc.MiscFlags = 0;
-
-    let mut staging: Option<ID3D11Texture2D> = None;
-    // SAFETY: Creating a CPU-readable staging texture and copying the captured frame into it.
-    unsafe {
-        d3d_dev
-            .CreateTexture2D(&raw const desc, None, Some(&raw mut staging))
-            .map_err(|e| format!("CreateTexture2D staging: {e}"))?;
-    }
-    let staging = staging.ok_or_else(|| "Staging texture nula".to_string())?;
-    // SAFETY: `staging` and `tex` have identical dimensions and format.
-    unsafe {
-        d3d_ctx.CopyResource(&staging, &tex);
-    }
-
-    let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
-    // SAFETY: Mapping staging texture for CPU read, then unmapping before return.
-    unsafe {
-        d3d_ctx
-            .Map(&staging, 0, D3D11_MAP_READ, 0, Some(&raw mut mapped))
-            .map_err(|e| format!("D3D11 Map: {e}"))?;
-    }
-
-    let full_w = desc.Width as usize;
-    let full_h = desc.Height as usize;
-    let pitch = mapped.RowPitch as usize;
-    let mut full_bgr = vec![0u8; full_w * full_h * 3];
-    // SAFETY: `mapped.pData` is valid for `full_h * pitch` bytes until `Unmap`.
-    let src_bytes =
-        unsafe { std::slice::from_raw_parts(mapped.pData.cast::<u8>(), full_h * pitch) };
-    for y in 0..full_h {
-        let row = &src_bytes[y * pitch..y * pitch + full_w * 4];
-        for (x, px) in row.as_chunks::<4>().0.iter().enumerate() {
-            let dst = (y * full_w + x) * 3;
-            full_bgr[dst..dst + 3].copy_from_slice(&px[..3]);
-        }
-    }
-    // SAFETY: Balancing `Map` above.
-    unsafe {
-        d3d_ctx.Unmap(&staging, 0);
-    }
-
-    let _ = pool.Close();
-
-    // Crop requested sub-region if smaller than monitor
-    let full_img = BgrImage {
-        w: full_w,
-        h: full_h,
-        bgr: full_bgr,
-    };
-    let ox = (rx.max(0) as usize).min(full_w);
-    let oy = (ry.max(0) as usize).min(full_h);
-    let cw = (rw as usize).min(full_w.saturating_sub(ox));
-    let ch = (rh as usize).min(full_h.saturating_sub(oy));
-    if ox == 0 && oy == 0 && cw == full_w && ch == full_h {
-        Ok(full_img)
-    } else {
-        Ok(crop_bgr(&full_img, ox, oy, cw, ch))
-    }
+    wgc_worker_tx()
+        .lock()
+        .map_err(|_| "WGC worker mutex poisoned".to_string())?
+        .send(req)
+        .map_err(|_| "WGC worker thread encerrada".to_string())?;
+    reply_rx
+        .recv_timeout(Duration::from_millis(1200))
+        .map_err(|_| "WGC worker timeout".to_string())?
 }
 
-fn crop_bgr(src: &BgrImage, ox: usize, oy: usize, w: usize, h: usize) -> BgrImage {
-    let mut bgr = Vec::with_capacity(w * h * 3);
-    for y in oy..(oy + h).min(src.h) {
-        let start = (y * src.w + ox) * 3;
-        let end = start + w * 3;
-        if end <= src.bgr.len() {
-            bgr.extend_from_slice(&src.bgr[start..end]);
-        }
-    }
-    BgrImage { w, h, bgr }
+/// Pure WGC capture without GDI fallback (for diagnostics & benchmarks).
+pub fn capture_wgc_only(region: Option<Region>) -> Result<(BgrImage, (i64, i64)), String> {
+    let reg = region
+        .unwrap_or_else(|| monitor_for_point(0, 0).map_or_else(virtual_screen_bounds, |(_, r)| r));
+    let origin = (reg.0, reg.1);
+    let img = capture_wgc_monitor(reg)?;
+    Ok((img, origin))
 }
 
 pub fn capture_region(
@@ -312,17 +519,41 @@ pub fn capture_region(
                     .ok_or_else(|| "Falha ao capturar tela via WGC e fallback GDI.".into())
             }),
         CaptureMode::Auto => {
-            // Try WGC for single-monitor / non-negative primary captures; fallback transparently to GDI
-            if region.is_some()
-                && reg.0 >= 0
-                && reg.1 >= 0
-                && let Ok(img) = capture_wgc_monitor(reg)
+            let target = region.unwrap_or_else(|| monitor_for_point(0, 0).map_or(reg, |(_, r)| r));
+            if let Ok(img) = capture_wgc_monitor(target)
+                && target == reg
             {
                 return Ok((img, origin));
             }
             capture_gdi(reg)
                 .map(|img| (img, origin))
                 .ok_or_else(|| "Falha ao capturar tela.".into())
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn capture_gdi_smoke_or_headless() {
+        let res = capture_gdi((0, 0, 64, 64));
+        if let Some(img) = res {
+            assert_eq!((img.w, img.h), (64, 64));
+            assert_eq!(img.bgr.len(), 64 * 64 * 3);
+        }
+    }
+
+    #[test]
+    fn capture_wgc_only_warm_reuse_smoke() {
+        if !is_wgc_supported() {
+            return;
+        }
+        if let Ok((img1, _)) = capture_wgc_only(Some((0, 0, 64, 64))) {
+            assert_eq!((img1.w, img1.h), (64, 64));
+            let (img2, _) = capture_wgc_only(Some((0, 0, 64, 64))).expect("warm wgc frame");
+            assert_eq!((img2.w, img2.h), (64, 64));
         }
     }
 }

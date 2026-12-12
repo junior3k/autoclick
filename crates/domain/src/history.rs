@@ -67,7 +67,7 @@ fn json_real(v: Option<&Value>) -> f64 {
     }
 }
 
-#[derive(Debug, PartialEq, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 pub struct HistoryAggregate {
     pub sessoes: i64,
     pub acoes: i64,

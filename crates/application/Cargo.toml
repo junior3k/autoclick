@@ -1,0 +1,24 @@
+[package]
+name = "autoclick-application"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+autoclick-domain.workspace = true
+autoclick-vision.workspace = true
+autoclick-storage.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+specta.workspace = true
+thiserror.workspace = true
+chrono.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+image.workspace = true
+ed25519-dalek.workspace = true
+sha2.workspace = true

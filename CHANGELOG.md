@@ -2,6 +2,9 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.42.3
+- Corrigido o deploy do site (GitHub Pages): o pacote do site era montado no runner Windows e o passo "deploy-pages" não o encontrava (“No artifacts named github-pages”). Agora o site é montado no Windows, enviado como artefato comum e publicado por um job separado no Linux. Nada muda no programa.
+
 ## 0.42.2
 - Corrigido: a janela escolhida pelo título não era achada quando o texto tinha espaço sobrando no começo ou no fim (ex.: `Roblox `).
 

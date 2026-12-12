@@ -1,6 +1,6 @@
 # Publica uma versão do Autoclick (Rust): Release no GitHub + site de download e manifesto de atualização (GitHub Pages).
 #
-#   (CHANGELOG.md com a seção "## 0.42.2")  ->  git tag v0.42.2 && git push origin v0.42.2
+#   (CHANGELOG.md com a seção "## 0.42.3")  ->  git tag v0.42.3 && git push origin v0.42.3
 #
 # A tag precisa ser igual à versão em rust/app/Cargo.toml. O site nunca regride para uma versão mais velha
 # que a que já está no ar.
@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag já publicada (ex.: v0.42.2) para refazer só o site"
+        description: "Tag já publicada (ex.: v0.42.3) para refazer só o site"
         required: true
 permissions:
   contents: write
@@ -29,9 +29,8 @@ env:
 jobs:
   publicar:
     runs-on: windows-latest
-    environment:
-      name: github-pages
-      url: https://ac.cabro.me/
+    outputs:
+      deploy: ${{ steps.site.outputs.deploy }}
     defaults:
       run:
         shell: bash
@@ -86,11 +85,28 @@ jobs:
         run: |
           ATUAL=""; [ -f _atual.json ] && ATUAL="--atual _atual.json"
           cargo run -q --manifest-path rust/Cargo.toml -p xtask -- montar-site --tag "$TAG" --repo "${{ github.repository }}" --arquivos _release_rust --saida _site --dominio "$DOMINIO" $ATUAL
+      # O deploy do Pages roda em outro job (Linux): empacotar o site num runner Windows falha.
+      - uses: actions/upload-artifact@v4
+        if: steps.site.outputs.deploy == 'true'
+        with:
+          name: site
+          path: _site
+          include-hidden-files: true
+          if-no-files-found: error
+  site:
+    needs: publicar
+    if: needs.publicar.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: https://ac.cabro.me/
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: _site
       - uses: actions/configure-pages@v5
-        if: steps.site.outputs.deploy == 'true'
       - uses: actions/upload-pages-artifact@v3
-        if: steps.site.outputs.deploy == 'true'
         with:
           path: _site
       - uses: actions/deploy-pages@v4
-        if: steps.site.outputs.deploy == 'true'

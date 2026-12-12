@@ -25,6 +25,8 @@ import type {
 type CommandsMap = typeof commands;
 
 let config: Record<string, unknown> = {
+  tema: 'escuro',
+  coordenadas: 'topo',
   jogo: 'geral',
   janela: '',
   atalho_pausar: 'F8',
@@ -47,10 +49,16 @@ let config: Record<string, unknown> = {
   max_cliques: 0,
   duracao_auto: 0,
   variacao: 0,
-  som_tipo: 'suave',
+  som_tipo: 'sino',
   som_volume: 60,
   som_volta: false,
+  som_gravacao: true,
+  som_reproducao: false,
+  som_contagem: false,
+  notificar_windows: true,
   icone_bandeja: true,
+  atualizar_ao_abrir: true,
+  detectar_jogo: true,
   teclas_opostas: 'w=s,a=d',
 };
 
@@ -211,7 +219,17 @@ export const mockCommands: CommandsMap = {
   }),
   cmdRobloxClues: async () => 'Modo navegador: logs locais indisponíveis.',
   cmdGetGameStatisticsJson: async () =>
-    JSON.stringify([{ jogo: 'geral', sessoes: historySessions.length, acoes: 4, segundos: 14.2 }]),
+    JSON.stringify([
+      {
+        jogo: 'geral',
+        nome: 'Geral',
+        sessoes: historySessions.length,
+        segundos: historySessions.reduce((acc, s) => acc + Number(s.duracao_seg ?? 0), 0),
+        voltas: historySessions.length,
+        voltas_h: historySessions.length ? 12.5 : 0,
+        seg_volta: historySessions.length ? 14.2 : 0,
+      },
+    ]),
   cmdExportGameStatisticsCsv: async () => null,
   cmdStartRecording: async (_args: RecordStartArgs_Deserialize) => {
     runStatus = { running: true, paused: false, mode: 'gravar' };
@@ -372,7 +390,17 @@ export const mockCommands: CommandsMap = {
       partidas: historySessions.length,
       falhas: 0,
       segundos: historySessions.reduce((acc, s) => acc + Number(s.duracao_seg ?? 0), 0),
-      por_dia: [],
+      por_dia: historySessions.length
+        ? [
+            ['2026-12-06', 0],
+            ['2026-12-07', 2],
+            ['2026-12-08', 0],
+            ['2026-12-09', 5],
+            ['2026-12-10', 3],
+            ['2026-12-11', 1],
+            ['2026-12-12', 4],
+          ]
+        : [],
     },
     sessoes_json: JSON.stringify(historySessions),
   }),

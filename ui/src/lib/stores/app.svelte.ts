@@ -1,21 +1,23 @@
 import { api, type AppEvent } from '../api';
-import type { GameProfile, HotkeyConflict, RunStatusDto_Serialize, UpdateInfoDto } from '../bindings';
+import type {
+  GameProfile,
+  HotkeyConflict,
+  RunStatusDto_Serialize,
+  UpdateInfoDto,
+} from '../bindings';
 
 export type TabId =
   | 'gravar'
   | 'rotinas'
   | 'automatico'
   | 'botoes'
-  | 'ferramentas'
-  | 'historico'
   | 'jogos'
-  | 'config';
+  | 'historico'
+  | 'config'
+  | 'ajuda';
 
-export interface ToastItem {
-  id: number;
-  kind: 'info' | 'ok' | 'warn' | 'err';
-  text: string;
-}
+export type TemaId = 'escuro' | 'claro';
+export type CoordPos = 'topo' | 'rodape' | 'oculto';
 
 export interface ConfirmState {
   open: boolean;
@@ -24,6 +26,22 @@ export interface ConfirmState {
   confirmLabel: string;
   danger: boolean;
   resolve: ((ok: boolean) => void) | null;
+}
+
+export interface PromptState {
+  open: boolean;
+  title: string;
+  body: string;
+  initialValue: string;
+  placeholder: string;
+  okLabel: string;
+  resolve: ((value: string | null) => void) | null;
+}
+
+function applyThemeToDocument(tema: TemaId) {
+  if (typeof document !== 'undefined') {
+    document.documentElement.dataset.tema = tema;
+  }
 }
 
 class AppStore {
@@ -50,11 +68,14 @@ class AppStore {
     avisos: 0,
   });
   logs = $state<string[]>([]);
-  toasts = $state<ToastItem[]>([]);
+  consoleOpen = $state(false);
+  consoleSummary = $state('Pronto.');
+  mouseCoord = $state<{ x: number | null; y: number | null }>({ x: null, y: null });
+  previewUrl = $state<string | null>(null);
   hotkeyConflicts = $state<HotkeyConflict[]>([]);
   updateInfo = $state<UpdateInfoDto | null>(null);
   novidadesRaw = $state<string | null>(null);
-  helpOpen = $state(false);
+
   confirm = $state<ConfirmState>({
     open: false,
     title: '',
@@ -64,10 +85,26 @@ class AppStore {
     resolve: null,
   });
 
-  #nextToastId = 1;
+  prompt = $state<PromptState>({
+    open: false,
+    title: '',
+    body: '',
+    initialValue: '',
+    placeholder: '',
+    okLabel: 'Criar',
+    resolve: null,
+  });
 
   activeGameSlug = $derived(
     typeof this.config.jogo === 'string' && this.config.jogo ? this.config.jogo : 'geral',
+  );
+
+  tema = $derived<TemaId>(this.config.tema === 'claro' ? 'claro' : 'escuro');
+
+  coordPos = $derived<CoordPos>(
+    this.config.coordenadas === 'rodape' || this.config.coordenadas === 'oculto'
+      ? this.config.coordenadas
+      : 'topo',
   );
 
   stopKeyLabel = $derived(
@@ -82,16 +119,20 @@ class AppStore {
       : 'F8',
   );
 
-  toast(text: string, kind: ToastItem['kind'] = 'info') {
-    const id = this.#nextToastId++;
-    this.toasts = [...this.toasts, { id, kind, text }];
-    setTimeout(() => {
-      this.toasts = this.toasts.filter((t) => t.id !== id);
-    }, 4000);
+  addLog(line: string) {
+    const clean = line.trim();
+    if (!clean) return;
+    this.logs = [...this.logs.slice(-499), clean];
+    this.consoleSummary = clean;
   }
 
-  dismissToast(id: number) {
-    this.toasts = this.toasts.filter((t) => t.id !== id);
+  clearLogs() {
+    this.logs = [];
+    this.consoleSummary = 'Pronto.';
+  }
+
+  toast(text: string, _kind: 'info' | 'ok' | 'warn' | 'err' = 'info') {
+    this.addLog(text);
   }
 
   askConfirm(
@@ -117,6 +158,30 @@ class AppStore {
     cb?.(ok);
   }
 
+  askPrompt(
+    title: string,
+    body: string,
+    opts?: { initialValue?: string; placeholder?: string; okLabel?: string },
+  ): Promise<string | null> {
+    return new Promise((resolve) => {
+      this.prompt = {
+        open: true,
+        title,
+        body,
+        initialValue: opts?.initialValue ?? '',
+        placeholder: opts?.placeholder ?? '',
+        okLabel: opts?.okLabel ?? 'Criar',
+        resolve,
+      };
+    });
+  }
+
+  resolvePrompt(value: string | null) {
+    const cb = this.prompt.resolve;
+    this.prompt = { ...this.prompt, open: false, resolve: null };
+    cb?.(value);
+  }
+
   async refreshCore() {
     const [cfgRaw, gamesList, status, ver, upd, nov] = await Promise.all([
       api.getConfigJson(),
@@ -127,6 +192,7 @@ class AppStore {
       api.cmdGetNovidades(),
     ]);
     this.config = JSON.parse(cfgRaw) as Record<string, unknown>;
+    applyThemeToDocument(this.config.tema === 'claro' ? 'claro' : 'escuro');
     this.games = gamesList;
     this.runStatus = status;
     this.version = ver;
@@ -138,9 +204,17 @@ class AppStore {
   async saveConfig(patch: Record<string, unknown>) {
     const res = await api.saveConfigJson(JSON.stringify(patch));
     this.config = { ...this.config, ...patch };
+    if (patch.tema === 'claro' || patch.tema === 'escuro') {
+      applyThemeToDocument(patch.tema);
+    }
     if (res.conflicts.length > 0) {
       this.hotkeyConflicts = res.conflicts;
-      this.toast(`${res.conflicts.length} atalho(s) em conflito.`, 'warn');
+      this.addLog(`${res.conflicts.length} atalho(s) em conflito.`);
+    } else if (
+      Object.keys(patch).some((k) => k.startsWith('atalho_')) &&
+      this.hotkeyConflicts.length > 0
+    ) {
+      this.hotkeyConflicts = await api.listHotkeyConflicts();
     }
     return res;
   }
@@ -149,7 +223,8 @@ class AppStore {
     await api.cmdSwitchGame(slug);
     const cfgRaw = await api.getConfigJson();
     this.config = JSON.parse(cfgRaw) as Record<string, unknown>;
-    this.toast(`Jogo ativo: ${slug}`, 'ok');
+    applyThemeToDocument(this.config.tema === 'claro' ? 'claro' : 'escuro');
+    this.addLog(`Jogo ativo: ${slug}`);
   }
 
   handleEvent(ev: AppEvent) {
@@ -157,7 +232,7 @@ class AppStore {
       case 'log':
       case 'live_event': {
         const line = ev.kind === 'log' ? `[${ev.source}] ${ev.line}` : ev.line;
-        this.logs = [...this.logs.slice(-199), line];
+        this.addLog(line);
         break;
       }
       case 'status':
@@ -178,7 +253,7 @@ class AppStore {
         break;
       case 'finished':
         this.runStatus = { running: false, paused: false, mode: null };
-        this.toast(`${ev.modo}: ${ev.motivo}`, 'info');
+        this.addLog(`${ev.modo}: ${ev.motivo}`);
         break;
       case 'hotkey_conflicts':
         this.hotkeyConflicts = ev.conflicts;
@@ -186,6 +261,7 @@ class AppStore {
       case 'hotkey_triggered':
         break;
       case 'preview_updated':
+        this.previewUrl = ev.url;
         break;
     }
   }

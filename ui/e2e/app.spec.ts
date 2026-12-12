@@ -1,68 +1,80 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
-test.describe('Autoclick Svelte 5 UI E2E', () => {
-  test('navigates all 8 pages, updates settings, edits scripts, buttons, history, and help', async ({
-    page,
-  }) => {
-    const errors: string[] = [];
-    page.on('pageerror', (err) => errors.push(err.message));
-
-    await page.goto('/');
-    await expect(page.getByText('Autoclick inteligente', { exact: true })).toBeVisible();
-
-    // 1. Gravar e Reproduzir: create script and open EditorGravacaoModal
-    await page.getByLabel('Nome do novo script').fill('farm_e2e');
-    await page.getByRole('button', { name: 'Criar script' }).click();
-    await page.getByRole('button', { name: 'Editar eventos' }).click();
-    await expect(page.getByRole('dialog')).toBeVisible();
-    await page.getByRole('button', { name: 'Fechar', exact: true }).click();
-
-    // 2. Rotinas
-    await page.getByRole('button', { name: 'Rotinas' }).click();
-    await expect(page.getByText('Etapas da rotina')).toBeVisible();
-
-    // 3. Automático
-    await page.getByRole('button', { name: 'Automático' }).click();
-    await expect(page.getByText('Modo Automático (Visão / OCR)')).toBeVisible();
-
-    // 4. Botões: add button + undo
-    await page.getByRole('button', { name: 'Botões' }).click();
-    await page.getByRole('button', { name: '+ Novo botão' }).click();
-    await page.getByLabel('Nome da regra').fill('E2EBotao');
-    await page.getByRole('button', { name: 'Salvar botão' }).click();
-    await expect(page.getByText('E2EBotao', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Desfazer' }).click();
-    await expect(page.getByText('E2EBotao', { exact: true })).not.toBeVisible();
-
-    // 5. Ferramentas
-    await page.getByRole('button', { name: 'Ferramentas' }).click();
-    await page.getByRole('button', { name: 'Capturar tela' }).click();
-    await page.getByRole('button', { name: 'Testar visão' }).click();
-    await expect(page.getByText(/Jogar \(94%\)/)).toBeVisible();
-
-    // 6. Jogos
-    await page.getByRole('button', { name: 'Jogos' }).click();
-    await expect(page.getByText('Perfis cadastrados')).toBeVisible();
-
-    // 7. Configurações: CPU profile, capture mode, diagnostics
-    await page.getByRole('button', { name: 'Configurações' }).click();
-    await page.getByLabel('Perfil de CPU da Visão Computacional').selectOption('leve');
-    await page.getByLabel('Modo de captura de tela').selectOption('gdi');
-    await page.getByRole('button', { name: 'Salvar configurações' }).click();
-    await page.getByRole('button', { name: 'Coletar diagnóstico' }).click();
-    await expect(page.getByText(/WGC suportado:/)).toBeVisible();
-
-    // 8. Histórico: clear via native <dialog>
-    await page.getByRole('button', { name: 'Histórico' }).click();
-    await page.getByRole('button', { name: 'Limpar histórico' }).click();
-    await page.getByRole('button', { name: 'Limpar tudo' }).click();
-    await expect(page.getByText('Nenhuma sessão registrada neste período.')).toBeVisible();
-
-    // 9. Ajuda modal
-    await page.getByRole('button', { name: 'Ajuda' }).click();
-    await expect(page.getByText('Ajuda rápida — Autoclick inteligente')).toBeVisible();
-    await page.getByRole('button', { name: 'Fechar', exact: true }).click();
-
-    expect(errors).toEqual([]);
+test('restored original UI navigates all 8 pages, toggles themes, console, and modals cleanly', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text());
   });
+
+  await page.goto('/');
+
+  // Shell & Gravar page
+  await expect(page.locator('.marca')).toContainText('Autoclick');
+  await expect(page.locator('#estado-texto')).toHaveText('Parado');
+  await expect(page.getByRole('heading', { name: 'Gravar' })).toBeVisible();
+  await expect(page.locator('.pg')).toBeVisible();
+  await expect(page.locator('.novos .importar')).toHaveCount(2);
+
+  // Collapsible console
+  const consoleBtn = page.locator('#console-barra');
+  await expect(consoleBtn).toHaveAttribute('aria-expanded', 'false');
+  await consoleBtn.click();
+  await expect(consoleBtn).toHaveAttribute('aria-expanded', 'true');
+  await consoleBtn.click();
+
+  // Create script via PromptDialog and open EditorGravacaoModal
+  await page.getByRole('button', { name: 'Criar', exact: true }).click();
+  await page.locator('dialog[open] input.campo').fill('teste_e2e');
+  await page.locator('dialog[open] button[data-ok]').click();
+  await expect(page.locator('.lista')).toContainText('teste_e2e');
+
+  await page.getByRole('button', { name: 'Editar' }).first().click();
+  await expect(page.locator('dialog.ed[open]')).toBeVisible();
+  await page.locator('dialog.ed[open]').getByRole('button', { name: 'Fechar' }).click();
+
+  // Navigate through remaining pages
+  await page.locator('nav.lateral').getByRole('button', { name: 'Rotinas' }).click();
+  await expect(page.getByRole('heading', { name: 'Rotinas' })).toBeVisible();
+
+  await page.locator('nav.lateral').getByRole('button', { name: 'Automático' }).click();
+  await expect(page.getByRole('heading', { name: 'Automático' })).toBeVisible();
+  await expect(page.locator('.modo.on')).toBeVisible();
+  await expect(page.locator('.vis .seg button')).toHaveCount(2);
+
+  await page.locator('nav.lateral').getByRole('button', { name: 'Botões' }).click();
+  await expect(page.getByRole('heading', { name: 'Botões' })).toBeVisible();
+
+  await page.locator('nav.lateral').getByRole('button', { name: 'Jogos' }).click();
+  await expect(page.getByRole('heading', { name: 'Jogos', exact: true })).toBeVisible();
+
+  await page.locator('nav.lateral').getByRole('button', { name: 'Histórico' }).click();
+  await expect(page.getByRole('heading', { name: 'Histórico' })).toBeVisible();
+  await expect(page.getByLabel('Ações por dia nos últimos 7 dias')).toBeVisible();
+
+  // Configurações: theme toggle + CPU profile + capture mode + tabs
+  await page.locator('nav.lateral').getByRole('button', { name: 'Configurações' }).click();
+  await expect(page.getByRole('heading', { name: 'Configurações' })).toBeVisible();
+  await expect(page.locator('.chave > .trilho').first()).toBeVisible();
+
+  await page.getByRole('radio', { name: 'Claro' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-tema', 'claro');
+  await page.getByRole('radio', { name: 'Escuro' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-tema', 'escuro');
+
+  await page.getByRole('radio', { name: 'Leve' }).click();
+  await page.getByRole('radio', { name: 'WGC' }).click();
+
+  await page.getByRole('tab', { name: 'Atalhos' }).click();
+  await expect(page.getByText('Pausar / Continuar')).toBeVisible();
+
+  // Ajuda full page
+  await page.locator('nav.lateral').getByRole('button', { name: 'Ajuda' }).click();
+  await expect(page.getByRole('heading', { name: 'Ajuda' })).toBeVisible();
+  await page.getByRole('button', { name: 'Desempenho e captura' }).click();
+  await expect(page.getByRole('heading', { name: 'Desempenho e captura' })).toBeVisible();
+
+  expect(errors).toEqual([]);
 });

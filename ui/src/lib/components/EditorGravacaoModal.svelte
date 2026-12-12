@@ -1,183 +1,335 @@
 <script lang="ts">
-  import Modal from './Modal.svelte';
   import { api } from '../api';
   import { appStore } from '../stores/app.svelte';
 
-  let {
-    open = $bindable(false),
-    scriptName,
-    onsaved,
-  }: {
-    open?: boolean;
-    scriptName: string;
+  interface Props {
+    scriptName: string | null;
+    onclose: () => void;
     onsaved?: () => void;
-  } = $props();
+  }
 
-  interface EditorRow {
+  interface EditorLine {
     i: number;
     t: number;
     tipo: string;
     resumo: string;
+    bruto: Record<string, unknown>;
   }
 
-  let rows = $state<EditorRow[]>([]);
+  interface EditorView {
+    script: string;
+    cauda: number;
+    linhas: EditorLine[];
+    eventos: Record<string, unknown>[];
+  }
+
+  let { scriptName, onclose, onsaved }: Props = $props();
+  let dialogEl = $state<HTMLDialogElement | null>(null);
+
+  let loading = $state(false);
+  let saving = $state(false);
+  let aviso = $state('');
   let events = $state<Record<string, unknown>[]>([]);
-  let selected = $state<Set<number>>(new Set());
+  let lines = $state<EditorLine[]>([]);
   let cauda = $state(0);
-  let busy = $state(false);
-  let waitAbove = $state(2.0);
-  let waitTo = $state(1.0);
+  let savedSnapshot = $state('[]');
+  let savedCauda = $state(0);
+
+  let undoStack = $state<string[]>([]);
+  let redoStack = $state<string[]>([]);
+  let selected = $state<number[]>([]);
+  let anchor = $state<number | null>(null);
+
+  const dirty = $derived(
+    JSON.stringify(events) !== savedSnapshot || cauda !== savedCauda,
+  );
+
+  function fmtSec(s: number): string {
+    return `${s.toFixed(2).replace('.', ',')} s`;
+  }
+
+  function applyView(view: EditorView) {
+    lines = view.linhas;
+    events = view.eventos;
+    cauda = view.cauda;
+    selected = selected.filter((idx) => idx >= 0 && idx < view.eventos.length);
+  }
+
+  async function loadScript(name: string) {
+    loading = true;
+    aviso = '';
+    try {
+      const raw = await api.cmdLoadEditorViewJson(name);
+      const view = JSON.parse(raw) as EditorView;
+      applyView(view);
+      savedSnapshot = JSON.stringify(view.eventos);
+      savedCauda = view.cauda;
+      undoStack = [];
+      redoStack = [];
+      selected = view.eventos.length > 0 ? [0] : [];
+      anchor = view.eventos.length > 0 ? 0 : null;
+    } catch (e) {
+      aviso = String(e);
+    } finally {
+      loading = false;
+    }
+  }
 
   $effect(() => {
-    if (open && scriptName) {
-      void loadView();
+    if (!dialogEl) return;
+    if (scriptName && !dialogEl.open) {
+      dialogEl.showModal();
+      void loadScript(scriptName);
+    } else if (!scriptName && dialogEl.open) {
+      dialogEl.close();
     }
   });
 
-  function applyViewJson(raw: string) {
-    const data = JSON.parse(raw) as {
-      linhas?: EditorRow[];
-      eventos?: Record<string, unknown>[];
-      cauda?: number;
-    };
-    rows = data.linhas ?? [];
-    events = data.eventos ?? [];
-    cauda = Number(data.cauda ?? 0);
-    selected = new Set();
-  }
-
-  async function loadView() {
-    busy = true;
-    try {
-      const raw = await api.cmdLoadEditorViewJson(scriptName);
-      applyViewJson(raw);
-    } catch (e) {
-      appStore.toast(String(e), 'err');
-    } finally {
-      busy = false;
-    }
+  function pushUndo() {
+    undoStack = [...undoStack.slice(-29), JSON.stringify(events)];
+    redoStack = [];
   }
 
   async function runOp(op: Record<string, unknown>) {
-    busy = true;
     try {
+      pushUndo();
       const raw = await api.cmdApplyEditorOpJson(JSON.stringify(events), JSON.stringify(op));
-      applyViewJson(raw);
+      const view = JSON.parse(raw) as EditorView;
+      applyView(view);
+      aviso = '';
     } catch (e) {
-      appStore.toast(String(e), 'err');
-    } finally {
-      busy = false;
+      aviso = String(e);
+    }
+  }
+
+  function undo() {
+    const prev = undoStack.at(-1);
+    if (!prev) return;
+    redoStack = [...redoStack, JSON.stringify(events)];
+    undoStack = undoStack.slice(0, -1);
+    const parsed = JSON.parse(prev) as Record<string, unknown>[];
+    void runRawRebuild(parsed);
+  }
+
+  function redo() {
+    const next = redoStack.at(-1);
+    if (!next) return;
+    undoStack = [...undoStack, JSON.stringify(events)];
+    redoStack = redoStack.slice(0, -1);
+    const parsed = JSON.parse(next) as Record<string, unknown>[];
+    void runRawRebuild(parsed);
+  }
+
+  async function runRawRebuild(nextEvents: Record<string, unknown>[]) {
+    const raw = await api.cmdApplyEditorOpJson(
+      JSON.stringify(nextEvents),
+      JSON.stringify({ op: 'noop' }),
+    );
+    const view = JSON.parse(raw) as EditorView;
+    applyView(view);
+  }
+
+  function selectRow(idx: number, e: MouseEvent) {
+    if (e.shiftKey && anchor !== null) {
+      const a = Math.min(anchor, idx);
+      const b = Math.max(anchor, idx);
+      const range: number[] = [];
+      for (let k = a; k <= b; k++) range.push(k);
+      selected = range;
+    } else if (e.ctrlKey || e.metaKey) {
+      if (selected.includes(idx)) {
+        selected = selected.filter((x) => x !== idx);
+      } else {
+        selected = [...selected, idx].sort((x, y) => x - y);
+      }
+      anchor = idx;
+    } else {
+      selected = [idx];
+      anchor = idx;
     }
   }
 
   async function save() {
-    busy = true;
+    if (!scriptName || !dirty) return true;
+    saving = true;
     try {
       await api.cmdSaveEditorEvents(scriptName, JSON.stringify(events), cauda);
-      appStore.toast('Gravação salva.', 'ok');
-      open = false;
+      savedSnapshot = JSON.stringify(events);
+      savedCauda = cauda;
+      aviso = '';
+      appStore.addLog(`Gravação "${scriptName}" salva.`);
       onsaved?.();
+      return true;
     } catch (e) {
-      appStore.toast(String(e), 'err');
+      aviso = `Não consegui salvar: ${String(e)}`;
+      return false;
     } finally {
-      busy = false;
+      saving = false;
     }
   }
 
-  function toggleRow(i: number) {
-    const next = new Set(selected);
-    if (next.has(i)) next.delete(i);
-    else next.add(i);
-    selected = next;
+  async function playSelection() {
+    if (selected.length === 0) return;
+    const from = Math.min(...selected);
+    const to = Math.max(...selected);
+    try {
+      await api.cmdPlayEditorSlice(JSON.stringify(events), from, to);
+      aviso = `Reproduzindo eventos ${from + 1}–${to + 1}…`;
+    } catch (e) {
+      aviso = String(e);
+    }
+  }
+
+  async function computeInverse() {
+    const first = selected[0];
+    if (first === undefined) return;
+    try {
+      const res = await api.cmdComputeInverse(JSON.stringify(events), first);
+      events = JSON.parse(res.events_json) as Record<string, unknown>[];
+      await runRawRebuild(events);
+      aviso = res.message ?? 'Evento inverso calculado.';
+    } catch (e) {
+      aviso = String(e);
+    }
+  }
+
+  async function closeModal() {
+    if (dirty) {
+      const ok = await appStore.askConfirm(
+        'Descartar alterações?',
+        'Você fez alterações nesta gravação que ainda não foram salvas.',
+        { confirmLabel: 'Descartar', danger: true },
+      );
+      if (!ok) return;
+    }
+    onclose();
+  }
+
+  function handleKeydown(e: KeyboardEvent) {
+    if (!scriptName) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      undo();
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+      e.preventDefault();
+      redo();
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      void save();
+    } else if (e.key === 'Delete' && selected.length > 0) {
+      e.preventDefault();
+      void runOp({ op: 'delete', indices: selected });
+    }
   }
 </script>
 
-<Modal bind:open title="Editor de gravação — {scriptName}">
-  <div style="display: flex; flex-direction: column; gap: 12px;">
-    <div class="row">
-      <button
-        type="button"
-        disabled={busy || selected.size === 0}
-        onclick={() => runOp({ op: 'delete', indices: [...selected] })}
-      >
-        Apagar selecionados ({selected.size})
-      </button>
-      <button
-        type="button"
-        disabled={busy || selected.size === 0}
-        onclick={() => runOp({ op: 'duplicate', indices: [...selected] })}
-      >
-        Duplicar
-      </button>
-      <label class="row" style="gap: 4px;">
-        <span class="muted">Encurtar esperas &gt;</span>
-        <input type="number" step="0.5" bind:value={waitAbove} style="width: 68px;" />
-        <span class="muted">para</span>
-        <input type="number" step="0.5" bind:value={waitTo} style="width: 68px;" />
-        <button
-          type="button"
-          disabled={busy}
-          onclick={() => runOp({ op: 'shorten_waits', above: waitAbove, to: waitTo })}
-        >
-          Aplicar
-        </button>
-      </label>
-    </div>
+<svelte:window onkeydown={handleKeydown} />
 
-    <div style="max-height: 290px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px;">
+<dialog
+  bind:this={dialogEl}
+  class="ed"
+  aria-label={scriptName ? `Editar ${scriptName}` : 'Editor de gravação'}
+  oncancel={(e) => {
+    e.preventDefault();
+    void closeModal();
+  }}
+>
+  <h2>Editar “{scriptName ?? ''}”</h2>
+  <div class="mudo">
+    Ctrl+Z desfaz · Ctrl+Y refaz · Ctrl+S salva · Shift/Ctrl marcam vários · Delete apaga
+  </div>
+
+  <div class="ed-barra">
+    <button
+      class="btn"
+      type="button"
+      disabled={selected.length === 0}
+      onclick={() => runOp({ op: 'delete', indices: selected })}
+    >
+      Apagar
+    </button>
+    <button
+      class="btn"
+      type="button"
+      onclick={() => runOp({ op: 'shorten_waits', above: 1.5, to: 1.0 })}
+    >
+      Encurtar esperas
+    </button>
+    <button
+      class="btn"
+      type="button"
+      disabled={selected.length === 0}
+      onclick={computeInverse}
+    >
+      Inverso
+    </button>
+    <span class="ed-sep"></span>
+    <button class="btn" type="button" disabled={undoStack.length === 0} onclick={undo}>
+      Desfazer
+    </button>
+    <button class="btn" type="button" disabled={redoStack.length === 0} onclick={redo}>
+      Refazer
+    </button>
+    <span class="ed-sep"></span>
+    <button
+      class="btn"
+      type="button"
+      disabled={selected.length === 0}
+      onclick={playSelection}
+    >
+      Testar seleção
+    </button>
+  </div>
+
+  <div class="ed-tabela">
+    {#if loading}
+      <p class="mudo" style="padding:12px">Carregando eventos…</p>
+    {:else if lines.length === 0}
+      <p class="mudo" style="padding:12px">Este script ainda não possui eventos.</p>
+    {:else}
       <table>
         <thead>
           <tr>
-            <th></th>
             <th>#</th>
-            <th>Tempo (s)</th>
-            <th>Tipo</th>
-            <th>Resumo</th>
+            <th class="num">Tempo</th>
+            <th class="num">Espera</th>
+            <th>Ação</th>
           </tr>
         </thead>
         <tbody>
-          {#if rows.length === 0}
-            <tr>
-              <td colspan="5" class="muted">Nenhum evento neste script.</td>
+          {#each lines as row, idx (row.i)}
+            {@const prevT = idx > 0 ? (lines[idx - 1]?.t ?? 0) : 0}
+            {@const wait = Math.max(0, row.t - prevT)}
+            <tr
+              class:atual={selected.includes(idx)}
+              class:marcador={row.tipo === 'aguardar_marcador'}
+              class:tecla={row.tipo === 'tecla'}
+              class:longa={wait > 2.5}
+              onclick={(e) => selectRow(idx, e)}
+            >
+              <td>{idx + 1}</td>
+              <td class="num">{fmtSec(row.t)}</td>
+              <td class="num espera">{fmtSec(wait)}</td>
+              <td>{row.resumo}</td>
             </tr>
-          {:else}
-            {#each rows as row (row.i)}
-              <tr>
-                <td>
-                  <input
-                    type="checkbox"
-                    checked={selected.has(row.i)}
-                    onchange={() => toggleRow(row.i)}
-                  />
-                </td>
-                <td>{row.i + 1}</td>
-                <td>{row.t.toFixed(2)}s</td>
-                <td>{row.tipo}</td>
-                <td>{row.resumo}</td>
-              </tr>
-            {/each}
-          {/if}
+          {/each}
         </tbody>
       </table>
-    </div>
-
-    <div class="row" style="justify-content: space-between;">
-      <label class="row">
-        <span class="muted">Cauda (s):</span>
-        <input type="number" step="0.1" bind:value={cauda} style="width: 80px;" />
-      </label>
-      <div class="row">
-        <button
-          type="button"
-          disabled={busy || events.length === 0}
-          onclick={() => api.cmdPlayEditorSlice(JSON.stringify(events), 0, events.length - 1)}
-        >
-          Testar trecho
-        </button>
-        <button type="button" class="primary" disabled={busy} onclick={save}>
-          Salvar alterações
-        </button>
-      </div>
-    </div>
+    {/if}
   </div>
-</Modal>
+
+  <div class="ed-aviso">{aviso}</div>
+
+  <div class="ed-fim">
+    <div class="ed-rodape mudo">
+      {events.length} evento{events.length === 1 ? '' : 's'} · {selected.length} selecionado{selected.length === 1 ? '' : 's'}
+      {#if dirty}
+        · <strong>Alterações não salvas</strong>
+      {/if}
+    </div>
+    <button class="btn" type="button" onclick={() => void closeModal()}>Fechar</button>
+    <button class="btn pri" type="button" disabled={!dirty || saving} onclick={() => void save()}>
+      {saving ? 'Salvando…' : 'Salvar'}
+    </button>
+  </div>
+</dialog>

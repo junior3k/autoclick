@@ -1,93 +1,190 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { api } from '../api';
   import type { HistoryOverviewDto } from '../bindings';
   import { appStore } from '../stores/app.svelte';
 
-  let days = $state(30);
-  let overview = $state<HistoryOverviewDto | null>(null);
-  let sessoes = $derived.by(() => {
-    if (!overview) return [];
+  interface SessionItem {
+    modo?: string;
+    motivo?: string;
+    duracao_seg?: number;
+    partidas?: number;
+    total_acoes?: number;
+    inicio?: string;
+    fim?: string;
+  }
+
+  const MODOS: Record<string, string> = {
+    gravar: 'Gravar',
+    reproduzir: 'Reproduzir',
+    rotina: 'Rotina',
+    imagem: 'Imagem',
+    texto: 'Texto',
+    auto: 'Automático',
+    automatico: 'Automático',
+  };
+
+  let overview = $state<HistoryOverviewDto>({
+    agregado: {
+      sessoes: 0,
+      acoes: 0,
+      partidas: 0,
+      falhas: 0,
+      segundos: 0,
+      por_dia: [],
+    },
+    sessoes_json: '[]',
+  });
+  let sessions = $state<SessionItem[]>([]);
+
+  const maxDay = $derived(
+    Math.max(1, ...overview.agregado.por_dia.map(([, n]) => n)),
+  );
+
+  function duracao(seg: number | null | undefined): string {
+    const s = Math.round(Number(seg ?? 0));
+    const hh = Math.floor(s / 3600);
+    const mm = Math.floor((s % 3600) / 60);
+    const ss = s % 60;
+    if (hh) return `${hh} h ${String(mm).padStart(2, '0')} min`;
+    return mm ? `${mm} min ${String(ss).padStart(2, '0')} s` : `${ss} s`;
+  }
+
+  function quando(iso: string | undefined): string {
+    const t = String(iso ?? '');
+    return t.length >= 16 ? `${t.slice(8, 10)}/${t.slice(5, 7)} ${t.slice(11, 16)}` : '–';
+  }
+
+  function motivo(m: string | undefined): string {
+    const t = String(m ?? '');
+    if (t === 'concluído' || t === 'concluido') return 'Concluída';
+    if (t === 'parado') return 'Parada por você';
+    if (t === 'encerrado') return 'Encerrada';
+    if (t.startsWith('erro')) return `Erro${t.slice(4)}`;
+    return t || '–';
+  }
+
+  function fmtDay(d: string): string {
+    if (d.length >= 10 && d[4] === '-') return `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+    if (d.length >= 5) return `${d.slice(3, 5)}/${d.slice(0, 2)}`;
+    return d;
+  }
+
+  function numero(n: number | undefined): string {
+    return Number(n ?? 0).toLocaleString('pt-BR');
+  }
+
+  async function refresh() {
     try {
-      return JSON.parse(overview.sessoes_json) as Record<string, unknown>[];
-    } catch {
-      return [];
+      const ov = await api.cmdGetHistory(30);
+      overview = ov;
+      sessions = JSON.parse(ov.sessoes_json) as SessionItem[];
+    } catch (e) {
+      appStore.addLog(String(e));
     }
+  }
+
+  onMount(() => {
+    void refresh();
   });
 
-  $effect(() => {
-    void loadHistory(days);
-  });
-
-  async function loadHistory(d: number) {
-    overview = await api.cmdGetHistory(d);
+  async function exportCsv() {
+    const dest = await appStore.askPrompt(
+      'Exportar histórico CSV',
+      'Caminho de destino para o arquivo CSV:',
+      { initialValue: 'historico.csv', okLabel: 'Exportar' },
+    );
+    if (!dest) return;
+    try {
+      const count = await api.cmdExportHistoryCsv(dest);
+      appStore.addLog(`${count} sessão(ões) exportada(s) para ${dest}.`);
+    } catch (e) {
+      appStore.addLog(String(e));
+    }
   }
 
   async function clearHistory() {
     const ok = await appStore.askConfirm(
-      'Limpar histórico',
-      'Apagar todas as sessões registradas do histórico?',
-      { confirmLabel: 'Limpar tudo', danger: true },
+      'Limpar histórico?',
+      'Todas as sessões gravadas serão apagadas.',
+      { confirmLabel: 'Limpar', danger: true },
     );
     if (!ok) return;
-    await api.cmdClearHistory();
-    await loadHistory(days);
-    appStore.toast('Histórico limpo.', 'info');
-  }
-
-  async function exportCsv() {
-    const count = await api.cmdExportHistoryCsv('historico_exportado.csv');
-    appStore.toast(`Exportadas ${count} sessão(ões) para historico_exportado.csv.`, 'ok');
+    try {
+      await api.cmdClearHistory();
+      await refresh();
+      appStore.addLog('Histórico limpo.');
+    } catch (e) {
+      appStore.addLog(String(e));
+    }
   }
 </script>
 
-<div class="card">
-  <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
-    <div class="row">
-      <h2 style="margin: 0;">Histórico de sessões</h2>
-      <select bind:value={days}>
-        <option value={7}>Últimos 7 dias</option>
-        <option value={30}>Últimos 30 dias</option>
-        <option value={365}>Último ano</option>
-      </select>
-    </div>
-    <div class="row">
-      <button type="button" onclick={exportCsv}>Exportar CSV</button>
-      <button type="button" class="danger" onclick={clearHistory}>Limpar histórico</button>
-    </div>
+<div class="pg">
+  <h1>Histórico</h1>
+
+  <div class="tot">
+    <div><b>{numero(overview.agregado.sessoes)}</b><span>Sessões</span></div>
+    <div><b>{numero(overview.agregado.acoes)}</b><span>Ações</span></div>
+    <div><b>{numero(overview.agregado.partidas)}</b><span>Partidas</span></div>
+    <div><b>{duracao(overview.agregado.segundos)}</b><span>Tempo ativo</span></div>
+    <div><b>{numero(overview.agregado.falhas)}</b><span>Falhas</span></div>
   </div>
 
-  {#if overview}
-    <div class="row" style="margin-bottom: 12px;">
-      <span class="badge">Sessões: {overview.agregado.sessoes}</span>
-      <span class="badge ok">Ações: {overview.agregado.acoes}</span>
-      <span class="badge">Tempo total: {(overview.agregado.segundos ?? 0).toFixed(1)}s</span>
-    </div>
+  {#if overview.agregado.por_dia.length > 0}
+    <section class="cx">
+      <h3>Ações por dia</h3>
+      <p class="sub">Últimos 7 dias (cliques e arrastos).</p>
+      <div class="barras" role="img" aria-label="Ações por dia nos últimos 7 dias">
+        {#each overview.agregado.por_dia as [dia, qtd] (dia)}
+          <div>
+            <em>{qtd ? numero(qtd) : ''}</em>
+            <i style="height:{Math.max(2, Math.round((qtd / maxDay) * 80))}px"></i>
+            {fmtDay(dia)}
+          </div>
+        {/each}
+      </div>
+    </section>
+  {/if}
 
-    {#if sessoes.length === 0}
-      <p class="muted">Nenhuma sessão registrada neste período.</p>
-    {:else}
-      <table>
+  {#if sessions.length === 0}
+    <section class="cx vazio">
+      <p class="mudo">Ainda não há sessões. Grave ou reproduza algo e ela aparece aqui.</p>
+    </section>
+  {:else}
+    <section class="cx tabela">
+      <table class="sessoes">
         <thead>
           <tr>
-            <th>Modo</th>
-            <th>Jogo</th>
-            <th>Motivo</th>
-            <th>Ações</th>
+            <th>Terminou</th>
+            <th>Função</th>
             <th>Duração</th>
+            <th class="n">Ações</th>
+            <th class="n">Partidas</th>
+            <th>Como terminou</th>
           </tr>
         </thead>
         <tbody>
-          {#each sessoes as row, idx (idx)}
+          {#each sessions as s, i (`${i}:${s.inicio ?? ''}`)}
             <tr>
-              <td>{String(row.modo ?? '')}</td>
-              <td>{String(row.jogo ?? '')}</td>
-              <td>{String(row.motivo ?? '')}</td>
-              <td>{String(row.total_acoes ?? 0)}</td>
-              <td>{Number(row.duracao_seg ?? 0).toFixed(1)}s</td>
+              <td>{quando(s.fim ?? s.inicio)}</td>
+              <td>{MODOS[String(s.modo ?? '')] ?? String(s.modo ?? '–')}</td>
+              <td>{duracao(s.duracao_seg)}</td>
+              <td class="n">{numero(s.total_acoes)}</td>
+              <td class="n">{numero(s.partidas)}</td>
+              <td>{motivo(s.motivo)}</td>
             </tr>
           {/each}
         </tbody>
       </table>
-    {/if}
+    </section>
   {/if}
+
+  <div class="rod">
+    <button class="btn" type="button" onclick={() => void refresh()}>Atualizar</button>
+    <button class="btn" type="button" onclick={() => void exportCsv()}>Exportar CSV…</button>
+    <button class="btn perigo" type="button" onclick={() => void clearHistory()}>
+      Limpar histórico
+    </button>
+  </div>
 </div>

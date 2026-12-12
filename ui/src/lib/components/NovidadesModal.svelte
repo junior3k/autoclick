@@ -1,29 +1,48 @@
 <script lang="ts">
-  import Modal from './Modal.svelte';
   import { appStore } from '../stores/app.svelte';
 
-  let open = $derived(appStore.novidadesRaw !== null);
-  let parsed = $derived.by(() => {
-    if (!appStore.novidadesRaw) return null;
-    try {
-      return JSON.parse(appStore.novidadesRaw) as { versao?: string; notas?: string };
-    } catch {
-      return null;
+  let dialogEl = $state<HTMLDialogElement | null>(null);
+
+  const lines = $derived(
+    String(appStore.novidadesRaw ?? '')
+      .split('\n')
+      .map((l) => l.replace(/^\s*[-*•]\s*/, '').trim())
+      .filter(Boolean),
+  );
+
+  $effect(() => {
+    if (!dialogEl) return;
+    if (appStore.novidadesRaw && !dialogEl.open) {
+      dialogEl.showModal();
+    } else if (!appStore.novidadesRaw && dialogEl.open) {
+      dialogEl.close();
     }
   });
+
+  function close() {
+    appStore.novidadesRaw = null;
+  }
 </script>
 
-{#if parsed}
-  <Modal
-    open={open}
-    title="Novidades da versão {parsed.versao ?? appStore.version}"
-    onclose={() => (appStore.novidadesRaw = null)}
-  >
-    <p style="white-space: pre-wrap; line-height: 1.5;">{parsed.notas ?? ''}</p>
-    <div class="row" style="justify-content: flex-end; margin-top: 14px;">
-      <button type="button" class="primary" onclick={() => (appStore.novidadesRaw = null)}>
-        Entendi
-      </button>
-    </div>
-  </Modal>
-{/if}
+<dialog
+  bind:this={dialogEl}
+  aria-label="Novidades"
+  oncancel={(e) => {
+    e.preventDefault();
+    close();
+  }}
+>
+  <h2>O que mudou na versão {appStore.version}</h2>
+  {#if lines.length > 0}
+    <ul>
+      {#each lines as item (item)}
+        <li>{item}</li>
+      {/each}
+    </ul>
+  {:else}
+    <p class="mudo">Sem notas para esta versão.</p>
+  {/if}
+  <div class="fim">
+    <button class="btn pri" type="button" onclick={close}>Entendi</button>
+  </div>
+</dialog>

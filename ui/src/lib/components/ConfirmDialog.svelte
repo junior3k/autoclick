@@ -1,34 +1,41 @@
 <script lang="ts">
   import { appStore } from '../stores/app.svelte';
 
-  let dlg = $state<HTMLDialogElement | null>(null);
+  let dialogEl = $state<HTMLDialogElement | null>(null);
 
   $effect(() => {
-    const el = dlg;
-    if (!el) return;
-    if (appStore.confirm.open && !el.open) {
-      el.showModal();
-    } else if (!appStore.confirm.open && el.open) {
-      el.close();
+    if (!dialogEl) return;
+    if (appStore.confirm.open && !dialogEl.open) {
+      dialogEl.showModal();
+    } else if (!appStore.confirm.open && dialogEl.open) {
+      dialogEl.close();
     }
   });
 </script>
 
 <dialog
-  bind:this={dlg}
+  bind:this={dialogEl}
+  aria-label={appStore.confirm.title || 'Confirmação'}
   oncancel={(e) => {
     e.preventDefault();
     appStore.resolveConfirm(false);
   }}
-  aria-label={appStore.confirm.title}
 >
-  <h3 style="margin-top: 0;">{appStore.confirm.title}</h3>
-  <p class="muted" style="margin-bottom: 16px;">{appStore.confirm.body}</p>
-  <div class="row" style="justify-content: flex-end;">
-    <button type="button" onclick={() => appStore.resolveConfirm(false)}>Cancelar</button>
+  <h2>{appStore.confirm.title}</h2>
+  <p>{appStore.confirm.body}</p>
+  <div class="fim">
     <button
+      class="btn"
       type="button"
-      class={appStore.confirm.danger ? 'danger' : 'primary'}
+      data-cancelar
+      onclick={() => appStore.resolveConfirm(false)}
+    >
+      Cancelar
+    </button>
+    <button
+      class="btn {appStore.confirm.danger ? 'perigo' : 'pri'}"
+      type="button"
+      data-ok
       onclick={() => appStore.resolveConfirm(true)}
     >
       {appStore.confirm.confirmLabel}

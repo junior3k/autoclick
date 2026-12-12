@@ -1,59 +1,125 @@
 <script lang="ts">
-  let {
-    value = $bindable(''),
-    label,
-    onchange,
-  }: {
-    value?: string;
+  interface Props {
     label: string;
-    onchange?: (next: string) => void;
-  } = $props();
+    help?: string;
+    value: string;
+    defaultValue: string;
+    conflict?: string;
+    onchange: (next: string) => void;
+  }
 
-  let listening = $state(false);
-  const inputId = $derived(`hk-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
+  let { label, help = '', value, defaultValue, conflict = '', onchange }: Props = $props();
+  let capturing = $state(false);
 
-  function handleKeyDown(e: KeyboardEvent) {
-    if (!listening) return;
+  const SPECIAL_KEYS: Record<string, string> = {
+    Escape: 'ESC',
+    ' ': 'SPACE',
+    Spacebar: 'SPACE',
+    Enter: 'ENTER',
+    Tab: 'TAB',
+    Backspace: 'BACKSPACE',
+    Delete: 'DELETE',
+    Insert: 'INSERT',
+    Home: 'HOME',
+    End: 'END',
+    PageUp: 'PAGEUP',
+    PageDown: 'PAGEDOWN',
+    ArrowUp: 'UP',
+    ArrowDown: 'DOWN',
+    ArrowLeft: 'LEFT',
+    ArrowRight: 'RIGHT',
+  };
+
+  const parts = $derived(
+    String(value || defaultValue)
+      .split(/\+(?=.)/)
+      .filter(Boolean),
+  );
+
+  function formatKeyEvent(e: KeyboardEvent): string | null {
+    if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) {
+      return null;
+    }
+    const combo: string[] = [];
+    if (e.ctrlKey) combo.push('Ctrl');
+    if (e.altKey) combo.push('Alt');
+    if (e.shiftKey) combo.push('Shift');
+
+    let keyName = SPECIAL_KEYS[e.key];
+    if (!keyName) {
+      keyName = e.key.length === 1 ? e.key.toUpperCase() : e.key.toUpperCase();
+    }
+    combo.push(keyName);
+    return combo.join('+');
+  }
+
+  function handleKeydown(e: KeyboardEvent) {
+    if (!capturing) return;
     e.preventDefault();
     e.stopPropagation();
     if (e.key === 'Escape') {
-      listening = false;
+      capturing = false;
       return;
     }
-    if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) {
-      return;
+    const combo = formatKeyEvent(e);
+    if (combo) {
+      capturing = false;
+      onchange(combo);
     }
-    const parts: string[] = [];
-    if (e.ctrlKey) parts.push('Ctrl');
-    if (e.altKey) parts.push('Alt');
-    if (e.shiftKey) parts.push('Shift');
-    const keyName = e.key.length === 1 ? e.key.toUpperCase() : e.key;
-    parts.push(keyName);
-    value = parts.join('+');
-    listening = false;
-    onchange?.(value);
   }
 </script>
 
-<div class="field">
-  <label for={inputId}>{label}</label>
-  <div class="row">
-    <input
-      id={inputId}
-      type="text"
-      bind:value
-      readonly={listening}
-      placeholder="Ex: F9"
-      onkeydown={handleKeyDown}
-      onchange={() => onchange?.(value)}
-      style="width: 140px;"
-    />
-    <button
-      type="button"
-      class={listening ? 'primary' : ''}
-      onclick={() => (listening = !listening)}
-    >
-      {listening ? 'Pressione a tecla...' : 'Capturar'}
-    </button>
+<svelte:window onkeydown={handleKeydown} />
+
+<div class="cp">
+  <span>{label}</span>
+  <div class="cp-ctl">
+    <div class="unid">
+      <span class="caps">
+        {#if capturing}
+          <kbd class="k seg">?</kbd>
+        {:else}
+          {#each parts as part, i (i)}
+            {#if i > 0}
+              <span class="mais">+</span>
+            {/if}
+            <kbd class="k">{part}</kbd>
+          {/each}
+        {/if}
+      </span>
+      <button
+        class="btn"
+        type="button"
+        onclick={() => {
+          capturing = !capturing;
+        }}
+      >
+        {capturing ? 'Cancelar' : 'Mudar'}
+      </button>
+      <button
+        class="btn leve"
+        type="button"
+        disabled={capturing || value === defaultValue}
+        onclick={() => {
+          capturing = false;
+          onchange(defaultValue);
+        }}
+      >
+        Padrão
+      </button>
+    </div>
+    {#if capturing}
+      <div class="aguarda">
+        <i></i>Segure Ctrl, Alt ou Shift e aperte a tecla final. Esc cancela.
+      </div>
+    {/if}
   </div>
+  {#if help || conflict}
+    <div class="dica">
+      {help}
+      {#if conflict}
+        <div class="erro-campo">⚠ {conflict}</div>
+      {/if}
+    </div>
+  {/if}
 </div>

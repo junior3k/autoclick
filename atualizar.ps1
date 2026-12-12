@@ -1,4 +1,4 @@
-#requires -Version 7.0
+﻿#requires -Version 7.0
 <#
 .SYNOPSIS
     Aplica no projeto o zip enviado pelo Claude (autoclick_X.Y.Z.zip), copiando cada arquivo para o lugar certo.
@@ -68,8 +68,8 @@ if (-not $Projeto) {
     $Projeto = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 }
 $Projeto = (Resolve-Path -LiteralPath $Projeto).Path
-if (-not (Test-Path -LiteralPath (Join-Path $Projeto 'rust\app\Cargo.toml'))) {
-    throw "Não parece a pasta do projeto (falta rust\app\Cargo.toml): $Projeto"
+if (-not (Test-Path -LiteralPath (Join-Path $Projeto 'crates\desktop\Cargo.toml'))) {
+    throw "Não parece a pasta do projeto (falta crates\desktop\Cargo.toml): $Projeto"
 }
 
 # ---------------------------------------------------------------- qual zip
@@ -110,11 +110,11 @@ $protegidosCaminho = @('legacy/autoclick/chave_publica.py', 'legacy/autoclick/se
 $paraLegacy = @('autoclick', 'autoclick_inteligente.py', 'autoclick.spec', 'construir_exe.bat', 'iniciar.bat',
                 'iniciar.vbs', 'botoes.exemplo.json', 'tests', 'tools', 'pyproject.toml', 'uv.lock')
 
-$script:protegerPublicacao = $false   # ligado quando o seu rust/app/publicacao.json já tem o endereço do site
+$script:protegerPublicacao = $false   # ligado quando o seu crates/desktop/publicacao.json já tem o endereço do site
 
 function Test-Protegido([string]$rel) {
     $r = $rel -replace '\\', '/'
-    if ($script:protegerPublicacao -and $r -eq 'rust/app/publicacao.json') { return $true }
+    if ($script:protegerPublicacao -and $r -eq 'crates/desktop/publicacao.json') { return $true }
     $partes = $r.Split('/')
     if ($partes -contains '__pycache__' -or $r.EndsWith('.pyc')) { return $true }
     if ($partes[0] -in $protegidosRaiz) { return $true }
@@ -125,16 +125,15 @@ function Test-Protegido([string]$rel) {
 # ---------------------------------------------------------------- limpeza do que não vai para o repositório
 # Linhas que precisam estar no .gitignore (compilação do Rust/Tauri e lixo de teste).
 $linhasGitignore = @(
-    '# Compilação (Rust/Tauri)', '/rust/target/', '**/target/', '/rust/app/gen/schemas/', '*.pdb', '*.rlib', '*.rmeta',
-    '# Python', '__pycache__/', '*.pyc', '.pytest_cache/', '.venv/',
+    '# Compilação (Rust/Tauri)', '/target/', '**/target/', '/crates/desktop/gen/', '*.pdb', '*.rlib', '*.rmeta',
+    '# Frontend (Svelte/Vite/Playwright)', '/ui/node_modules/', '/ui/dist/', '/ui/.svelte-kit/', '/ui/test-results/', '/ui/playwright-report/',
     '# Gerados por testes e publicação', '/_release/', '/_release_rust/', '/_atualizacao/'
 )
 # Pastas de compilação que podem ser apagadas do disco (só aparecem se você rodou cargo build/run/test).
-$pastasDeCompilacao = @('rust\target', 'rust\app\target', 'rust\core\target', 'rust\win\target', 'rust\xtask\target',
-                        'rust\app\gen\schemas', '_release_rust')
+$pastasDeCompilacao = @('target', 'crates\desktop\gen', '_release_rust', 'ui\dist', 'ui\test-results', 'ui\playwright-report')
 # Padrões que não podem estar no índice do git (git rm --cached; os arquivos do disco não são tocados aqui).
-$padroesFora = @('rust/target', ':(glob)rust/**/target/**', 'rust/app/gen/schemas', '_release_rust', ':(glob)**/*.pdb',
-                 ':(glob)**/__pycache__/**', ':(glob)**/*.pyc')
+$padroesFora = @('target', ':(glob)**/target/**', 'crates/desktop/gen', '_release_rust', 'ui/node_modules', 'ui/dist', ':(glob)**/*.pdb',
+                 ':(glob)**/*.rlib', ':(glob)**/*.rmeta')
 
 function Get-TamanhoMB([string]$pasta) {
     try {
@@ -235,25 +234,10 @@ function Get-ValorJson([string]$arq, [string]$nome) {
 }
 
 function Invoke-PublicacaoJson([string]$proj, [bool]$simular) {
-    $arq = Join-Path $proj 'rust/app/publicacao.json'
+    $arq = Join-Path $proj 'crates/desktop/publicacao.json'
     if (-not (Test-Path -LiteralPath $arq)) { return }
     if ((Get-ValorJson $arq 'servidor_url') -ne '') { return }
-    foreach ($py in 'legacy/autoclick/servidor_padrao.py', 'autoclick/servidor_padrao.py') {
-        $f = Join-Path $proj $py
-        if (-not (Test-Path -LiteralPath $f)) { continue }
-        $m = [regex]::Match((Get-Content -LiteralPath $f -Raw -Encoding UTF8), 'URL_PADRAO\s*=\s*["'']([^"'']+)["'']')
-        if (-not $m.Success) { continue }
-        $url = $m.Groups[1].Value.Trim().TrimEnd('/')
-        Write-Host ''
-        Write-Host "publicacao.json: endereço do site = $url (vindo de $py, uma vez só)" -ForegroundColor Cyan
-        if (-not $simular) {
-            $o = Get-Content -LiteralPath $arq -Raw -Encoding UTF8 | ConvertFrom-Json
-            $o.servidor_url = $url
-            [IO.File]::WriteAllText($arq, (($o | ConvertTo-Json) + "`n"), (New-Object Text.UTF8Encoding($false)))
-        }
-        return
-    }
-    Write-Warning 'rust/app/publicacao.json está sem servidor_url e não achei servidor_padrao.py: o atualizador do programa fica desativado até você preencher.'
+    Write-Warning 'crates/desktop/publicacao.json está sem servidor_url.'
 }
 
 function Invoke-Publicacao([string]$proj, [string]$versao) {
@@ -282,7 +266,7 @@ function Get-VersaoDoProjeto([string]$pasta) {
     # A versão do projeto é a MAIOR entre o Python (pyproject.toml) e o Rust (rust/app/Cargo.toml):
     # as duas seguem a mesma linha de números e a tag v<versão> vale para a que estiver à frente.
     $achadas = @()
-    foreach ($rel in @('legacy\pyproject.toml', 'pyproject.toml', 'rust\app\Cargo.toml')) {
+    foreach ($rel in @('Cargo.toml', 'crates\desktop\Cargo.toml')) {
         $arq = Join-Path $pasta $rel
         if (-not (Test-Path -LiteralPath $arq)) { continue }
         $m = Select-String -LiteralPath $arq -Pattern '^\s*version\s*=\s*"([^"]+)"' | Select-Object -First 1
@@ -297,8 +281,8 @@ $tmp = Join-Path ([IO.Path]::GetTempPath()) ('autoclick_zip_' + [guid]::NewGuid(
 try {
     Expand-Archive -LiteralPath $Zip -DestinationPath $tmp -Force
 
-    # o zip pode ter uma pasta-embrulho; acha onde está o rust\app\Cargo.toml
-    $marca = 'rust\app\Cargo.toml'
+    # o zip pode ter uma pasta-embrulho; acha onde está o crates\desktop\Cargo.toml
+    $marca = 'crates\desktop\Cargo.toml'
     $raiz = $null
     if (Test-Path -LiteralPath (Join-Path $tmp $marca)) {
         $raiz = $tmp
@@ -331,7 +315,7 @@ try {
     Invoke-MigracaoLegacy $Projeto ([bool]$Simular)
 
     # ------------------------------------------------------------ não sobrescrever o endereço do site que você já preencheu
-    $script:protegerPublicacao = ((Get-ValorJson (Join-Path $Projeto 'rust/app/publicacao.json') 'servidor_url') -ne '')
+    $script:protegerPublicacao = ((Get-ValorJson (Join-Path $Projeto 'crates/desktop/publicacao.json') 'servidor_url') -ne '')
 
     # ------------------------------------------------------------ copia
     $novos = 0; $alterados = 0; $iguais = 0; $falhas = 0
@@ -366,7 +350,7 @@ try {
     # ------------------------------------------------------------ obsoletos
     $obsoletos = [System.Collections.Generic.List[string]]::new()
     # legacy/autoclick não entra no zip (só muda de lugar), então não é conferida aqui.
-    foreach ($d in 'legacy\tests', 'legacy\tools', 'site', 'perfis', '.github') {
+    foreach ($d in 'site', '.github', 'crates', 'ui') {
         $pasta = Join-Path $Projeto $d
         if (-not (Test-Path -LiteralPath $pasta -PathType Container)) { continue }
         foreach ($f in Get-ChildItem -LiteralPath $pasta -Recurse -File -Force) {

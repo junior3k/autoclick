@@ -2,6 +2,13 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.43.0
+- **Arquitetura Hexagonal / Clean Architecture em Rust (Edition 2024):** o código foi modularizado nos crates `crates/domain` (regras puras, `#![forbid(unsafe_code)]`), `crates/vision` (OpenCV-free com `Arc<OnceLock>` e pool Rayon configurável), `crates/storage` (escrita atômica e undo isolado por jogo), `crates/application` (casos de uso e portas hexagonais), `crates/platform-win` (adaptadores Win32/WinRT), `crates/release-tools` e `crates/desktop` (Tauri 2 + `tauri-specta`).
+- **Visão computacional segura para jogos:** `VisionPool` persistente com perfis de CPU (`Leve`, `Normal`, `Rápido`) para preservar o FPS do jogo em segundo plano, cache de pirâmides e imagens integrais com `Arc<OnceLock>`, e visão ativa integrada à reprodução (`aguardar_marcador` e `auto_detect`) e às rotinas (`esperar_botao`). Gravação continua 100% passiva.
+- **Plataforma Windows modernizada:** captura via `Windows.Graphics.Capture` (sem borda) com fallback automático para GDI `BitBlt`, atalhos globais nativos via `RegisterHotKey` (0% CPU em repouso e detecção de conflitos), hook de mouse lock-free (`WH_MOUSE_LL`), WinHTTP com limpeza de memória (`GlobalFree`) e diagnóstico nativo (`RtlGetVersion` + Registro sem subprocessos).
+- **Nova interface Svelte 5 + TypeScript:** migração completa para Svelte 5 (Runes), Vite, `tauri-specta` (`bindings.ts`), protocolo `preview://` seguro, diálogos `<dialog>` nativos (sem `alert`/`confirm`), seleção de perfil de CPU e modo de captura nas Configurações, além de suítes Vitest e Playwright E2E.
+- **Limpeza do repositório:** removido o código legado em Python (`legacy/`, `perfis/`) e os workflows antigos, unificados em `.github/workflows/ci.yml` e `.github/workflows/publicar.yml`.
+
 ## 0.42.3
 - Corrigido o deploy do site (GitHub Pages): o pacote do site era montado no runner Windows e o passo "deploy-pages" não o encontrava (“No artifacts named github-pages”). Agora o site é montado no Windows, enviado como artefato comum e publicado por um job separado no Linux. Nada muda no programa.
 

@@ -193,6 +193,7 @@ impl RecordingInput for PassiveRecordingInput {
 
 pub fn start_recording(ctx: &Arc<AppContext>, args: RecordStartArgs) -> Result<(), String> {
     ctx.run.try_start("gravar")?;
+    ctx.emit_run_state("gravar", true, false);
     let slug = ctx.active_game_slug();
     let cfg = ctx.load_config();
     let routine_p = ctx.routine_path(&slug);
@@ -325,6 +326,7 @@ pub fn load_editor_view(ctx: &AppContext, script: &str) -> Result<Value, String>
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum EditorOp {
+    Noop,
     Delete {
         indices: Vec<usize>,
     },
@@ -373,6 +375,7 @@ pub enum EditorOp {
 
 pub fn apply_editor_op(ctx: &AppContext, events: &[Value], op: EditorOp) -> Result<Value, String> {
     let new_events = match op {
+        EditorOp::Noop => events.to_vec(),
         EditorOp::Delete { indices } => delete_events(events, &indices),
         EditorOp::Duplicate { indices } => duplicate_events(events, &indices),
         EditorOp::Shift { index, delta } => shift_events_wrap(events, index, delta),

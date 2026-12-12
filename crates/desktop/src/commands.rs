@@ -48,6 +48,7 @@ use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, OnceLock};
 use tauri::{AppHandle, State};
+use tauri_plugin_dialog::DialogExt;
 
 pub struct DesktopState {
     pub ctx: Arc<AppContext>,
@@ -143,8 +144,13 @@ pub fn play_test_sound(state: State<'_, DesktopState>, event: String) {
 }
 
 #[tauri::command]
-pub fn list_hotkey_conflicts(_state: State<'_, DesktopState>) -> Vec<HotkeyConflict> {
-    vec![]
+pub fn list_hotkey_conflicts(state: State<'_, DesktopState>) -> Vec<HotkeyConflict> {
+    state
+        .ctx
+        .hotkey_conflicts
+        .lock()
+        .map(|g| g.clone())
+        .unwrap_or_default()
 }
 
 // --------------------------------------------------------------------------- //
@@ -173,7 +179,19 @@ pub fn get_run_status(state: State<'_, DesktopState>) -> RunStatusDto {
 
 #[tauri::command]
 pub fn toggle_pause(state: State<'_, DesktopState>) -> bool {
-    state.ctx.run.toggle_pause()
+    let paused = state.ctx.run.toggle_pause();
+    if state.ctx.run.running.load(Ordering::SeqCst) {
+        let mode = state
+            .ctx
+            .run
+            .active_mode
+            .lock()
+            .ok()
+            .and_then(|g| g.clone())
+            .unwrap_or_else(|| "reproduzir".into());
+        state.ctx.emit_run_state(&mode, true, paused);
+    }
+    paused
 }
 
 #[tauri::command]
@@ -609,6 +627,136 @@ pub async fn cmd_install_update(
     tauri::async_runtime::spawn_blocking(move || install_update(&ctx, &offer))
         .await
         .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub fn cmd_revert_update(state: State<'_, DesktopState>) -> Result<(), String> {
+    let antigo = install::arquivo_antigo(&state.ctx.exe_path);
+    install::desfazer(&state.ctx.exe_path, &antigo)
+}
+
+#[tauri::command]
+pub async fn cmd_pick_import_script(
+    app: AppHandle,
+    state: State<'_, DesktopState>,
+) -> Result<Option<String>, String> {
+    let picked = app
+        .dialog()
+        .file()
+        .add_filter("Gravação (.json)", &["json"])
+        .blocking_pick_file();
+    let Some(fp) = picked else {
+        return Ok(None);
+    };
+    let path = fp.into_path().map_err(|e| e.to_string())?;
+    let name = import_game_script(&state.ctx, &path)?;
+    Ok(Some(name))
+}
+
+#[tauri::command]
+pub async fn cmd_pick_sound_file(app: AppHandle) -> Option<String> {
+    app.dialog()
+        .file()
+        .add_filter("Som (.wav)", &["wav"])
+        .blocking_pick_file()
+        .and_then(|f| f.into_path().ok())
+        .map(|p| p.display().to_string())
+}
+
+#[tauri::command]
+pub async fn cmd_export_history_csv_dialog(
+    app: AppHandle,
+    state: State<'_, DesktopState>,
+) -> Result<Option<String>, String> {
+    let picked = app
+        .dialog()
+        .file()
+        .add_filter("Planilha (.csv)", &["csv"])
+        .set_file_name("historico.csv")
+        .blocking_save_file();
+    let Some(fp) = picked else {
+        return Ok(None);
+    };
+    let path = fp.into_path().map_err(|e| e.to_string())?;
+    export_csv(&state.ctx, &path)?;
+    if let Ok(raw) = std::fs::read(&path)
+        && !raw.starts_with(&[0xEF, 0xBB, 0xBF])
+    {
+        let mut with_bom = Vec::with_capacity(3 + raw.len());
+        with_bom.extend_from_slice(&[0xEF, 0xBB, 0xBF]);
+        with_bom.extend_from_slice(&raw);
+        let _ = std::fs::write(&path, with_bom);
+    }
+    Ok(Some(path.display().to_string()))
+}
+
+#[tauri::command]
+pub async fn cmd_export_game_statistics_csv_dialog(
+    app: AppHandle,
+    state: State<'_, DesktopState>,
+) -> Result<Option<String>, String> {
+    let picked = app
+        .dialog()
+        .file()
+        .add_filter("Planilha (.csv)", &["csv"])
+        .set_file_name("estatisticas_jogos.csv")
+        .blocking_save_file();
+    let Some(fp) = picked else {
+        return Ok(None);
+    };
+    let path = fp.into_path().map_err(|e| e.to_string())?;
+    export_game_statistics_csv(&state.ctx, &path)?;
+    if let Ok(raw) = std::fs::read(&path)
+        && !raw.starts_with(&[0xEF, 0xBB, 0xBF])
+    {
+        let mut with_bom = Vec::with_capacity(3 + raw.len());
+        with_bom.extend_from_slice(&[0xEF, 0xBB, 0xBF]);
+        with_bom.extend_from_slice(&raw);
+        let _ = std::fs::write(&path, with_bom);
+    }
+    Ok(Some(path.display().to_string()))
+}
+
+#[tauri::command]
+pub fn cmd_open_buttons_folder(state: State<'_, DesktopState>) -> Result<(), String> {
+    let slug = state.ctx.active_game_slug();
+    let dir = state.ctx.game_dir(&slug).join("botoes");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    std::process::Command::new("explorer")
+        .arg(&dir)
+        .spawn()
+        .map_err(|e| format!("Não consegui abrir a pasta: {e}"))?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn cmd_test_auto_alert(state: State<'_, DesktopState>) -> String {
+    use autoclick_domain::config::{get_bool, get_free_text};
+    use autoclick_domain::robustness::{build_webhook_request, redact_secret};
+    let cfg = state.ctx.load_config();
+    let mut parts = Vec::new();
+    if get_bool(&cfg, "notificar_windows", true) {
+        state
+            .ctx
+            .ports
+            .notifier
+            .notify("Autoclick", "Teste de aviso do modo Automático.");
+        parts.push("Windows: ok".to_string());
+    }
+    let webhook = get_free_text(&cfg, "webhook");
+    if !webhook.is_empty() {
+        match build_webhook_request(webhook, "Autoclick", "Teste de aviso do modo Automático.")
+            .and_then(|req| state.ctx.ports.http.post_json(&req.url, &req.body))
+        {
+            Ok(_) => parts.push("Webhook: ok".to_string()),
+            Err(e) => parts.push(format!("Webhook: falhou ({})", redact_secret(&e, webhook))),
+        }
+    }
+    if parts.is_empty() {
+        "Nenhum aviso ligado (Windows ou Webhook).".into()
+    } else {
+        parts.join(" · ")
+    }
 }
 
 #[tauri::command]

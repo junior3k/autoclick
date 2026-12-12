@@ -9,6 +9,7 @@ export const api: typeof commands = isTauri ? commands : mockCommands;
 
 export type AppEvent =
   | { kind: 'log'; source: string; line: string }
+  | { kind: 'mouse'; x: number; y: number }
   | { kind: 'live_event'; line: string }
   | {
       kind: 'status';

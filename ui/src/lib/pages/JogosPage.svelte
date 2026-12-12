@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api } from '../api';
+  import { api, isTauri } from '../api';
   import type { GameProfile } from '../bindings';
   import { appStore } from '../stores/app.svelte';
 
@@ -10,11 +10,21 @@
     sessoes?: number;
     segundos?: number;
     voltas?: number;
-    voltas_h?: number;
-    seg_volta?: number;
+    voltas_hora?: number;
+    seg_por_volta?: number;
+    acoes?: number;
+    botoes?: Record<string, number>;
   }
 
-  let layout = $state<'simples' | 'completo'>('simples');
+  let layout = $state<'simples' | 'completo'>(
+    (() => {
+      try {
+        return localStorage.getItem('jogos_layout') === 'completo' ? 'completo' : 'simples';
+      } catch {
+        return 'simples';
+      }
+    })(),
+  );
   let selectedSlug = $state<string>('geral');
   let editNome = $state('');
   let editIds = $state('');
@@ -23,12 +33,26 @@
   let stats = $state<GameStatRow[]>([]);
   let msg = $state('');
   let msgErro = $state(false);
+  let infoStatus = $state('');
 
   const selectedGame = $derived(
     appStore.games.find((g) => g.slug === selectedSlug) ?? appStore.games[0] ?? null,
   );
   const parado = $derived(!appStore.runStatus.running);
   const comIds = $derived(appStore.games.some((x) => x.ids.length > 0));
+  const isGeral = $derived(!selectedGame || selectedGame.slug === 'geral');
+
+  const topClicks = $derived.by(() => {
+    const row = stats.find((r) => r.jogo === appStore.activeGameSlug);
+    if (!row?.botoes) return [] as [string, number][];
+    return Object.entries(row.botoes)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6);
+  });
+
+  function gameDisplayName(slug: string): string {
+    return appStore.games.find((g) => g.slug === slug)?.nome ?? slug;
+  }
 
   function fmtDur(seg: number | undefined): string {
     const s = Math.max(0, Math.round(Number(seg ?? 0)));
@@ -42,6 +66,15 @@
   function dizer(texto: string, erro = false) {
     msg = texto;
     msgErro = erro;
+  }
+
+  function toggleLayout() {
+    layout = layout === 'simples' ? 'completo' : 'simples';
+    try {
+      localStorage.setItem('jogos_layout', layout);
+    } catch {
+      // ignore
+    }
   }
 
   function syncForm(g: GameProfile | null) {
@@ -71,6 +104,13 @@
   onMount(() => {
     selectedSlug = appStore.activeGameSlug;
     void refreshGamesAndStats();
+  });
+
+  $effect(() => {
+    const seq = appStore.lastFinishedSeq;
+    if (seq > 0) {
+      void refreshGamesAndStats();
+    }
   });
 
   async function useSelectedGame() {
@@ -121,7 +161,7 @@
   }
 
   async function saveGameDetails() {
-    if (!selectedGame) return;
+    if (!selectedGame || isGeral) return;
     try {
       await api.cmdUpdateGame(
         selectedGame.slug,
@@ -131,22 +171,22 @@
         null,
       );
       await refreshGamesAndStats();
-      dizer(`Jogo "${editNome}" atualizado.`);
+      infoStatus = 'Salvo.';
     } catch (e) {
-      dizer(String(e), true);
+      infoStatus = String(e);
     }
   }
 
   async function detectRoblox() {
     try {
       const res = await api.cmdDetectRobloxGame();
-      dizer(res.message);
+      infoStatus = res.message;
       if (res.slug) {
         selectedSlug = res.slug;
         await refreshGamesAndStats();
       }
     } catch (e) {
-      dizer(String(e), true);
+      infoStatus = String(e);
     }
   }
 
@@ -154,20 +194,25 @@
     try {
       cluesText = await api.cmdRobloxClues();
     } catch (e) {
-      dizer(String(e), true);
+      infoStatus = String(e);
     }
   }
 
   async function exportStatsCsv() {
-    const dest = await appStore.askPrompt(
-      'Exportar estatísticas CSV',
-      'Caminho de destino para o arquivo CSV:',
-      { initialValue: 'estatisticas_jogos.csv', okLabel: 'Exportar' },
-    );
-    if (!dest) return;
     try {
-      await api.cmdExportGameStatisticsCsv(dest);
-      dizer(`Estatísticas exportadas para ${dest}.`);
+      if (isTauri) {
+        const dest = await api.cmdExportGameStatisticsCsvDialog();
+        if (dest) dizer(`Estatísticas salvas em ${dest}`);
+      } else {
+        const dest = await appStore.askPrompt(
+          'Exportar estatísticas CSV',
+          'Caminho de destino para o arquivo CSV:',
+          { initialValue: 'estatisticas_jogos.csv', okLabel: 'Exportar' },
+        );
+        if (!dest) return;
+        await api.cmdExportGameStatisticsCsv(dest);
+        dizer(`Estatísticas salvas em ${dest}`);
+      }
     } catch (e) {
       dizer(String(e), true);
     }
@@ -177,47 +222,17 @@
 <div class="pg jogos">
   <div class="auto-topo">
     <h1>Jogos</h1>
-    <div class="vis">
-      <div class="seg">
-        <button
-          type="button"
-          class:on={layout === 'simples'}
-          title="Layout simples"
-          aria-label="Layout simples"
-          aria-pressed={layout === 'simples'}
-          onclick={() => {
-            layout = 'simples';
-          }}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="4" y="5" width="16" height="14" rx="2" />
-          </svg>
-        </button>
-        <button
-          type="button"
-          class:on={layout === 'completo'}
-          title="Layout completo"
-          aria-label="Layout completo"
-          aria-pressed={layout === 'completo'}
-          onclick={() => {
-            layout = 'completo';
-          }}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="3" y="4" width="18" height="16" rx="2" />
-            <path d="M15 4v16" />
-          </svg>
-        </button>
-      </div>
-    </div>
+    <button class="btn leve" type="button" onclick={toggleLayout}>
+      {layout === 'simples' ? 'Layout completo' : 'Layout simples'}
+    </button>
   </div>
 
   <div class="jg-col">
     <section class="cx">
       <h3>Seus jogos</h3>
       <p class="mudo">
-        Em uso: {appStore.activeGameSlug}. “Geral” vale para qualquer programa ou jogo; crie um jogo
-        só quando quiser botões e scripts separados.
+        Em uso: {gameDisplayName(appStore.activeGameSlug)}. “Geral” vale para qualquer programa ou
+        jogo; crie um jogo só quando quiser botões e scripts separados.
       </p>
 
       <div class="jg-tabela">
@@ -228,7 +243,7 @@
               {#if comIds}
                 <th>Ids (Roblox)</th>
               {/if}
-              <th class="n">Slug</th>
+              <th class="n">Pasta</th>
             </tr>
           </thead>
           <tbody>
@@ -276,7 +291,7 @@
         <button
           class="btn perigo"
           type="button"
-          disabled={!parado || !selectedGame || selectedGame.slug === 'geral'}
+          disabled={!parado || isGeral}
           onclick={() => void deleteSelectedGame()}
         >
           Apagar…
@@ -284,37 +299,23 @@
       </div>
     </section>
 
-    {#if layout === 'completo' && selectedGame}
-      <details class="cx jg-roblox" open>
-        <summary><strong>Reconhecer o jogo (Roblox e assinatura visual)</strong></summary>
+    {#if layout === 'completo'}
+      <section class="cx">
+        <h3>Reconhecer o jogo</h3>
+        <p class="mudo">
+          {isGeral
+            ? 'O jogo Geral não tem assinatura. Escolha ou crie um jogo para cadastrar.'
+            : 'Assinatura: nomes de PNGs (pasta de botões do jogo) que só existem nesse jogo.'}
+        </p>
 
         <div class="cp">
-          <label for="jogo-nome">Nome</label>
-          <div class="cp-ctl">
-            <input id="jogo-nome" class="campo largo" type="text" bind:value={editNome} />
-          </div>
-        </div>
-
-        <div class="cp">
-          <label for="jogo-ids">IDs do jogo</label>
-          <div class="cp-ctl">
-            <input
-              id="jogo-ids"
-              class="campo largo"
-              type="text"
-              bind:value={editIds}
-              placeholder="ex.: 16146832113, 16277809958"
-            />
-          </div>
-        </div>
-
-        <div class="cp">
-          <label for="jogo-assinatura">Assinatura visual</label>
+          <label for="jogo-assinatura">Assinatura visual (nomes de PNG)</label>
           <div class="cp-ctl">
             <input
               id="jogo-assinatura"
               class="campo largo"
               type="text"
+              disabled={isGeral}
               bind:value={editAssinatura}
               placeholder="logo_do_jogo, menu_inicial"
             />
@@ -322,13 +323,66 @@
         </div>
 
         <div class="rod">
-          <button class="btn pri" type="button" onclick={() => void saveGameDetails()}>
-            Salvar alterações
+          <button
+            class="btn leve"
+            type="button"
+            disabled={isGeral}
+            onclick={() => void saveGameDetails()}
+          >
+            Salvar assinatura
           </button>
-          <button class="btn" type="button" onclick={() => void detectRoblox()}>
+        </div>
+        {#if infoStatus}
+          <div class="mudo" role="status">{infoStatus}</div>
+        {/if}
+      </section>
+
+      <details
+        class="cx jg-roblox"
+        open={Boolean(appStore.config.detectar_jogo) || (!isGeral && (selectedGame?.ids.length ?? 0) > 0)}
+      >
+        <summary><b>Roblox (opcional)</b></summary>
+        <p class="mudo">
+          Só para quem joga Roblox. Ids: o número que aparece no link do jogo
+          (roblox.com/games/NÚMERO/nome).
+        </p>
+
+        <label class="jg-liga">
+          <input
+            type="checkbox"
+            checked={Boolean(appStore.config.detectar_jogo ?? true)}
+            onchange={(e) => void appStore.saveConfig({ detectar_jogo: e.currentTarget.checked })}
+          />
+          <span>Trocar de jogo sozinho pelos logs do Roblox (experimental)</span>
+        </label>
+
+        <div class="cp">
+          <label for="jogo-ids">Ids (separados por vírgula)</label>
+          <div class="cp-ctl">
+            <input
+              id="jogo-ids"
+              class="campo largo"
+              type="text"
+              disabled={isGeral}
+              bind:value={editIds}
+              placeholder="123456, 789012"
+            />
+          </div>
+        </div>
+
+        <div class="rod">
+          <button
+            class="btn leve"
+            type="button"
+            disabled={isGeral}
+            onclick={() => void saveGameDetails()}
+          >
+            Salvar ids
+          </button>
+          <button class="btn leve" type="button" onclick={() => void detectRoblox()}>
             Detectar pelos logs
           </button>
-          <button class="btn" type="button" onclick={() => void loadClues()}>
+          <button class="btn leve" type="button" onclick={() => void loadClues()}>
             Coletar pistas dos logs
           </button>
         </div>
@@ -341,8 +395,9 @@
 
     <section class="cx">
       <h3>Estatísticas por jogo</h3>
+      <p class="sub">Calculadas do Histórico (voltas por hora, tempo médio de volta).</p>
       {#if stats.length === 0}
-        <p class="mudo">Ainda não há sessões registradas.</p>
+        <p class="mudo">Ainda não há sessões no Histórico.</p>
       {:else}
         <div class="jg-tabela">
           <table class="sessoes">
@@ -350,7 +405,7 @@
               <tr>
                 <th>Jogo</th>
                 <th class="n">Sessões</th>
-                <th>Tempo ativo</th>
+                <th class="n">Tempo ativo</th>
                 <th class="n">Voltas</th>
                 <th class="n">Voltas/h</th>
                 <th class="n">s por volta</th>
@@ -359,26 +414,33 @@
             <tbody>
               {#each stats as row (row.jogo)}
                 <tr>
-                  <td>{row.nome ?? row.jogo}</td>
+                  <td>{row.nome ?? gameDisplayName(row.jogo)}</td>
                   <td class="n">{row.sessoes ?? 0}</td>
-                  <td>{fmtDur(row.segundos)}</td>
+                  <td class="n">{fmtDur(row.segundos)}</td>
                   <td class="n">{row.voltas ?? 0}</td>
-                  <td class="n">{Number(row.voltas_h ?? 0).toFixed(1)}</td>
-                  <td class="n">{Number(row.seg_volta ?? 0).toFixed(1)}</td>
+                  <td class="n">{row.voltas_hora ? row.voltas_hora.toFixed(1) : '—'}</td>
+                  <td class="n">{row.seg_por_volta ? row.seg_por_volta.toFixed(1) : '—'}</td>
                 </tr>
               {/each}
             </tbody>
           </table>
         </div>
       {/if}
+
       <div class="rod">
-        <button class="btn" type="button" onclick={() => void refreshGamesAndStats()}>
+        <button class="btn leve" type="button" onclick={() => void refreshGamesAndStats()}>
           Atualizar
         </button>
-        <button class="btn" type="button" onclick={() => void exportStatsCsv()}>
+        <button class="btn leve" type="button" onclick={() => void exportStatsCsv()}>
           Exportar CSV…
         </button>
       </div>
+
+      {#if topClicks.length > 0}
+        <p class="mudo">
+          Cliques por botão (jogo em uso): {topClicks.map(([k, v]) => `${k} ${v}`).join(', ')}
+        </p>
+      {/if}
     </section>
 
     {#if msg}

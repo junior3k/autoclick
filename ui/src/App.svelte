@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, subscribeAppEvents } from './lib/api';
-  import { appStore, type TabId } from './lib/stores/app.svelte';
+  import { appStore, formatCountdown, type TabId } from './lib/stores/app.svelte';
   import ConfirmDialog from './lib/components/ConfirmDialog.svelte';
   import PromptDialog from './lib/components/PromptDialog.svelte';
   import NovidadesModal from './lib/components/NovidadesModal.svelte';
@@ -13,6 +13,8 @@
   import HistoricoPage from './lib/pages/HistoricoPage.svelte';
   import ConfigPage from './lib/pages/ConfigPage.svelte';
   import AjudaPage from './lib/pages/AjudaPage.svelte';
+
+  let nowMs = $state(Date.now());
 
   const estadoAttr = $derived.by(() => {
     if (!appStore.runStatus.running) return 'parado';
@@ -38,8 +40,20 @@
     }
   });
 
+  const waitRemainingSec = $derived.by(() => {
+    if (appStore.waitUntilMs === null) return null;
+    const diff = (appStore.waitUntilMs - nowMs) / 1000;
+    return diff > 0 ? diff : null;
+  });
+
+  const lastLog = $derived(appStore.logEntries.at(-1) ?? null);
+  const showPauseBtn = $derived(
+    appStore.runStatus.running && appStore.runStatus.mode !== 'gravar',
+  );
+  const showStopBtn = $derived(appStore.runStatus.running);
+
   function navTo(tab: TabId) {
-    appStore.activeTab = tab;
+    appStore.setTab(tab);
   }
 
   async function handlePause() {
@@ -60,22 +74,60 @@
 
   async function copyLogs() {
     try {
-      await navigator.clipboard.writeText(appStore.logs.join('\n'));
+      await navigator.clipboard.writeText(appStore.logs.join('\n') || 'Pronto.');
       appStore.addLog('Mensagens copiadas.');
     } catch {
       appStore.addLog('Não foi possível copiar para a área de transferência.');
     }
   }
 
+  function handleContextMenu(e: MouseEvent) {
+    const target = e.target as HTMLElement | null;
+    if (!target?.closest('input, textarea, [contenteditable]')) {
+      e.preventDefault();
+    }
+  }
+
+  function handleWindowKeydown(e: KeyboardEvent) {
+    const ctrl = e.ctrlKey || e.metaKey;
+    if (
+      e.key === 'F5' ||
+      (ctrl && ['r', 'p', 's', 'u', 'f', 'g'].includes(e.key.toLowerCase())) ||
+      (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'))
+    ) {
+      e.preventDefault();
+    }
+  }
+
   onMount(() => {
     let unlisten: (() => void) | null = null;
     let active = true;
+    const timer = setInterval(() => {
+      if (appStore.waitUntilMs !== null) {
+        nowMs = Date.now();
+        if (nowMs >= appStore.waitUntilMs) {
+          appStore.waitUntilMs = null;
+        }
+      }
+    }, 250);
 
     void (async () => {
       try {
         await appStore.refreshCore();
         if (!active) return;
         unlisten = await subscribeAppEvents((ev) => appStore.handleEvent(ev));
+        if (appStore.config.atualizar_ao_abrir !== false) {
+          api
+            .cmdCheckUpdates()
+            .then((o) => {
+              if (o.has_update) {
+                appStore.addLog(
+                  `⬆ Versão ${o.version} disponível (Configurações › Manutenção).`,
+                );
+              }
+            })
+            .catch(() => {});
+        }
       } catch (e) {
         appStore.addLog(`Erro ao iniciar interface: ${String(e)}`);
       }
@@ -83,10 +135,13 @@
 
     return () => {
       active = false;
+      clearInterval(timer);
       unlisten?.();
     };
   });
 </script>
+
+<svelte:window oncontextmenu={handleContextMenu} onkeydown={handleWindowKeydown} />
 
 <div class="app">
   <nav class="lateral" aria-label="Menu">
@@ -95,6 +150,7 @@
     <button
       class="nav"
       class:ativo={appStore.activeTab === 'gravar'}
+      aria-current={appStore.activeTab === 'gravar' ? 'page' : undefined}
       data-p="gravar"
       type="button"
       onclick={() => navTo('gravar')}
@@ -109,6 +165,7 @@
     <button
       class="nav"
       class:ativo={appStore.activeTab === 'rotinas'}
+      aria-current={appStore.activeTab === 'rotinas' ? 'page' : undefined}
       data-p="rotinas"
       type="button"
       onclick={() => navTo('rotinas')}
@@ -125,6 +182,7 @@
     <button
       class="nav"
       class:ativo={appStore.activeTab === 'automatico'}
+      aria-current={appStore.activeTab === 'automatico' ? 'page' : undefined}
       data-p="automatico"
       type="button"
       onclick={() => navTo('automatico')}
@@ -138,6 +196,7 @@
     <button
       class="nav"
       class:ativo={appStore.activeTab === 'botoes'}
+      aria-current={appStore.activeTab === 'botoes' ? 'page' : undefined}
       data-p="botoes"
       type="button"
       onclick={() => navTo('botoes')}
@@ -152,6 +211,7 @@
     <button
       class="nav"
       class:ativo={appStore.activeTab === 'jogos'}
+      aria-current={appStore.activeTab === 'jogos' ? 'page' : undefined}
       data-p="jogos"
       type="button"
       onclick={() => navTo('jogos')}
@@ -168,6 +228,7 @@
     <button
       class="nav"
       class:ativo={appStore.activeTab === 'historico'}
+      aria-current={appStore.activeTab === 'historico' ? 'page' : undefined}
       data-p="historico"
       type="button"
       onclick={() => navTo('historico')}
@@ -183,6 +244,7 @@
       <button
         class="nav"
         class:ativo={appStore.activeTab === 'config'}
+        aria-current={appStore.activeTab === 'config' ? 'page' : undefined}
         data-p="config"
         type="button"
         onclick={() => navTo('config')}
@@ -199,6 +261,7 @@
       <button
         class="nav"
         class:ativo={appStore.activeTab === 'ajuda'}
+        aria-current={appStore.activeTab === 'ajuda' ? 'page' : undefined}
         data-p="ajuda"
         type="button"
         onclick={() => navTo('ajuda')}
@@ -223,11 +286,12 @@
         class="sel jogo"
         id="jogo"
         aria-label="Jogo"
+        disabled={appStore.runStatus.running}
         value={appStore.activeGameSlug}
         onchange={(e) => appStore.switchGame(e.currentTarget.value)}
       >
         {#each appStore.games as g (g.slug)}
-          <option value={g.slug}>{g.nome}</option>
+          <option value={g.slug}>Jogo: {g.nome}</option>
         {/each}
       </select>
 
@@ -249,19 +313,19 @@
           class="btn"
           id="pausar"
           type="button"
-          disabled={!appStore.runStatus.running}
+          hidden={!showPauseBtn}
           onclick={handlePause}
         >
-          {appStore.runStatus.paused ? 'Continuar' : 'Pausar'}
+          {appStore.runStatus.paused ? 'Continuar' : 'Pausar'} · {appStore.pauseKeyLabel}
         </button>
         <button
           class="btn perigo"
           id="parar"
           type="button"
-          disabled={!appStore.runStatus.running}
+          hidden={!showStopBtn}
           onclick={handleStop}
         >
-          Parar
+          Parar · {appStore.stopKeyLabel}
         </button>
       </div>
     </header>
@@ -301,12 +365,20 @@
           appStore.consoleOpen = !appStore.consoleOpen;
         }}
       >
-        <span id="console-resumo">{appStore.consoleSummary}</span>
+        <span id="console-resumo">
+          {#if waitRemainingSec !== null}
+            <b>Esperando </b><span class="contagem">{formatCountdown(waitRemainingSec)}</span>
+          {:else if lastLog}
+            <b>[{lastLog.hora}]</b> {lastLog.texto}
+          {:else}
+            Pronto.
+          {/if}
+        </span>
         {#if appStore.coordPos === 'rodape'}
-          <span class="coord" title="Posição do mouse na tela agora">
+          <span class="coord" id="coord" title="Posição do mouse na tela agora">
             <span class="rot">Mouse</span>
-            <span class="par"><i>X</i><b>{appStore.mouseCoord.x ?? '–'}</b></span>
-            <span class="par"><i>Y</i><b>{appStore.mouseCoord.y ?? '–'}</b></span>
+            <span class="par"><i>X</i><b id="cx">{appStore.mouseCoord.x ?? '–'}</b></span>
+            <span class="par"><i>Y</i><b id="cy">{appStore.mouseCoord.y ?? '–'}</b></span>
           </span>
         {/if}
         <span class="mais">Mensagens <span class="seta"></span></span>
@@ -327,9 +399,7 @@
           </button>
         </div>
         <div class="console-log" id="console-log" role="log">
-          {#each appStore.logs as line, idx (`${idx}:${line}`)}
-            <div>{line}</div>
-          {/each}
+          {appStore.logs.join('\n') || 'Pronto.'}
         </div>
       </div>
     </section>

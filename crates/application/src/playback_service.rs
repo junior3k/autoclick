@@ -334,6 +334,7 @@ pub fn start_playback(ctx: &Arc<AppContext>, args: PlaybackStartArgs) -> Result<
     let (data, _) = load_recording(&rec_path)?;
 
     ctx.run.try_start("reproduzir")?;
+    ctx.emit_run_state("reproduzir", true, false);
     let botoes_dir = ctx.game_dir(&slug).join("botoes");
     let op = PlaybackOptions {
         velocidade: args

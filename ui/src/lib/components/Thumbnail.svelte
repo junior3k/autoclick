@@ -7,6 +7,11 @@
 
   let { src, alt, grande = false }: Props = $props();
   let failed = $state(false);
+
+  $effect(() => {
+    void src;
+    failed = false;
+  });
 </script>
 
 <span class="bth" class:grande>

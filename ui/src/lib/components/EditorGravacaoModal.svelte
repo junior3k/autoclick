@@ -39,6 +39,12 @@
   let redoStack = $state<string[]>([]);
   let selected = $state<number[]>([]);
   let anchor = $state<number | null>(null);
+  let lastSeenStepSignal = $state(appStore.editorStepSignal);
+  let markerOpen = $state(false);
+  let markerBotao = $state('');
+  let markerTimeout = $state(10);
+  let markerAte = $state<'aparecer' | 'sumir'>('aparecer');
+  let markerEstourar = $state<'continuar' | 'pular_volta' | 'parar'>('continuar');
 
   const dirty = $derived(
     JSON.stringify(events) !== savedSnapshot || cauda !== savedCauda,
@@ -82,6 +88,17 @@
       void loadScript(scriptName);
     } else if (!scriptName && dialogEl.open) {
       dialogEl.close();
+      markerOpen = false;
+    }
+  });
+
+  $effect(() => {
+    const sig = appStore.editorStepSignal;
+    if (sig > lastSeenStepSignal) {
+      lastSeenStepSignal = sig;
+      if (scriptName && events.length > 0) {
+        void stepNext();
+      }
     }
   });
 
@@ -180,6 +197,49 @@
     }
   }
 
+  async function stepCurrent() {
+    if (events.length === 0) return;
+    const idx = selected[0] ?? 0;
+    try {
+      await api.cmdPlayEditorSlice(JSON.stringify(events), idx, idx);
+      aviso = `Executando evento ${idx + 1} de ${events.length}…`;
+    } catch (e) {
+      aviso = String(e);
+    }
+  }
+
+  async function stepNext() {
+    if (events.length === 0) return;
+    const idx = selected[0] ?? 0;
+    try {
+      await api.cmdPlayEditorSlice(JSON.stringify(events), idx, idx);
+      const nextIdx = Math.min(events.length - 1, idx + 1);
+      selected = [nextIdx];
+      anchor = nextIdx;
+      aviso = `Executando evento ${idx + 1} de ${events.length}…`;
+    } catch (e) {
+      aviso = String(e);
+    }
+  }
+
+  async function insertMarker() {
+    const first = selected[0] ?? 0;
+    const botao = markerBotao.trim();
+    if (!botao) {
+      aviso = 'Informe o nome do botão para o marcador.';
+      return;
+    }
+    await runOp({
+      op: 'insert_marker',
+      index: first,
+      botao,
+      timeout: Math.max(0.5, Number(markerTimeout) || 10),
+      ate: markerAte,
+      ao_estourar: markerEstourar,
+    });
+    markerOpen = false;
+  }
+
   async function computeInverse() {
     const first = selected[0];
     if (first === undefined) return;
@@ -244,9 +304,33 @@
       class="btn"
       type="button"
       disabled={selected.length === 0}
+      onclick={() => runOp({ op: 'duplicate', indices: selected })}
+    >
+      Duplicar
+    </button>
+    <button
+      class="btn"
+      type="button"
+      disabled={selected.length === 0}
       onclick={() => runOp({ op: 'delete', indices: selected })}
     >
       Apagar
+    </button>
+    <button
+      class="btn"
+      type="button"
+      disabled={selected.length === 0}
+      onclick={() => runOp({ op: 'trim_before', index: selected[0] })}
+    >
+      Cortar antes
+    </button>
+    <button
+      class="btn"
+      type="button"
+      disabled={selected.length === 0}
+      onclick={() => runOp({ op: 'trim_after', index: selected[0] })}
+    >
+      Cortar depois
     </button>
     <button
       class="btn"
@@ -262,6 +346,15 @@
       onclick={computeInverse}
     >
       Inverso
+    </button>
+    <button
+      class="btn"
+      type="button"
+      onclick={() => {
+        markerOpen = !markerOpen;
+      }}
+    >
+      Marcador…
     </button>
     <span class="ed-sep"></span>
     <button class="btn" type="button" disabled={undoStack.length === 0} onclick={undo}>
@@ -280,6 +373,60 @@
       Testar seleção
     </button>
   </div>
+
+  <div class="ed-passo">
+    <button
+      class="btn"
+      type="button"
+      disabled={events.length === 0}
+      onclick={() => void stepCurrent()}
+    >
+      Executar selecionado
+    </button>
+    <button
+      class="btn pri"
+      type="button"
+      disabled={events.length === 0}
+      onclick={() => void stepNext()}
+    >
+      Próximo ({String(appStore.config.atalho_passo ?? 'F6')})
+    </button>
+  </div>
+
+  {#if markerOpen}
+    <div class="ed-barra" style="margin-top:6px">
+      <input
+        class="campo"
+        type="text"
+        placeholder="Nome do botão…"
+        bind:value={markerBotao}
+      />
+      <select class="sel" bind:value={markerAte}>
+        <option value="aparecer">Até aparecer</option>
+        <option value="sumir">Até sumir</option>
+      </select>
+      <input
+        class="campo"
+        type="number"
+        min="0.5"
+        step="0.5"
+        style="width:72px"
+        bind:value={markerTimeout}
+      />
+      <span class="mudo">s</span>
+      <select class="sel" bind:value={markerEstourar}>
+        <option value="continuar">Se estourar: continuar</option>
+        <option value="pular_volta">Se estourar: pular volta</option>
+        <option value="parar">Se estourar: parar</option>
+      </select>
+      <button class="btn pri" type="button" onclick={() => void insertMarker()}>
+        Inserir
+      </button>
+      <button class="btn leve" type="button" onclick={() => { markerOpen = false; }}>
+        Cancelar
+      </button>
+    </div>
+  {/if}
 
   <div class="ed-tabela">
     {#if loading}

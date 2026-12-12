@@ -34,7 +34,7 @@ pub fn capture_reference_screen(ctx: &AppContext, window: Option<&str>) -> Resul
         *g = Some(png);
     }
     let ts = chrono::Utc::now().timestamp_millis();
-    let url = format!("preview://localhost/live/screen.png?t={ts}");
+    let url = crate::state::preview_url(&format!("live/screen.png?t={ts}"));
     ctx.events
         .emit(AppEvent::PreviewUpdated { url: url.clone() });
     Ok(url)

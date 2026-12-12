@@ -12,13 +12,13 @@
         "title": "Autoclick inteligente",
         "width": 960,
         "height": 640,
-        "minWidth": 820,
-        "minHeight": 540,
+        "minWidth": 960,
+        "minHeight": 640,
         "resizable": true
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' preview: data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+      "csp": "default-src 'self'; img-src 'self' http://preview.localhost https://preview.localhost preview: data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'"
     }
   },
   "bundle": {

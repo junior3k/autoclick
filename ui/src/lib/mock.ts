@@ -26,7 +26,7 @@ type CommandsMap = typeof commands;
 
 let config: Record<string, unknown> = {
   tema: 'escuro',
-  coordenadas: 'topo',
+  coordenadas: 'rodape',
   jogo: 'geral',
   janela: '',
   atalho_pausar: 'F8',
@@ -226,8 +226,10 @@ export const mockCommands: CommandsMap = {
         sessoes: historySessions.length,
         segundos: historySessions.reduce((acc, s) => acc + Number(s.duracao_seg ?? 0), 0),
         voltas: historySessions.length,
-        voltas_h: historySessions.length ? 12.5 : 0,
-        seg_volta: historySessions.length ? 14.2 : 0,
+        voltas_hora: historySessions.length ? 12.5 : 0,
+        seg_por_volta: historySessions.length ? 14.2 : 0,
+        acoes: 4,
+        botoes: { Jogar: 4 },
       },
     ]),
   cmdExportGameStatisticsCsv: async () => null,
@@ -383,27 +385,30 @@ export const mockCommands: CommandsMap = {
   cmdTestOcrOnReference: async (): Promise<LabeledHit[]> => [
     { label: 'Jogar', x: 110, y: 210, w: 50, h: 18, score: 1.0, scale: 1.0 },
   ],
-  cmdGetHistory: async (): Promise<HistoryOverviewDto> => ({
-    agregado: {
-      sessoes: historySessions.length,
-      acoes: historySessions.reduce((acc, s) => acc + Number(s.total_acoes ?? 0), 0),
-      partidas: historySessions.length,
-      falhas: 0,
-      segundos: historySessions.reduce((acc, s) => acc + Number(s.duracao_seg ?? 0), 0),
-      por_dia: historySessions.length
-        ? [
-            ['2026-12-06', 0],
-            ['2026-12-07', 2],
-            ['2026-12-08', 0],
-            ['2026-12-09', 5],
-            ['2026-12-10', 3],
-            ['2026-12-11', 1],
-            ['2026-12-12', 4],
-          ]
-        : [],
-    },
-    sessoes_json: JSON.stringify(historySessions),
-  }),
+  cmdGetHistory: async (days: number): Promise<HistoryOverviewDto> => {
+    const allDays: [string, number][] = historySessions.length
+      ? [
+          ['12/06', 0],
+          ['12/07', 2],
+          ['12/08', 0],
+          ['12/09', 5],
+          ['12/10', 3],
+          ['12/11', 1],
+          ['12/12', 4],
+        ]
+      : [];
+    return {
+      agregado: {
+        sessoes: historySessions.length,
+        acoes: historySessions.reduce((acc, s) => acc + Number(s.total_acoes ?? 0), 0),
+        partidas: historySessions.length,
+        falhas: 0,
+        segundos: historySessions.reduce((acc, s) => acc + Number(s.duracao_seg ?? 0), 0),
+        por_dia: allDays.slice(-Math.max(1, days)),
+      },
+      sessoes_json: JSON.stringify(historySessions),
+    };
+  },
   cmdExportHistoryCsv: async () => historySessions.length,
   cmdClearHistory: async () => {
     historySessions = [];
@@ -429,6 +434,13 @@ export const mockCommands: CommandsMap = {
     failures: [],
   }),
   cmdInstallUpdate: async () => null,
+  cmdRevertUpdate: async () => null,
   cmdAppReady: async () => {},
   cmdGetNovidades: async () => null,
+  cmdPickImportScript: async () => null,
+  cmdPickSoundFile: async () => null,
+  cmdExportHistoryCsvDialog: async () => 'historico.csv',
+  cmdExportGameStatisticsCsvDialog: async () => 'estatisticas_jogos.csv',
+  cmdOpenButtonsFolder: async () => null,
+  cmdTestAutoAlert: async () => 'Windows: ok (modo navegador)',
 };

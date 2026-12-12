@@ -19,6 +19,11 @@ export type TabId =
 export type TemaId = 'escuro' | 'claro';
 export type CoordPos = 'topo' | 'rodape' | 'oculto';
 
+export interface LogEntry {
+  hora: string;
+  texto: string;
+}
+
 export interface ConfirmState {
   open: boolean;
   title: string;
@@ -44,8 +49,40 @@ function applyThemeToDocument(tema: TemaId) {
   }
 }
 
+export function formatCountdown(seconds: number): string {
+  const t = Math.max(0, Math.ceil(seconds));
+  const hh = Math.floor(t / 3600);
+  const mm = Math.floor((t % 3600) / 60);
+  const ss = t % 60;
+  const d = (n: number) => String(n).padStart(2, '0');
+  return hh > 0 ? `${d(hh)}:${d(mm)}:${d(ss)}` : mm > 0 ? `${d(mm)}:${d(ss)}` : d(ss);
+}
+
+const VALID_TABS: TabId[] = [
+  'gravar',
+  'rotinas',
+  'automatico',
+  'botoes',
+  'jogos',
+  'historico',
+  'config',
+  'ajuda',
+];
+
+function initialTab(): TabId {
+  try {
+    const hash = typeof location !== 'undefined' ? location.hash.slice(1) : '';
+    if (VALID_TABS.includes(hash as TabId)) return hash as TabId;
+    const saved = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('pagina') : '';
+    if (VALID_TABS.includes(saved as TabId)) return saved as TabId;
+  } catch {
+    // ignore storage errors
+  }
+  return 'gravar';
+}
+
 class AppStore {
-  activeTab = $state<TabId>('gravar');
+  activeTab = $state<TabId>(initialTab());
   version = $state('0.43.0');
   config = $state<Record<string, unknown>>({});
   games = $state<GameProfile[]>([]);
@@ -67,14 +104,25 @@ class AppStore {
     escala: null,
     avisos: 0,
   });
-  logs = $state<string[]>([]);
+
+  logEntries = $state<LogEntry[]>([]);
+  logs = $derived(this.logEntries.map((l) => `[${l.hora}] ${l.texto}`));
+  waitUntilMs = $state<number | null>(null);
   consoleOpen = $state(false);
-  consoleSummary = $state('Pronto.');
+
   mouseCoord = $state<{ x: number | null; y: number | null }>({ x: null, y: null });
   previewUrl = $state<string | null>(null);
   hotkeyConflicts = $state<HotkeyConflict[]>([]);
   updateInfo = $state<UpdateInfoDto | null>(null);
   novidadesRaw = $state<string | null>(null);
+
+  // Persisted Gravar page selection (like v0.42.3 `lembrado`) for F10/F11 & tab switching
+  selectedScript = $state<string | null>(null);
+  loopMode = $state<'uma' | 'n' | 'loop'>('uma');
+  repeatCount = $state(3);
+
+  lastFinishedSeq = $state(0);
+  editorStepSignal = $state(0);
 
   confirm = $state<ConfirmState>({
     open: false,
@@ -102,9 +150,9 @@ class AppStore {
   tema = $derived<TemaId>(this.config.tema === 'claro' ? 'claro' : 'escuro');
 
   coordPos = $derived<CoordPos>(
-    this.config.coordenadas === 'rodape' || this.config.coordenadas === 'oculto'
+    this.config.coordenadas === 'topo' || this.config.coordenadas === 'oculto'
       ? this.config.coordenadas
-      : 'topo',
+      : 'rodape',
   );
 
   stopKeyLabel = $derived(
@@ -119,16 +167,30 @@ class AppStore {
       : 'F8',
   );
 
+  setTab(tab: TabId) {
+    this.activeTab = tab;
+    try {
+      if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('pagina', tab);
+      if (typeof history !== 'undefined') history.replaceState(null, '', `#${tab}`);
+    } catch {
+      // ignore
+    }
+  }
+
   addLog(line: string) {
     const clean = line.trim();
     if (!clean) return;
-    this.logs = [...this.logs.slice(-499), clean];
-    this.consoleSummary = clean;
+    const waitMatch = /^\s*esperando\s+(\d+(?:\.\d+)?)\s+s\s*$/i.exec(clean);
+    if (waitMatch) {
+      this.waitUntilMs = Date.now() + Number(waitMatch[1]) * 1000;
+    }
+    const hora = new Date().toTimeString().slice(0, 8);
+    this.logEntries = [...this.logEntries.slice(-499), { hora, texto: clean }];
   }
 
   clearLogs() {
-    this.logs = [];
-    this.consoleSummary = 'Pronto.';
+    this.logEntries = [];
+    this.waitUntilMs = null;
   }
 
   toast(text: string, _kind: 'info' | 'ok' | 'warn' | 'err' = 'info') {
@@ -183,13 +245,14 @@ class AppStore {
   }
 
   async refreshCore() {
-    const [cfgRaw, gamesList, status, ver, upd, nov] = await Promise.all([
+    const [cfgRaw, gamesList, status, ver, upd, nov, conflicts] = await Promise.all([
       api.getConfigJson(),
       api.cmdListGames(),
       api.getRunStatus(),
       api.getAppVersion(),
       api.cmdGetUpdateInfo(),
       api.cmdGetNovidades(),
+      api.listHotkeyConflicts(),
     ]);
     this.config = JSON.parse(cfgRaw) as Record<string, unknown>;
     applyThemeToDocument(this.config.tema === 'claro' ? 'claro' : 'escuro');
@@ -197,6 +260,7 @@ class AppStore {
     this.runStatus = status;
     this.version = ver;
     this.updateInfo = upd;
+    this.hotkeyConflicts = conflicts;
     if (nov) this.novidadesRaw = nov;
     await api.cmdAppReady();
   }
@@ -210,10 +274,7 @@ class AppStore {
     if (res.conflicts.length > 0) {
       this.hotkeyConflicts = res.conflicts;
       this.addLog(`${res.conflicts.length} atalho(s) em conflito.`);
-    } else if (
-      Object.keys(patch).some((k) => k.startsWith('atalho_')) &&
-      this.hotkeyConflicts.length > 0
-    ) {
+    } else if (Object.keys(patch).some((k) => k.startsWith('atalho_'))) {
       this.hotkeyConflicts = await api.listHotkeyConflicts();
     }
     return res;
@@ -227,8 +288,54 @@ class AppStore {
     this.addLog(`Jogo ativo: ${slug}`);
   }
 
+  async handleHotkeyAction(action: string) {
+    if (action === 'gravar') {
+      if (this.runStatus.running && this.runStatus.mode === 'gravar') {
+        await api.stopRun();
+      } else if (!this.runStatus.running && this.selectedScript) {
+        await api.cmdStartRecording({
+          script: this.selectedScript,
+          duracao: null,
+          atraso: Number(this.config.atraso ?? 3),
+          janela:
+            typeof this.config.janela === 'string' && this.config.janela
+              ? this.config.janela
+              : null,
+          teclado: Boolean(this.config.teclado ?? true),
+          roda: Boolean(this.config.gravar_roda ?? true),
+        });
+      }
+    } else if (action === 'reproduzir') {
+      if (this.runStatus.running && this.runStatus.mode === 'reproduzir') {
+        await api.stopRun();
+      } else if (!this.runStatus.running && this.selectedScript) {
+        const loopCount =
+          this.loopMode === 'uma' ? 1 : this.loopMode === 'n' ? Math.max(1, this.repeatCount) : 0;
+        await api.cmdStartPlayback({
+          script: this.selectedScript,
+          velocidade: Number(this.config.velocidade ?? 1),
+          atraso: Number(this.config.atraso ?? 3),
+          loop_count: loopCount,
+          pausa_loop: Number(this.config.pausa_loop ?? 1),
+          janela:
+            typeof this.config.janela === 'string' && this.config.janela
+              ? this.config.janela
+              : null,
+          checar_janela: Boolean(this.config.checar_janela ?? true),
+          teclas: Boolean(this.config.teclado ?? true),
+          auto_detect: Boolean(this.config.detectar_jogo ?? true),
+        });
+      }
+    } else if (action === 'passo') {
+      this.editorStepSignal += 1;
+    }
+  }
+
   handleEvent(ev: AppEvent) {
     switch (ev.kind) {
+      case 'mouse':
+        this.mouseCoord = { x: ev.x, y: ev.y };
+        break;
       case 'log':
       case 'live_event': {
         const line = ev.kind === 'log' ? `[${ev.source}] ${ev.line}` : ev.line;
@@ -250,15 +357,19 @@ class AppStore {
           escala: ev.escala,
           avisos: ev.avisos,
         };
+        if (!ev.rodando) this.waitUntilMs = null;
         break;
       case 'finished':
         this.runStatus = { running: false, paused: false, mode: null };
+        this.waitUntilMs = null;
+        this.lastFinishedSeq += 1;
         this.addLog(`${ev.modo}: ${ev.motivo}`);
         break;
       case 'hotkey_conflicts':
         this.hotkeyConflicts = ev.conflicts;
         break;
       case 'hotkey_triggered':
+        void this.handleHotkeyAction(ev.action);
         break;
       case 'preview_updated':
         this.previewUrl = ev.url;

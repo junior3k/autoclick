@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api } from '../api';
+  import { api, isTauri } from '../api';
   import type { HistoryOverviewDto } from '../bindings';
   import { appStore } from '../stores/app.svelte';
 
@@ -36,6 +36,8 @@
     sessoes_json: '[]',
   });
   let sessions = $state<SessionItem[]>([]);
+  let confirmingClear = $state(false);
+  let aviso = $state('');
 
   const maxDay = $derived(
     Math.max(1, ...overview.agregado.por_dia.map(([, n]) => n)),
@@ -64,6 +66,7 @@
     return t || '–';
   }
 
+  // `por_dia` vem como "MM/DD" de `aggregate_history`: exibe como "DD/MM" (igual v0.42.3).
   function fmtDay(d: string): string {
     if (d.length >= 10 && d[4] === '-') return `${d.slice(8, 10)}/${d.slice(5, 7)}`;
     if (d.length >= 5) return `${d.slice(3, 5)}/${d.slice(0, 2)}`;
@@ -76,7 +79,7 @@
 
   async function refresh() {
     try {
-      const ov = await api.cmdGetHistory(30);
+      const ov = await api.cmdGetHistory(7);
       overview = ov;
       sessions = JSON.parse(ov.sessoes_json) as SessionItem[];
     } catch (e) {
@@ -88,32 +91,39 @@
     void refresh();
   });
 
+  $effect(() => {
+    const seq = appStore.lastFinishedSeq;
+    if (seq > 0 && !confirmingClear) {
+      void refresh();
+    }
+  });
+
   async function exportCsv() {
-    const dest = await appStore.askPrompt(
-      'Exportar histórico CSV',
-      'Caminho de destino para o arquivo CSV:',
-      { initialValue: 'historico.csv', okLabel: 'Exportar' },
-    );
-    if (!dest) return;
     try {
-      const count = await api.cmdExportHistoryCsv(dest);
-      appStore.addLog(`${count} sessão(ões) exportada(s) para ${dest}.`);
+      if (isTauri) {
+        const dest = await api.cmdExportHistoryCsvDialog();
+        if (dest) aviso = `Exportado para ${dest}`;
+      } else {
+        const dest = await appStore.askPrompt(
+          'Exportar histórico CSV',
+          'Caminho de destino para o arquivo CSV:',
+          { initialValue: 'historico.csv', okLabel: 'Exportar' },
+        );
+        if (!dest) return;
+        const count = await api.cmdExportHistoryCsv(dest);
+        aviso = `Exportado para ${dest} (${count} sessões)`;
+      }
     } catch (e) {
       appStore.addLog(String(e));
     }
   }
 
   async function clearHistory() {
-    const ok = await appStore.askConfirm(
-      'Limpar histórico?',
-      'Todas as sessões gravadas serão apagadas.',
-      { confirmLabel: 'Limpar', danger: true },
-    );
-    if (!ok) return;
     try {
       await api.cmdClearHistory();
+      confirmingClear = false;
+      aviso = 'Histórico apagado.';
       await refresh();
-      appStore.addLog('Histórico limpo.');
     } catch (e) {
       appStore.addLog(String(e));
     }
@@ -181,10 +191,44 @@
   {/if}
 
   <div class="rod">
-    <button class="btn" type="button" onclick={() => void refresh()}>Atualizar</button>
-    <button class="btn" type="button" onclick={() => void exportCsv()}>Exportar CSV…</button>
-    <button class="btn perigo" type="button" onclick={() => void clearHistory()}>
-      Limpar histórico
+    <button
+      class="btn"
+      type="button"
+      onclick={() => {
+        aviso = '';
+        void refresh();
+      }}
+    >
+      Atualizar
     </button>
+    <button class="btn" type="button" onclick={() => void exportCsv()}>Exportar CSV…</button>
+    {#if !confirmingClear}
+      <button
+        class="btn leve"
+        type="button"
+        onclick={() => {
+          confirmingClear = true;
+        }}
+      >
+        Limpar histórico
+      </button>
+    {:else}
+      <span class="mudo">Apagar todas as sessões?</span>
+      <button class="btn perigo" type="button" onclick={() => void clearHistory()}>
+        Apagar
+      </button>
+      <button
+        class="btn"
+        type="button"
+        onclick={() => {
+          confirmingClear = false;
+        }}
+      >
+        Cancelar
+      </button>
+    {/if}
+    {#if aviso}
+      <span class="mudo">{aviso}</span>
+    {/if}
   </div>
 </div>

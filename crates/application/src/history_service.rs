@@ -21,6 +21,7 @@ pub fn get_history(ctx: &AppContext, days: i64) -> HistoryOverview {
     let mut sessions = read_sessions(&file);
     let agg = aggregate_history(&sessions, days.max(1), None);
     sessions.reverse();
+    sessions.truncate(200);
     HistoryOverview {
         agregado: agg,
         sessoes: sessions,

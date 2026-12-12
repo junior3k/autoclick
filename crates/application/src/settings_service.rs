@@ -26,6 +26,7 @@ pub fn save_config_batch(
     updates: Vec<(String, Value)>,
 ) -> Result<SaveConfigResult, String> {
     let mut cpu_changed: Option<CpuProfile> = None;
+    let mut coord_changed: Option<bool> = None;
     let mut hotkey_changed = false;
     for (k, v) in &updates {
         if k == "perfil_cpu"
@@ -33,12 +34,21 @@ pub fn save_config_batch(
         {
             cpu_changed = Some(CpuProfile::parse(s));
         }
+        if k == "coordenadas"
+            && let Some(s) = v.as_str()
+        {
+            coord_changed = Some(s != "oculto");
+        }
         if k.starts_with("atalho_") {
             hotkey_changed = true;
         }
     }
 
     let changed = update_many(&ctx.config_path(), updates).map_err(|e| e.to_string())?;
+    if let Some(enabled) = coord_changed {
+        ctx.mouse_coord_enabled
+            .store(enabled, std::sync::atomic::Ordering::SeqCst);
+    }
     if let Some(profile) = cpu_changed {
         ctx.vision_pool.set_profile(profile);
     }
@@ -60,20 +70,21 @@ pub fn apply_hotkeys(ctx: &AppContext) -> Vec<HotkeyConflict> {
         }
     }
     let conflicts = ctx.ports.hotkeys.register_hotkeys(bindings);
-    if !conflicts.is_empty() {
-        for c in &conflicts {
-            ctx.emit_log(
-                "config",
-                format!(
-                    "Aviso: atalho '{}' ({}) já está em uso por outro aplicativo ({}).",
-                    c.hotkey, c.action, c.reason
-                ),
-            );
-        }
-        ctx.events.emit(AppEvent::HotkeyConflicts {
-            conflicts: conflicts.clone(),
-        });
+    if let Ok(mut g) = ctx.hotkey_conflicts.lock() {
+        (*g).clone_from(&conflicts);
     }
+    for c in &conflicts {
+        ctx.emit_log(
+            "config",
+            format!(
+                "Aviso: atalho '{}' ({}) já está em uso por outro aplicativo ({}).",
+                c.hotkey, c.action, c.reason
+            ),
+        );
+    }
+    ctx.events.emit(AppEvent::HotkeyConflicts {
+        conflicts: conflicts.clone(),
+    });
     conflicts
 }
 

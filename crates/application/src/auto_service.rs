@@ -189,6 +189,10 @@ impl ScannerScene for LiveScannerScene {
             && let Ok(mut g) = self.ctx.last_preview_png.lock()
         {
             *g = Some(png);
+            let ts = chrono::Utc::now().timestamp_millis();
+            self.ctx.events.emit(AppEvent::PreviewUpdated {
+                url: crate::state::preview_url(&format!("live/screen.png?t={ts}")),
+            });
         }
     }
 
@@ -296,6 +300,7 @@ pub fn start_auto(ctx: &Arc<AppContext>, args: AutoStartArgs) -> Result<(), Stri
     let webhook = get_free_text(&cfg, "webhook").to_string();
 
     ctx.run.try_start("automatico")?;
+    ctx.emit_run_state("automatico", true, false);
 
     let ctx_bg = ctx.clone();
     std::thread::Builder::new()

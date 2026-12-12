@@ -1,6 +1,6 @@
 //! Shared application context, run-state flags, and per-game paths.
 
-use crate::ports::{AppEvent, EventSink, PlatformPorts};
+use crate::ports::{AppEvent, EventSink, HotkeyConflict, PlatformPorts};
 use autoclick_domain::config::{get_free_text, get_text};
 use autoclick_domain::games::{GENERAL_SLUG, GameProfile};
 use autoclick_domain::sound::SoundSettings;
@@ -15,6 +15,17 @@ use serde_json::{Map, Value};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+
+/// Returns the platform-appropriate custom-protocol URL for WebView preview assets.
+#[must_use]
+pub fn preview_url(path: &str) -> String {
+    let clean = path.trim_start_matches('/');
+    if cfg!(windows) {
+        format!("http://preview.localhost/{clean}")
+    } else {
+        format!("preview://localhost/{clean}")
+    }
+}
 
 pub struct RunControl {
     pub running: AtomicBool,
@@ -93,6 +104,8 @@ pub struct AppContext {
     pub undo_stack: Mutex<PerGameUndoStack>,
     pub run: Arc<RunControl>,
     pub last_preview_png: Mutex<Option<Vec<u8>>>,
+    pub hotkey_conflicts: Mutex<Vec<HotkeyConflict>>,
+    pub mouse_coord_enabled: AtomicBool,
 }
 
 impl AppContext {
@@ -108,6 +121,7 @@ impl AppContext {
     ) -> Self {
         let cfg = load_config(&config_json_path(&base_dir));
         let cpu = CpuProfile::parse(get_text(&cfg, "perfil_cpu", "normal"));
+        let mouse_on = get_text(&cfg, "coordenadas", "rodape") != "oculto";
         Self {
             base_dir,
             exe_path,
@@ -121,6 +135,8 @@ impl AppContext {
             undo_stack: Mutex::new(PerGameUndoStack::new(25)),
             run: Arc::new(RunControl::default()),
             last_preview_png: Mutex::new(None),
+            hotkey_conflicts: Mutex::new(Vec::new()),
+            mouse_coord_enabled: AtomicBool::new(mouse_on),
         }
     }
 
@@ -223,6 +239,21 @@ impl AppContext {
         self.events.emit(AppEvent::Log {
             source: source.to_string(),
             line: line.into(),
+        });
+    }
+
+    pub fn emit_run_state(&self, modo: &str, rodando: bool, pausado: bool) {
+        self.events.emit(AppEvent::Status {
+            modo: modo.to_string(),
+            rodando,
+            pausado,
+            segundos: 0.0,
+            partida: 0,
+            acoes: 0,
+            ultimo: None,
+            etapa: None,
+            escala: None,
+            avisos: 0,
         });
     }
 }

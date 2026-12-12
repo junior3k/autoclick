@@ -114,6 +114,10 @@ pub enum AppEvent {
         source: String,
         line: String,
     },
+    Mouse {
+        x: i64,
+        y: i64,
+    },
     LiveEvent {
         line: String,
     },

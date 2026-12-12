@@ -61,6 +61,29 @@ impl EventSink for TauriEventSink {
     }
 }
 
+fn spawn_mouse_watcher(ctx: Arc<AppContext>) {
+    let _ = std::thread::Builder::new()
+        .name("autoclick-mouse-coord".into())
+        .spawn(move || {
+            let mut last = (i64::MIN, i64::MIN);
+            loop {
+                if ctx
+                    .mouse_coord_enabled
+                    .load(std::sync::atomic::Ordering::SeqCst)
+                {
+                    let pos = ctx.ports.input.cursor_pos();
+                    if pos != last {
+                        last = pos;
+                        ctx.events.emit(AppEvent::Mouse { x: pos.0, y: pos.1 });
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(66));
+                } else {
+                    std::thread::sleep(std::time::Duration::from_millis(250));
+                }
+            }
+        });
+}
+
 fn resolve_base_dir(exe_path: &Path) -> PathBuf {
     exe_path
         .parent()
@@ -125,13 +148,41 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         commands::cmd_get_update_info,
         commands::cmd_check_updates,
         commands::cmd_install_update,
+        commands::cmd_revert_update,
         commands::cmd_app_ready,
         commands::cmd_get_novidades,
+        commands::cmd_pick_import_script,
+        commands::cmd_pick_sound_file,
+        commands::cmd_export_history_csv_dialog,
+        commands::cmd_export_game_statistics_csv_dialog,
+        commands::cmd_open_buttons_folder,
+        commands::cmd_test_auto_alert,
     ])
 }
 
+fn percent_decode(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%'
+            && i + 2 < bytes.len()
+            && let Ok(hex) = std::str::from_utf8(&bytes[i + 1..i + 3])
+            && let Ok(b) = u8::from_str_radix(hex, 16)
+        {
+            out.push(b);
+            i += 3;
+            continue;
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 fn handle_preview_protocol(ctx: &AppContext, uri_path: &str) -> Response<Vec<u8>> {
-    let trimmed = uri_path.trim_start_matches('/');
+    let decoded = percent_decode(uri_path);
+    let trimmed = decoded.trim_start_matches('/');
     if trimmed.starts_with("live/") {
         if let Ok(g) = ctx.last_preview_png.lock()
             && let Some(bytes) = g.as_ref()
@@ -142,6 +193,40 @@ fn handle_preview_protocol(ctx: &AppContext, uri_path: &str) -> Response<Vec<u8>
                 .header("Cache-Control", "no-store")
                 .body(bytes.clone())
                 .unwrap_or_default();
+        }
+        return Response::builder()
+            .status(404)
+            .body(vec![])
+            .unwrap_or_default();
+    }
+
+    if let Some(rest) = trimmed.strip_prefix("button/") {
+        let mut parts = rest.splitn(2, '/');
+        if let (Some(slug), Some(filename)) = (parts.next(), parts.next())
+            && !slug.is_empty()
+            && !filename.is_empty()
+            && !filename.contains(['/', '\\'])
+            && let Ok(base_canon) = std::fs::canonicalize(&ctx.base_dir)
+        {
+            for candidate in [
+                ctx.game_dir(slug).join("botoes").join(filename),
+                ctx.game_dir("geral").join("botoes").join(filename),
+            ] {
+                if let Ok(canon) = std::fs::canonicalize(&candidate)
+                    && canon.starts_with(&base_canon)
+                    && canon
+                        .extension()
+                        .is_some_and(|e| e.eq_ignore_ascii_case("png"))
+                    && let Ok(bytes) = std::fs::read(&canon)
+                {
+                    return Response::builder()
+                        .status(200)
+                        .header("Content-Type", "image/png")
+                        .header("Cache-Control", "no-store")
+                        .body(bytes)
+                        .unwrap_or_default();
+                }
+            }
         }
         return Response::builder()
             .status(404)
@@ -205,8 +290,16 @@ fn main() {
             };
             match action.as_str() {
                 "parar" => ctx.run.request_stop(),
-                "pausar" => {
-                    let _ = ctx.run.toggle_pause();
+                "pausar" if ctx.run.running.load(std::sync::atomic::Ordering::SeqCst) => {
+                    let paused = ctx.run.toggle_pause();
+                    let mode = ctx
+                        .run
+                        .active_mode
+                        .lock()
+                        .ok()
+                        .and_then(|g| g.clone())
+                        .unwrap_or_else(|| "reproduzir".into());
+                    ctx.emit_run_state(&mode, true, paused);
                 }
                 _ => {}
             }
@@ -240,6 +333,7 @@ fn main() {
         .setup(move |app| {
             sink.bind(app.handle().clone());
             let _ = apply_hotkeys(&ctx_setup);
+            spawn_mouse_watcher(ctx_setup.clone());
             tray::create_tray(app.handle(), &ctx_setup)?;
             Ok(())
         })

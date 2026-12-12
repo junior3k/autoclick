@@ -920,7 +920,7 @@ fn test_20_tools_loads_game_then_general_and_previews() {
     assert_eq!(tpls.len(), 2);
 
     let url = capture_reference_screen(&h.ctx, None).unwrap();
-    assert!(url.starts_with("preview://"));
+    assert!(url.starts_with("http://preview.localhost/") || url.starts_with("preview://"));
     assert!(h.ctx.last_preview_png.lock().unwrap().is_some());
 
     h.ocr.lines.lock().unwrap().push(vec![OcrWord {

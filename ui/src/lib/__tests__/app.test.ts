@@ -33,7 +33,7 @@ describe('Autoclick restored original UI', () => {
     }
 
     expect(screen.getByText('Parado')).toBeInTheDocument();
-    expect(screen.getByText('Pronto.')).toBeInTheDocument();
+    expect(screen.getAllByText('Pronto.').length).toBeGreaterThan(0);
 
     expect(document.querySelector('.pg')).toBeInTheDocument();
     expect(document.querySelector('.novos .importar')).toBeInTheDocument();
@@ -73,6 +73,75 @@ describe('Autoclick restored original UI', () => {
       expect(appStore.config.perfil_cpu).toBe('leve');
       expect(appStore.config.captura_modo).toBe('wgc');
     });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Layout em lista' }));
+    await waitFor(() => {
+      expect(document.querySelectorAll('.cartao.acao-config').length).toBeGreaterThan(0);
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Layout em abas' }));
+  });
+
+  it('shows/hides #pausar and #parar by run state and updates #cx/#cy mouse tracker', async () => {
+    render(App);
+
+    const pausar = document.getElementById('pausar') as HTMLButtonElement;
+    const parar = document.getElementById('parar') as HTMLButtonElement;
+    expect(pausar.hidden).toBe(true);
+    expect(parar.hidden).toBe(true);
+
+    // Default coordenadas is 'rodape' -> inside .console-barra
+    expect(document.querySelector('.console-barra #coord')).toBeInTheDocument();
+    appStore.handleEvent({ kind: 'mouse', x: 412, y: 289 });
+    await waitFor(() => {
+      expect(document.getElementById('cx')?.textContent).toBe('412');
+      expect(document.getElementById('cy')?.textContent).toBe('289');
+    });
+
+    await appStore.saveConfig({ coordenadas: 'topo' });
+    await waitFor(() => {
+      expect(document.querySelector('.topo #coord')).toBeInTheDocument();
+    });
+
+    await appStore.saveConfig({ coordenadas: 'oculto' });
+    await waitFor(() => {
+      expect(document.getElementById('coord')).not.toBeInTheDocument();
+    });
+
+    appStore.handleEvent({
+      kind: 'status',
+      modo: 'reproduzir',
+      rodando: true,
+      pausado: false,
+      segundos: 1,
+      partida: 0,
+      acoes: 1,
+      ultimo: null,
+      etapa: null,
+      escala: null,
+      avisos: 0,
+    });
+    await waitFor(() => {
+      expect(pausar.hidden).toBe(false);
+      expect(parar.hidden).toBe(false);
+    });
+
+    appStore.handleEvent({
+      kind: 'status',
+      modo: 'gravar',
+      rodando: true,
+      pausado: false,
+      segundos: 1,
+      partida: 0,
+      acoes: 0,
+      ultimo: null,
+      etapa: null,
+      escala: null,
+      avisos: 0,
+    });
+    await waitFor(() => {
+      expect(pausar.hidden).toBe(true);
+      expect(parar.hidden).toBe(false);
+    });
   });
 
   it('navigates to Ajuda full page and switches topics', async () => {
@@ -90,7 +159,7 @@ describe('Autoclick restored original UI', () => {
     });
   });
 
-  it('displays Histórico KPIs, 7-day chart, and clears via native dialog', async () => {
+  it('displays Histórico KPIs, 7-day chart, and clears via inline confirmation', async () => {
     render(App);
 
     await fireEvent.click(screen.getByRole('button', { name: 'Histórico' }));
@@ -98,10 +167,11 @@ describe('Autoclick restored original UI', () => {
       expect(screen.getByRole('heading', { name: 'Histórico' })).toBeInTheDocument();
       expect(screen.getByLabelText('Ações por dia nos últimos 7 dias')).toBeInTheDocument();
     });
+    expect(document.querySelectorAll('.barras > div')).toHaveLength(7);
 
     await fireEvent.click(screen.getByRole('button', { name: 'Limpar histórico' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Limpar histórico?' });
-    await fireEvent.click(within(dialog).getByRole('button', { name: 'Limpar' }));
+    expect(screen.getByText('Apagar todas as sessões?')).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'Apagar' }));
     await waitFor(() => {
       expect(screen.getByText(/Ainda não há sessões/i)).toBeInTheDocument();
     });

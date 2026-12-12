@@ -33,6 +33,7 @@
   let moreMenuOpen = $state(false);
   let editingName = $state<string | null>(null);
   let fields = $state<Record<string, string>>({});
+  let editError = $state('');
   let validationNotes = $state<string[]>([]);
 
   let modalKind = $state<'mapa' | 'recortar' | 'ocr' | 'etapas' | null>(null);
@@ -48,6 +49,13 @@
   let stagesDraft = $state<{ [key in string]: string }[]>([]);
 
   const parado = $derived(!appStore.runStatus.running);
+  const acao = $derived(fields.acao ?? 'clicar');
+  const otherButtons = $derived(
+    overview.botoes.map((b) => b.nome).filter((n) => n !== editingName),
+  );
+  const stageNames = $derived(
+    overview.etapas.map((e) => e.etapa ?? e.nome ?? '').filter(Boolean),
+  );
 
   $effect(() => {
     if (!modalDialog) return;
@@ -77,6 +85,7 @@
   });
 
   async function openEditor(name: string) {
+    editError = '';
     try {
       fields = await api.cmdGetButtonFields(name);
       if (!fields.acao) fields = { acao: 'clicar', ...fields };
@@ -88,13 +97,14 @@
 
   async function saveButton() {
     if (!editingName) return;
+    editError = '';
     try {
       const notes = await api.cmdSaveButtonFields(editingName, fields);
       validationNotes = notes;
       editingName = null;
       await refresh();
     } catch (e) {
-      appStore.addLog(String(e));
+      editError = String(e);
     }
   }
 
@@ -111,7 +121,7 @@
       editingName = null;
       await refresh();
     } catch (e) {
-      appStore.addLog(String(e));
+      editError = String(e);
     }
   }
 
@@ -123,6 +133,15 @@
         await refresh();
         appStore.addLog('Última alteração em Botões desfeita.');
       }
+    } catch (e) {
+      appStore.addLog(String(e));
+    }
+  }
+
+  async function openButtonsFolder() {
+    moreMenuOpen = false;
+    try {
+      await api.cmdOpenButtonsFolder();
     } catch (e) {
       appStore.addLog(String(e));
     }
@@ -188,50 +207,62 @@
       appStore.addLog(String(e));
     }
   }
+
+  function setField(k: string, v: string) {
+    fields = { ...fields, [k]: v };
+  }
 </script>
+
+<svelte:window
+  onclick={() => {
+    if (moreMenuOpen) moreMenuOpen = false;
+  }}
+  onkeydown={(e) => {
+    if (e.key === 'Escape' && moreMenuOpen) moreMenuOpen = false;
+  }}
+/>
 
 <div class="pg">
   <div class="cfg-topo">
-    <div>
-      <h1>Botões</h1>
-      <div class="mudo">
-        Jogo: <strong>{overview.jogo}</strong> · {overview.botoes.length} botão{overview.botoes.length === 1 ? '' : 'es'}
-      </div>
-    </div>
-
+    <h1>Botões</h1>
     <div class="bdir">
       <div class="bferr">
         <button
           class="btn"
           type="button"
           disabled={!parado}
+          title="Foto do jogo com a caixa de cada botão reconhecido e os destinos dos arrastos."
           onclick={() => void openVisionTest()}
         >
           Mapa
         </button>
+        <button
+          class="btn principal"
+          type="button"
+          disabled={!parado}
+          title="Recorta da tela a imagem de um botão novo."
+          onclick={() => void openCropModal()}
+        >
+          Recortar novo botão
+        </button>
       </div>
-      <button
-        class="btn principal"
-        type="button"
-        disabled={!parado}
-        onclick={() => void openCropModal()}
-      >
-        Recortar novo botão
-      </button>
       <div class="mais">
         <button
           class="btn"
           type="button"
-          onclick={() => {
+          aria-haspopup="menu"
+          onclick={(e) => {
+            e.stopPropagation();
             moreMenuOpen = !moreMenuOpen;
           }}
         >
           Mais ▾
         </button>
         {#if moreMenuOpen}
-          <div class="menu">
+          <div class="menu" role="menu">
             <button
               type="button"
+              role="menuitem"
               onclick={() => {
                 moreMenuOpen = false;
                 void refresh();
@@ -239,11 +270,12 @@
             >
               Validar
             </button>
-            <button type="button" onclick={() => void openVisionTest()}>
+            <button type="button" role="menuitem" onclick={() => void openVisionTest()}>
               Testar visão…
             </button>
             <button
               type="button"
+              role="menuitem"
               onclick={() => {
                 moreMenuOpen = false;
                 hits = [];
@@ -254,6 +286,7 @@
             </button>
             <button
               type="button"
+              role="menuitem"
               onclick={() => {
                 moreMenuOpen = false;
                 stagesDraft = structuredClone($state.snapshot(overview.etapas));
@@ -262,8 +295,12 @@
             >
               Etapas do jogo…
             </button>
+            <button type="button" role="menuitem" onclick={() => void openButtonsFolder()}>
+              Abrir pasta das imagens
+            </button>
             <button
               type="button"
+              role="menuitem"
               disabled={!overview.pode_desfazer}
               onclick={() => void undoButtons()}
             >
@@ -274,6 +311,13 @@
       </div>
     </div>
   </div>
+
+  {#if !editingName}
+    <div class="mudo">
+      Jogo: {overview.jogo} · {overview.botoes.length}
+      {overview.botoes.length === 1 ? 'botão' : 'botões'}
+    </div>
+  {/if}
 
   {#each overview.problemas as [nome, msg] (`${nome}:${msg}`)}
     <div class="nota" role="alert">
@@ -287,6 +331,17 @@
 
   {#if editingName}
     {@const editingItem = overview.botoes.find((b) => b.nome === editingName)}
+    <datalist id="bot-outros">
+      {#each otherButtons as n (n)}
+        <option value={n}></option>
+      {/each}
+    </datalist>
+    <datalist id="bot-etapas">
+      {#each stageNames as n (n)}
+        <option value={n}></option>
+      {/each}
+    </datalist>
+
     <div class="beditor">
       <button
         class="btn voltar"
@@ -315,133 +370,393 @@
               {#each ACOES as [k, label] (k)}
                 <button
                   type="button"
-                  class:on={(fields.acao ?? 'clicar') === k}
-                  onclick={() => {
-                    fields = { ...fields, acao: k };
-                  }}
+                  class:on={acao === k}
+                  role="radio"
+                  aria-checked={acao === k}
+                  onclick={() => setField('acao', k)}
                 >
                   {label}
                 </button>
               {/each}
             </div>
           </div>
-          <div class="dica">{DESCRICAO[fields.acao ?? 'clicar'] ?? ''}</div>
+          <div class="dica">{DESCRICAO[acao] ?? ''}</div>
         </div>
       </section>
 
       <section class="cx">
-        <h3>Aparência e condições</h3>
+        <h3>Quando e quanto</h3>
 
         <div class="cp">
-          <label for="bot-img">Imagem (.png)</label>
+          <span>Clicar sozinho</span>
+          <div class="cp-ctl">
+            <div class="seg" role="radiogroup" aria-label="Clicar sozinho">
+              {#each ['padrão', 'sim', 'não'] as v (v)}
+                <button
+                  type="button"
+                  class:on={(fields.auto_detect ?? 'padrão') === v}
+                  role="radio"
+                  aria-checked={(fields.auto_detect ?? 'padrão') === v}
+                  onclick={() => setField('auto_detect', v)}
+                >
+                  {v}
+                </button>
+              {/each}
+            </div>
+          </div>
+          <div class="dica">“sim” = clica assim que aparece, até durante a reprodução.</div>
+        </div>
+
+        <div class="cp">
+          <label for="bot-vezes">Vezes por partida</label>
           <div class="cp-ctl">
             <input
-              id="bot-img"
-              class="campo largo"
-              type="text"
-              value={fields.imagem ?? ''}
-              oninput={(e) => {
-                fields = { ...fields, imagem: e.currentTarget.value };
-              }}
+              id="bot-vezes"
+              class="campo"
+              type="number"
+              min="0"
+              step="1"
+              value={fields.vezes ?? '0'}
+              oninput={(e) => setField('vezes', e.currentTarget.value)}
             />
+          </div>
+          <div class="dica">0 = quantas vezes aparecer.</div>
+        </div>
+
+        <div class="cp">
+          <label for="bot-intervalo">Intervalo mínimo</label>
+          <div class="cp-ctl">
+            <div class="unid">
+              <input
+                id="bot-intervalo"
+                class="campo"
+                type="text"
+                value={fields.intervalo ?? ''}
+                oninput={(e) => setField('intervalo', e.currentTarget.value)}
+              />
+              <span class="mudo">s</span>
+            </div>
           </div>
         </div>
 
         <div class="cp">
-          <label for="bot-conf">Confiança</label>
+          <label for="bot-offx">Deslocar o clique</label>
+          <div class="cp-ctl">
+            <div class="unid">
+              <input
+                id="bot-offx"
+                class="campo"
+                type="number"
+                value={fields.off_x ?? '0'}
+                aria-label="Deslocar X"
+                oninput={(e) => setField('off_x', e.currentTarget.value)}
+              />
+              <span class="mudo">×</span>
+              <input
+                class="campo"
+                type="number"
+                value={fields.off_y ?? '0'}
+                aria-label="Deslocar Y"
+                oninput={(e) => setField('off_y', e.currentTarget.value)}
+              />
+            </div>
+          </div>
+          <div class="dica">Mexe o ponto do clique em relação ao centro do botão (px).</div>
+        </div>
+
+        <div class="cp">
+          <label for="bot-reiniciar">Reinicia o ciclo</label>
+          <div class="cp-ctl">
+            <label class="chave">
+              <input
+                id="bot-reiniciar"
+                type="checkbox"
+                checked={fields.reiniciar_loop === '1'}
+                onchange={(e) => setField('reiniciar_loop', e.currentTarget.checked ? '1' : '0')}
+              />
+              <span class="trilho"></span>
+            </label>
+          </div>
+          <div class="dica">Ex.: o botão “Jogar novamente”.</div>
+        </div>
+
+        <div class="cp">
+          <label for="bot-escolha">Escolher UM entre vários</label>
+          <div class="cp-ctl">
+            <select
+              id="bot-escolha"
+              class="campo largo"
+              value={fields.escolha ?? ''}
+              onchange={(e) => setField('escolha', e.currentTarget.value)}
+            >
+              <option value="">—</option>
+              <option value="primeiro">primeiro</option>
+              <option value="ultimo">último</option>
+              <option value="aleatorio">aleatório</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="cp">
+          <label for="bot-grupo">Grupo da escolha</label>
           <div class="cp-ctl">
             <input
-              id="bot-conf"
+              id="bot-grupo"
               class="campo"
               type="text"
-              value={fields.confianca ?? ''}
-              placeholder="0.8"
-              oninput={(e) => {
-                fields = { ...fields, confianca: e.currentTarget.value };
-              }}
+              value={fields.grupo ?? ''}
+              oninput={(e) => setField('grupo', e.currentTarget.value)}
             />
           </div>
         </div>
+      </section>
 
-        <div class="cp">
-          <label for="bot-prioridade">Prioridade</label>
-          <div class="cp-ctl">
-            <input
-              id="bot-prioridade"
-              class="campo"
-              type="text"
-              value={fields.prioridade ?? ''}
-              placeholder="1"
-              oninput={(e) => {
-                fields = { ...fields, prioridade: e.currentTarget.value };
-              }}
-            />
+      {#if acao === 'arrastar'}
+        <section class="cx">
+          <h3>Destino do arrasto</h3>
+
+          <div class="cp">
+            <span>Tipo de destino</span>
+            <div class="cp-ctl">
+              <div class="seg" role="radiogroup" aria-label="Tipo de destino">
+                {#each ['janela', 'fixo', 'ancora'] as dt (dt)}
+                  <button
+                    type="button"
+                    class:on={(fields.dest_tipo ?? 'janela') === dt}
+                    onclick={() => setField('dest_tipo', dt)}
+                  >
+                    {dt}
+                  </button>
+                {/each}
+              </div>
+            </div>
           </div>
-        </div>
+
+          {#if (fields.dest_tipo ?? 'janela') === 'fixo'}
+            <div class="cp">
+              <span>Coordenadas fixas</span>
+              <div class="cp-ctl">
+                <div class="unid">
+                  <input
+                    class="campo"
+                    type="number"
+                    value={fields.dest_x ?? ''}
+                    aria-label="Destino X"
+                    oninput={(e) => setField('dest_x', e.currentTarget.value)}
+                  />
+                  <span class="mudo">,</span>
+                  <input
+                    class="campo"
+                    type="number"
+                    value={fields.dest_y ?? ''}
+                    aria-label="Destino Y"
+                    oninput={(e) => setField('dest_y', e.currentTarget.value)}
+                  />
+                </div>
+              </div>
+            </div>
+          {:else if (fields.dest_tipo ?? 'janela') === 'ancora'}
+            <div class="cp">
+              <span>Âncora e deslocamento</span>
+              <div class="cp-ctl">
+                <div class="unid">
+                  <input
+                    class="campo"
+                    type="text"
+                    list="bot-outros"
+                    value={fields.dest_ancora ?? ''}
+                    aria-label="Âncora"
+                    oninput={(e) => setField('dest_ancora', e.currentTarget.value)}
+                  />
+                  <span class="mudo">desloca</span>
+                  <input
+                    class="campo"
+                    type="number"
+                    value={fields.dest_dx ?? '0'}
+                    aria-label="Deslocamento X"
+                    oninput={(e) => setField('dest_dx', e.currentTarget.value)}
+                  />
+                  <span class="mudo">,</span>
+                  <input
+                    class="campo"
+                    type="number"
+                    value={fields.dest_dy ?? '0'}
+                    aria-label="Deslocamento Y"
+                    oninput={(e) => setField('dest_dy', e.currentTarget.value)}
+                  />
+                </div>
+              </div>
+            </div>
+          {:else}
+            <div class="cp">
+              <span>Fração da janela</span>
+              <div class="cp-ctl">
+                <div class="unid">
+                  <input
+                    class="campo"
+                    type="text"
+                    value={fields.dest_fx ?? '0.5'}
+                    aria-label="Fração X"
+                    oninput={(e) => setField('dest_fx', e.currentTarget.value)}
+                  />
+                  <span class="mudo">,</span>
+                  <input
+                    class="campo"
+                    type="text"
+                    value={fields.dest_fy ?? '0.5'}
+                    aria-label="Fração Y"
+                    oninput={(e) => setField('dest_fy', e.currentTarget.value)}
+                  />
+                  <span class="mudo">(0 a 1: 0.5 = meio)</span>
+                </div>
+              </div>
+            </div>
+          {/if}
+
+          <div class="cp">
+            <label for="bot-queda">Queda de saturação</label>
+            <div class="cp-ctl">
+              <input
+                id="bot-queda"
+                class="campo"
+                type="text"
+                value={fields.queda ?? '0.5'}
+                oninput={(e) => setField('queda', e.currentTarget.value)}
+              />
+            </div>
+          </div>
+        </section>
+      {/if}
+
+      {#if acao === 'erro'}
+        <section class="cx">
+          <h3>Ao ver erro</h3>
+
+          <div class="cp">
+            <span>Ação ao ver</span>
+            <div class="cp-ctl">
+              <div class="seg" role="radiogroup" aria-label="Ação ao ver">
+                {#each ['avisar', 'parar', 'reconectar'] as av (av)}
+                  <button
+                    type="button"
+                    class:on={(fields.ao_ver ?? 'avisar') === av}
+                    onclick={() => setField('ao_ver', av)}
+                  >
+                    {av}
+                  </button>
+                {/each}
+              </div>
+            </div>
+          </div>
+
+          {#if fields.ao_ver === 'reconectar'}
+            <div class="cp">
+              <label for="bot-recon">Reconectar com o botão</label>
+              <div class="cp-ctl">
+                <input
+                  id="bot-recon"
+                  class="campo largo"
+                  type="text"
+                  list="bot-outros"
+                  value={fields.reconectar_com ?? ''}
+                  oninput={(e) => setField('reconectar_com', e.currentTarget.value)}
+                />
+              </div>
+            </div>
+          {/if}
+        </section>
+      {/if}
+
+      <section class="cx">
+        <h3>Condições</h3>
 
         <div class="cp">
-          <label for="bot-so-se">Só se à vista</label>
+          <label for="bot-requer">Só se estiver à vista</label>
           <div class="cp-ctl">
             <input
-              id="bot-so-se"
+              id="bot-requer"
               class="campo largo"
               type="text"
-              value={fields.so_se_a_vista ?? ''}
-              oninput={(e) => {
-                fields = { ...fields, so_se_a_vista: e.currentTarget.value };
-              }}
+              list="bot-outros"
+              value={fields.requer ?? ''}
+              oninput={(e) => setField('requer', e.currentTarget.value)}
             />
           </div>
+          <div class="dica">Nomes de outros botões, separados por vírgula.</div>
         </div>
 
         <div class="cp">
-          <label for="bot-ignorar">Ignorar se</label>
+          <label for="bot-ignorar">Ignorar se estiver à vista</label>
           <div class="cp-ctl">
             <input
               id="bot-ignorar"
               class="campo largo"
               type="text"
+              list="bot-outros"
               value={fields.ignorar_se ?? ''}
-              oninput={(e) => {
-                fields = { ...fields, ignorar_se: e.currentTarget.value };
-              }}
+              oninput={(e) => setField('ignorar_se', e.currentTarget.value)}
+            />
+          </div>
+        </div>
+
+        <div class="cp">
+          <label for="bot-etapa">Só nesta etapa do jogo</label>
+          <div class="cp-ctl">
+            <input
+              id="bot-etapa"
+              class="campo"
+              type="text"
+              list="bot-etapas"
+              value={fields.etapa ?? ''}
+              oninput={(e) => setField('etapa', e.currentTarget.value)}
             />
           </div>
         </div>
       </section>
 
+      {#if editError}
+        <div class="erro-campo" role="alert">⚠ {editError}</div>
+      {/if}
+
       <div class="bbarra">
+        <button class="btn pri" type="button" onclick={() => void saveButton()}>
+          Salvar
+        </button>
         <button class="btn perigo" type="button" onclick={() => void deleteButton()}>
           Remover regra
         </button>
-        <button class="btn pri" type="button" onclick={() => void saveButton()}>
-          Salvar
+        <button
+          class="btn leve"
+          type="button"
+          onclick={() => {
+            editingName = null;
+          }}
+        >
+          Cancelar
         </button>
       </div>
     </div>
   {:else if overview.botoes.length === 0}
-    <div class="cx vazio">
-      <p class="mudo">Nenhum botão cadastrado para este jogo ainda.</p>
+    <div class="mudo">
+      Nenhum botão ainda. Clique em “Recortar novo botão” para criar o primeiro a partir da tela do
+      jogo (ou coloque PNGs em “Abrir pasta das imagens”, no menu Mais).
     </div>
   {:else}
-    <div class="lista">
-      {#each overview.botoes as b (b.nome)}
-        <div class="row" class:sem={!b.tem_regra}>
-          <Thumbnail src={b.preview_url} alt={b.nome} />
-          <div>
-            <b>{b.nome}</b>
-            <div class="mudo">
-              {b.resumo || (b.tem_imagem ? `${b.largura ?? 0}×${b.altura ?? 0} px` : 'Sem regra')}
-            </div>
-          </div>
-          <div class="grp">
-            <button class="btn" type="button" onclick={() => void openEditor(b.nome)}>
-              Editar
-            </button>
-          </div>
-        </div>
-      {/each}
-    </div>
+    {#each overview.botoes as b (b.nome)}
+      <div class="row" class:sem={!b.tem_regra}>
+        <Thumbnail src={b.preview_url} alt={b.nome} />
+        <b>{b.nome}</b>
+        <span class="mudo">
+          {b.resumo}
+          {!b.tem_imagem && b.tem_regra ? ' · ⚠ falta a imagem' : ''}
+        </span>
+        <span class="grp">
+          <button class="btn" type="button" onclick={() => void openEditor(b.nome)}>
+            Editar
+          </button>
+        </span>
+      </div>
+    {/each}
   {/if}
 </div>
 
@@ -510,24 +825,24 @@
         {#each stagesDraft as st, i (i)}
           <div class="etapa">
             <label>
-              <span>Nome</span>
+              <span>Etapa</span>
               <input
                 class="campo"
                 type="text"
-                value={st.nome ?? ''}
+                value={st.etapa ?? st.nome ?? ''}
                 oninput={(e) => {
-                  st.nome = e.currentTarget.value;
+                  st.etapa = e.currentTarget.value;
                 }}
               />
             </label>
             <label>
-              <span>Marcador</span>
+              <span>Quando</span>
               <input
                 class="campo"
                 type="text"
-                value={st.marcador ?? ''}
+                value={st.quando ?? st.marcador ?? ''}
                 oninput={(e) => {
-                  st.marcador = e.currentTarget.value;
+                  st.quando = e.currentTarget.value;
                 }}
               />
             </label>
@@ -540,7 +855,7 @@
         class="btn"
         type="button"
         onclick={() => {
-          stagesDraft = [...stagesDraft, { nome: 'nova_etapa', marcador: '' }];
+          stagesDraft = [...stagesDraft, { etapa: 'nova_etapa', quando: '' }];
         }}
       >
         + Etapa

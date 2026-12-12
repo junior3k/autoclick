@@ -232,6 +232,7 @@ pub fn start_routine(ctx: &Arc<AppContext>) -> Result<(), String> {
     let cfg = ctx.load_config();
 
     ctx.run.try_start("rotina")?;
+    ctx.emit_run_state("rotina", true, false);
     let op = RoutineRunOptions {
         atraso: get_number(&cfg, "atraso", 3.0),
         janela: {

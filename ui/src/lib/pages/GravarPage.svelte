@@ -1,14 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api } from '../api';
+  import { api, isTauri } from '../api';
   import type { ScriptInfo } from '../bindings';
   import { appStore } from '../stores/app.svelte';
   import EditorGravacaoModal from '../components/EditorGravacaoModal.svelte';
 
   let scripts = $state<ScriptInfo[]>([]);
-  let selected = $state<string | null>(null);
-  let loopMode = $state<'uma' | 'n' | 'loop'>('uma');
-  let repeatCount = $state(3);
   let menuOpenFor = $state<string | null>(null);
   let editingScript = $state<string | null>(null);
   let loading = $state(false);
@@ -17,6 +14,7 @@
   const gravando = $derived(
     appStore.runStatus.running && appStore.runStatus.mode === 'gravar',
   );
+  const selected = $derived(appStore.selectedScript);
   const currentScript = $derived(scripts.find((s) => s.nome === selected) ?? null);
   const gravado = $derived(Boolean(currentScript && currentScript.eventos > 0));
 
@@ -33,10 +31,10 @@
   }
 
   const quantoTexto = $derived(
-    loopMode === 'loop'
+    appStore.loopMode === 'loop'
       ? 'sem parar, até você apertar'
-      : loopMode === 'n'
-        ? `${repeatCount} ${repeatCount === 1 ? 'vez' : 'vezes'}`
+      : appStore.loopMode === 'n'
+        ? `${appStore.repeatCount} ${appStore.repeatCount === 1 ? 'vez' : 'vezes'}`
         : 'uma vez',
   );
 
@@ -45,8 +43,8 @@
     try {
       const list = await api.cmdListScripts();
       scripts = list;
-      if (!selected || !list.some((s) => s.nome === selected)) {
-        selected = list[0]?.nome ?? null;
+      if (!appStore.selectedScript || !list.some((s) => s.nome === appStore.selectedScript)) {
+        appStore.selectedScript = list[0]?.nome ?? null;
       }
     } catch (e) {
       appStore.addLog(String(e));
@@ -58,6 +56,13 @@
   $effect(() => {
     void appStore.activeGameSlug;
     void refreshScripts();
+  });
+
+  $effect(() => {
+    const seq = appStore.lastFinishedSeq;
+    if (seq > 0) {
+      void refreshScripts();
+    }
   });
 
   onMount(() => {
@@ -73,7 +78,7 @@
     if (!nome) return;
     try {
       const created = await api.cmdCreateScript(nome);
-      selected = created;
+      appStore.selectedScript = created;
       await refreshScripts();
       appStore.addLog(`Script "${created}" criado.`);
     } catch (e) {
@@ -82,17 +87,25 @@
   }
 
   async function importScript() {
-    const path = await appStore.askPrompt(
-      'Importar script',
-      'Informe o caminho completo do arquivo .json para importar.',
-      { placeholder: 'C:\\caminho\\script.json', okLabel: 'Importar' },
-    );
-    if (!path) return;
     try {
-      const imported = await api.cmdImportScript(path);
-      selected = imported;
-      await refreshScripts();
-      appStore.addLog(`Script "${imported}" importado.`);
+      if (isTauri) {
+        const imported = await api.cmdPickImportScript();
+        if (!imported) return;
+        appStore.selectedScript = imported;
+        await refreshScripts();
+        appStore.addLog(`Script "${imported}" importado.`);
+      } else {
+        const path = await appStore.askPrompt(
+          'Importar script',
+          'Informe o caminho completo do arquivo .json para importar.',
+          { placeholder: 'C:\\caminho\\script.json', okLabel: 'Importar' },
+        );
+        if (!path) return;
+        const imported = await api.cmdImportScript(path);
+        appStore.selectedScript = imported;
+        await refreshScripts();
+        appStore.addLog(`Script "${imported}" importado.`);
+      }
     } catch (e) {
       appStore.addLog(String(e));
     }
@@ -105,11 +118,12 @@
     }
     if (!selected) {
       await createScript();
-      if (!selected) return;
+      if (!appStore.selectedScript) return;
     }
+    const target = appStore.selectedScript!;
     if (currentScript && currentScript.eventos > 0) {
       const ok = await appStore.askConfirm(
-        `Substituir a gravação de “${selected}”?`,
+        `Substituir a gravação de “${target}”?`,
         `Já existe uma gravação com ${resumoScript(currentScript)}. Uma cópia de segurança é guardada antes de substituir.`,
         { confirmLabel: 'Substituir', danger: true },
       );
@@ -117,7 +131,7 @@
     }
     try {
       await api.cmdStartRecording({
-        script: selected,
+        script: target,
         duracao: null,
         atraso: Number(appStore.config.atraso ?? 3),
         janela:
@@ -134,7 +148,12 @@
 
   async function startPlayback() {
     if (!selected) return;
-    const loopCount = loopMode === 'uma' ? 1 : loopMode === 'n' ? Math.max(1, repeatCount) : 0;
+    const loopCount =
+      appStore.loopMode === 'uma'
+        ? 1
+        : appStore.loopMode === 'n'
+          ? Math.max(1, appStore.repeatCount)
+          : 0;
     try {
       await api.cmdStartPlayback({
         script: selected,
@@ -159,7 +178,7 @@
     menuOpenFor = null;
     try {
       const copy = await api.cmdDuplicateScript(name);
-      if (copy) selected = copy;
+      if (copy) appStore.selectedScript = copy;
       await refreshScripts();
     } catch (e) {
       appStore.addLog(String(e));
@@ -176,7 +195,7 @@
     if (!novo || novo === name) return;
     try {
       const renamed = await api.cmdRenameScript(name, novo);
-      if (selected === name) selected = renamed;
+      if (appStore.selectedScript === name) appStore.selectedScript = renamed;
       await refreshScripts();
     } catch (e) {
       appStore.addLog(String(e));
@@ -209,6 +228,15 @@
     }
   }
 </script>
+
+<svelte:window
+  onclick={() => {
+    if (menuOpenFor !== null) menuOpenFor = null;
+  }}
+  onkeydown={(e) => {
+    if (e.key === 'Escape' && menuOpenFor !== null) menuOpenFor = null;
+  }}
+/>
 
 <div class="pg">
   <h1>Gravar</h1>
@@ -270,38 +298,38 @@
     <div class="seg" role="group" aria-label="Repetição">
       <button
         type="button"
-        class:on={loopMode === 'uma'}
-        aria-pressed={loopMode === 'uma'}
+        class:on={appStore.loopMode === 'uma'}
+        aria-pressed={appStore.loopMode === 'uma'}
         disabled={!parado}
         onclick={() => {
-          loopMode = 'uma';
+          appStore.loopMode = 'uma';
         }}
       >
         1 vez
       </button>
       <button
         type="button"
-        class:on={loopMode === 'n'}
-        aria-pressed={loopMode === 'n'}
+        class:on={appStore.loopMode === 'n'}
+        aria-pressed={appStore.loopMode === 'n'}
         disabled={!parado}
         onclick={() => {
-          loopMode = 'n';
+          appStore.loopMode = 'n';
         }}
       >
         N vezes
       </button>
       <button
         type="button"
-        class:on={loopMode === 'loop'}
-        aria-pressed={loopMode === 'loop'}
+        class:on={appStore.loopMode === 'loop'}
+        aria-pressed={appStore.loopMode === 'loop'}
         disabled={!parado}
         onclick={() => {
-          loopMode = 'loop';
+          appStore.loopMode = 'loop';
         }}
       >
         Loop
       </button>
-      {#if loopMode === 'n'}
+      {#if appStore.loopMode === 'n'}
         <input
           class="campo"
           type="number"
@@ -309,7 +337,7 @@
           max="9999"
           aria-label="Número de voltas"
           disabled={!parado}
-          bind:value={repeatCount}
+          bind:value={appStore.repeatCount}
         />
       {/if}
     </div>
@@ -332,12 +360,12 @@
           aria-checked={escolhido}
           tabindex="0"
           onclick={() => {
-            if (parado && !escolhido) selected = s.nome;
+            if (parado && !escolhido) appStore.selectedScript = s.nome;
           }}
           onkeydown={(e) => {
             if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
               e.preventDefault();
-              if (parado) selected = s.nome;
+              if (parado) appStore.selectedScript = s.nome;
             }
           }}
         >

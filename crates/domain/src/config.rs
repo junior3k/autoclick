@@ -144,7 +144,7 @@ impl Default for AppConfig {
             atalho_reproduzir: "F11".into(),
             atalho_passo: "F6".into(),
             tema: "escuro".into(),
-            coordenadas: "topo".into(),
+            coordenadas: "rodape".into(),
             extras: BTreeMap::new(),
         }
     }

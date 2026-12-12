@@ -66,7 +66,7 @@ pub fn get_buttons_overview(ctx: &AppContext) -> ButtonsOverview {
             (None, None)
         };
         let preview_url =
-            tem_imagem.then(|| format!("preview://localhost/button/{slug}/{nome}.png"));
+            tem_imagem.then(|| crate::state::preview_url(&format!("button/{slug}/{nome}.png")));
         botoes.push(ButtonItem {
             nome,
             tem_imagem,

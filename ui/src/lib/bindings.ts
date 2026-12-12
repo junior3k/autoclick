@@ -62,8 +62,15 @@ export const commands = {
 	cmdGetUpdateInfo: (options?: InvokeOptions) => __TAURI_INVOKE<UpdateInfoDto>("cmd_get_update_info", undefined, options),
 	cmdCheckUpdates: (options?: InvokeOptions) => __TAURI_INVOKE<UpdateCheckDto>("cmd_check_updates", undefined, options),
 	cmdInstallUpdate: (offer: UpdateCheckDto, options?: InvokeOptions) => __TAURI_INVOKE<null>("cmd_install_update", { offer }, options),
+	cmdRevertUpdate: (options?: InvokeOptions) => __TAURI_INVOKE<null>("cmd_revert_update", undefined, options),
 	cmdAppReady: (options?: InvokeOptions) => __TAURI_INVOKE<void>("cmd_app_ready", undefined, options),
 	cmdGetNovidades: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("cmd_get_novidades", undefined, options),
+	cmdPickImportScript: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("cmd_pick_import_script", undefined, options),
+	cmdPickSoundFile: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("cmd_pick_sound_file", undefined, options),
+	cmdExportHistoryCsvDialog: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("cmd_export_history_csv_dialog", undefined, options),
+	cmdExportGameStatisticsCsvDialog: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("cmd_export_game_statistics_csv_dialog", undefined, options),
+	cmdOpenButtonsFolder: (options?: InvokeOptions) => __TAURI_INVOKE<null>("cmd_open_buttons_folder", undefined, options),
+	cmdTestAutoAlert: (options?: InvokeOptions) => __TAURI_INVOKE<string>("cmd_test_auto_alert", undefined, options),
 };
 
 /** Built-in Tauri events */

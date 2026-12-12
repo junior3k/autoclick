@@ -56,7 +56,7 @@ export const commands = {
 	cmdCalibrateSaturation: (normal: number | null, gray: number | null, hover: number | null, buttonName: string | null, options?: InvokeOptions) => __TAURI_INVOKE<SaturationResultDto_Serialize>("cmd_calibrate_saturation", { normal, gray, hover, buttonName }, options),
 	cmdSaveDragTarget: (buttonName: string, px: number, py: number, ox: number, oy: number, options?: InvokeOptions) => __TAURI_INVOKE<string>("cmd_save_drag_target", { buttonName, px, py, ox, oy }, options),
 	cmdTestOcrOnReference: (wordsCsv: string, options?: InvokeOptions) => __TAURI_INVOKE<LabeledHit[]>("cmd_test_ocr_on_reference", { wordsCsv }, options),
-	cmdGetHistory: (days: number, options?: InvokeOptions) => __TAURI_INVOKE<HistoryOverview>("cmd_get_history", { days }, options),
+	cmdGetHistory: (days: number, options?: InvokeOptions) => __TAURI_INVOKE<HistoryOverviewDto>("cmd_get_history", { days }, options),
 	cmdExportHistoryCsv: (destPath: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("cmd_export_history_csv", { destPath }, options),
 	cmdClearHistory: (options?: InvokeOptions) => __TAURI_INVOKE<null>("cmd_clear_history", undefined, options),
 	cmdGetUpdateInfo: (options?: InvokeOptions) => __TAURI_INVOKE<UpdateInfoDto>("cmd_get_update_info", undefined, options),
@@ -215,8 +215,9 @@ export type HistoryAggregate = {
 	por_dia: ([string, number])[],
 };
 
-export type HistoryOverview = {
+export type HistoryOverviewDto = {
 	agregado: HistoryAggregate,
+	sessoes_json: string,
 };
 
 export type HotkeyConflict = {

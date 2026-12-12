@@ -12,7 +12,7 @@ use autoclick_application::game_service::{
     DetectGameResult, create_game, delete_game, detect_roblox_game, export_game_statistics_csv,
     get_game_statistics, list_all_games, roblox_clues, switch_game, update_game,
 };
-use autoclick_application::history_service::{HistoryOverview, clear_all, export_csv, get_history};
+use autoclick_application::history_service::{clear_all, export_csv, get_history};
 use autoclick_application::playback_service::{
     PlaybackStartArgs, play_editor_slice_sync, start_playback,
 };
@@ -545,9 +545,23 @@ pub fn cmd_test_ocr_on_reference(
 // History
 // --------------------------------------------------------------------------- //
 
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct HistoryOverviewDto {
+    pub agregado: autoclick_domain::history::HistoryAggregate,
+    pub sessoes_json: String,
+}
+
 #[tauri::command]
-pub fn cmd_get_history(state: State<'_, DesktopState>, days: i64) -> HistoryOverview {
-    get_history(&state.ctx, days)
+pub fn cmd_get_history(
+    state: State<'_, DesktopState>,
+    days: i64,
+) -> Result<HistoryOverviewDto, String> {
+    let ov = get_history(&state.ctx, days);
+    let sessoes_json = serde_json::to_string(&ov.sessoes).map_err(|e| e.to_string())?;
+    Ok(HistoryOverviewDto {
+        agregado: ov.agregado,
+        sessoes_json,
+    })
 }
 
 #[tauri::command]

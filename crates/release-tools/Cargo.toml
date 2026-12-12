@@ -16,5 +16,6 @@ thiserror.workspace = true
 chrono.workspace = true
 clap.workspace = true
 ed25519-dalek.workspace = true
+getrandom = "0.2"
 sha2.workspace = true
 zip.workspace = true

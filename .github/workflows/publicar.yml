@@ -62,7 +62,7 @@ jobs:
         id: montar
         env:
           AC_CHAVE_PRIVADA: ${{ secrets.AC_CHAVE_PRIVADA }}
-        run: cargo run -q -p autoclick-release-tools -- montar-release --tag "$TAG" --exe target/release/autoclick-desktop.exe --saida _release_rust
+        run: cargo run -q -p autoclick-release-tools -- montar-release --tag "$TAG" --repo "${{ github.repository }}" --exe target/release/autoclick-desktop.exe --saida _release_rust
       - name: Cria a Release
         if: github.event_name == 'push'
         env:

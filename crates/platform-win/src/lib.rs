@@ -210,3 +210,16 @@ mod adapters {
 
 #[cfg(windows)]
 pub use adapters::build_platform_ports;
+
+/// Lowers the current thread's scheduling priority so background vision work
+/// never starves a foreground game.
+#[cfg(windows)]
+pub fn lower_current_thread_priority() {
+    use windows_sys::Win32::System::Threading::{
+        GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL,
+    };
+    // SAFETY: `GetCurrentThread` returns a pseudo-handle valid for the calling thread.
+    unsafe {
+        let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+    }
+}

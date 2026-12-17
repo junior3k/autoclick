@@ -29,12 +29,12 @@ pub fn capture_reference_screen(ctx: &AppContext, window: Option<&str>) -> Resul
         .filter(|w| !w.trim().is_empty())
         .and_then(|w| ctx.ports.window.window_rect(Some(w)));
     let (img, _) = ctx.ports.capture.capture(rect, ctx.capture_mode())?;
+    let seq = ctx.store_preview_bgr(&img);
     let png = encode_png(&img)?;
     if let Ok(mut g) = ctx.last_preview_png.lock() {
         *g = Some(png);
     }
-    let ts = chrono::Utc::now().timestamp_millis();
-    let url = crate::state::preview_url(&format!("live/screen.png?t={ts}"));
+    let url = crate::state::preview_url(&format!("live/screen.png?seq={seq}"));
     ctx.events
         .emit(AppEvent::PreviewUpdated { url: url.clone() });
     Ok(url)

@@ -9,25 +9,14 @@ Automação para jogos e programas Windows com gravação passiva de mouse/tecla
 - `crates/storage` — Persistência atômica JSON/JSONL, perfis por jogo e histórico de undo isolado por jogo.
 - `crates/application` — Casos de uso e traits hexagonais (`ports`) testáveis sem Windows.
 - `crates/platform-win` — Adaptadores Win32/WinRT: captura `Windows.Graphics.Capture` + GDI fallback, `RegisterHotKey` com detecção de conflitos, `WH_MOUSE_LL` lock-free, `SendInput`, OCR nativo, WinHTTP e `RtlGetVersion`.
-- `crates/desktop` — App Tauri 2 + `tauri-specta` com protocolo `preview://` e bandeja do sistema.
+- `crates/desktop` — App nativo em **GPUI** (`gpui-kit`) com DirectX 11, prévia ao vivo sem PNG e bandeja do sistema (`tray-icon`).
 - `crates/release-tools` — Empacotamento, assinatura Ed25519 e geração de manifesto/site.
-- `ui/` — Interface Svelte 5 + TypeScript + Vite + Vitest + Playwright.
 
 ## Desenvolvimento e testes
 
-### Rust
 ```powershell
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-```
-
-### Frontend (`ui/`)
-```powershell
-Set-Location ui
-npm ci
-npm run check
-npm run test:unit
-npm run build
-npm run test:e2e
+cargo build -p autoclick-desktop --release
 ```

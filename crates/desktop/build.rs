@@ -11,8 +11,7 @@ fn pick(env_name: &str, parsed: &Value, json_key: &str) -> String {
     parsed
         .get(json_key)
         .and_then(Value::as_str)
-        .map(|s| s.trim().to_string())
-        .unwrap_or_default()
+        .map_or_default(|s| s.trim().to_string())
 }
 
 fn main() {
@@ -48,5 +47,13 @@ fn main() {
         server.trim_end_matches('/')
     );
 
-    tauri_build::build();
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        let icon_path = manifest_dir.join("icons").join("icon.ico");
+        println!("cargo:rerun-if-changed={}", icon_path.display());
+        let mut res = winresource::WindowsResource::new();
+        res.set_icon(icon_path.to_string_lossy().as_ref());
+        if let Err(e) = res.compile() {
+            println!("cargo:warning=winresource failed: {e}");
+        }
+    }
 }

@@ -1,0 +1,9 @@
+pub mod ajuda;
+pub mod automatico;
+pub mod botoes;
+pub mod config;
+pub mod ferramentas;
+pub mod gravar;
+pub mod historico;
+pub mod jogos;
+pub mod rotinas;

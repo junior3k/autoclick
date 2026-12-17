@@ -34,11 +34,6 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ env.TAG }}
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: ui/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Confere a tag e a chave
@@ -47,11 +42,9 @@ jobs:
         run: |
           cargo run -q -p autoclick-release-tools -- conferir-tag --tag "$TAG"
           if [ -z "$AC_CHAVE_PRIVADA" ]; then echo "::error::falta o segredo AC_CHAVE_PRIVADA"; exit 1; fi
-      - name: Build UI e Testes Rust
+      - name: Testes Rust
         if: github.event_name == 'push'
-        run: |
-          (cd ui && npm ci && npm run check && npm run test:unit && npm run build)
-          cargo test --workspace
+        run: cargo test --workspace
       - name: Constrói o .exe
         if: github.event_name == 'push'
         env:

@@ -534,15 +534,13 @@ pub fn rule_to_fields(r: &Map<String, Value>) -> FormFields {
         "escolha",
         r.get("escolha")
             .filter(|v| truthy(v))
-            .map(|v| py_str(Some(v)))
-            .unwrap_or_default(),
+            .map_or_default(|v| py_str(Some(v))),
     );
     put(
         "grupo",
         r.get("grupo")
             .filter(|v| truthy(v))
-            .map(|v| py_str(Some(v)))
-            .unwrap_or_default(),
+            .map_or_default(|v| py_str(Some(v))),
     );
     put("requer", list_to_csv(r.get("requer")));
     put("ignorar_se", list_to_csv(r.get("ignorar_se")));
@@ -550,8 +548,7 @@ pub fn rule_to_fields(r: &Map<String, Value>) -> FormFields {
         "etapa",
         r.get("etapa")
             .filter(|v| truthy(v))
-            .map(|v| py_str(Some(v)))
-            .unwrap_or_default(),
+            .map_or_default(|v| py_str(Some(v))),
     );
     put(
         "confirmar_cinza",
@@ -584,8 +581,7 @@ pub fn rule_to_fields(r: &Map<String, Value>) -> FormFields {
         "reconectar_com",
         r.get("reconectar_com")
             .filter(|v| truthy(v))
-            .map(|v| py_str(Some(v)))
-            .unwrap_or_default(),
+            .map_or_default(|v| py_str(Some(v))),
     );
     for k in ["dest_x", "dest_y", "dest_fx", "dest_fy", "dest_ancora"] {
         put(k, String::new());
@@ -829,7 +825,7 @@ pub fn stage_to_fields(e: &Map<String, Value>) -> FormFields {
     let mut c = FormFields::new();
     c.insert(
         "etapa".into(),
-        e.get("etapa").map(|v| py_str(Some(v))).unwrap_or_default(),
+        e.get("etapa").map_or_default(|v| py_str(Some(v))),
     );
     c.insert("quando".into(), list_to_csv(e.get("quando")));
     c.insert(

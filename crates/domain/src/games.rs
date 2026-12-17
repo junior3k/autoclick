@@ -171,8 +171,7 @@ pub fn extract_current_game_ids(text: &str) -> Vec<String> {
         return uni
             .captures_iter(text)
             .last()
-            .map(|c| vec![c[1].to_string()])
-            .unwrap_or_default();
+            .map_or_default(|c| vec![c[1].to_string()]);
     };
     let line_start = text[..pos].rfind('\n').map_or(0, |i| i + 1);
     let mut ids = vec![place_id];

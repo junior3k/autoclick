@@ -24,17 +24,13 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Verify git tag matches Cargo.toml, tauri.conf.json, ui/package.json, and CHANGELOG.md
+    /// Verify git tag matches Cargo.toml and CHANGELOG.md
     #[command(alias = "check-tag")]
     ConferirTag {
         #[arg(long)]
         tag: String,
         #[arg(long, default_value = "Cargo.toml")]
         cargo_toml: PathBuf,
-        #[arg(long, default_value = "crates/desktop/tauri.conf.json")]
-        tauri_conf: PathBuf,
-        #[arg(long, default_value = "ui/package.json")]
-        package_json: PathBuf,
         #[arg(long, default_value = "CHANGELOG.md")]
         changelog: PathBuf,
     },
@@ -94,17 +90,6 @@ fn write_github_output(key: &str, value: &str) {
     }
 }
 
-fn read_json_version(path: &Path) -> Result<String, String> {
-    let raw = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let val: Value = serde_json::from_str(&raw).map_err(|e| format!("{}: {e}", path.display()))?;
-    val.get("version")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(str::to_string)
-        .ok_or_else(|| format!("{}: campo 'version' ausente", path.display()))
-}
-
 fn copy_if_exists(src: &Path, dst: &Path) -> Result<bool, String> {
     if !src.is_file() {
         return Ok(false);
@@ -122,8 +107,6 @@ fn main() -> Result<(), String> {
         Commands::ConferirTag {
             tag,
             cargo_toml,
-            tauri_conf,
-            package_json,
             changelog,
         } => {
             let text = fs::read_to_string(&cargo_toml)
@@ -132,24 +115,6 @@ fn main() -> Result<(), String> {
                 .ok_or_else(|| "versão não encontrada no Cargo.toml".to_string())?;
             release::check_tag(&tag, &ver)?;
 
-            if tauri_conf.is_file() {
-                let tv = read_json_version(&tauri_conf)?;
-                if tv != ver {
-                    return Err(format!(
-                        "{} tem version {tv}, esperado {ver}",
-                        tauri_conf.display()
-                    ));
-                }
-            }
-            if package_json.is_file() {
-                let pv = read_json_version(&package_json)?;
-                if pv != ver {
-                    return Err(format!(
-                        "{} tem version {pv}, esperado {ver}",
-                        package_json.display()
-                    ));
-                }
-            }
             if changelog.is_file() {
                 let cl = fs::read_to_string(&changelog)
                     .map_err(|e| format!("{}: {e}", changelog.display()))?;
@@ -160,7 +125,7 @@ fn main() -> Result<(), String> {
                     ));
                 }
             }
-            println!("Tag {tag} ok (Cargo.toml, tauri.conf.json, package.json, CHANGELOG.md).");
+            println!("Tag {tag} ok (Cargo.toml, CHANGELOG.md).");
         }
         Commands::GerarChave {
             escrever,
@@ -216,8 +181,7 @@ fn main() -> Result<(), String> {
             let exe_bytes = fs::read(&exe).map_err(|e| format!("{}: {e}", exe.display()))?;
             let info = release::sign_package(&key, &ver, ARTIFACT_KIND, &exe_bytes)?;
             let notes = fs::read_to_string(&changelog)
-                .map(|c| release::changelog_notes(&c, &ver))
-                .unwrap_or_default();
+                .map_or_default(|c| release::changelog_notes(&c, &ver));
             let exe_name = format!("Autoclick-{ver}-windows.exe");
             let zip_name = format!("Autoclick-{ver}-windows.zip");
             let url = release::release_download_url(&repo_name, &tag, &exe_name);

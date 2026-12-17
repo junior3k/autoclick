@@ -11,8 +11,7 @@ const ESPERA: Duration = Duration::from_millis(500);
 fn com_sufixo(exe: &Path, sufixo: &str) -> PathBuf {
     let mut nome = exe
         .file_name()
-        .map(std::ffi::OsStr::to_os_string)
-        .unwrap_or_default();
+        .map_or_default(std::ffi::OsStr::to_os_string);
     nome.push(sufixo);
     exe.with_file_name(nome)
 }

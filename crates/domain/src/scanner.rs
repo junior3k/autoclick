@@ -920,9 +920,7 @@ impl AutoScanner {
             c,
             &format!(
                 "reconectando: recomeçando a partida{}.",
-                button
-                    .map(|b| format!(" (botão '{b}')"))
-                    .unwrap_or_default()
+                button.map_or_default(|b| format!(" (botão '{b}')"))
             ),
         );
         self.estado.reset_match();

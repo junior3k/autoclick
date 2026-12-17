@@ -14,7 +14,6 @@ members = [
 version = "0.43.0"
 edition = "2024"
 license = "MIT"
-authors = ["Autoclick"]
 
 [workspace.dependencies]
 autoclick-domain = { path = "crates/domain" }
@@ -37,11 +36,14 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 specta = { version = "=2.0.0-rc.29", features = ["derive"] }
 indexmap = { version = "2", features = ["serde"] }
 unicode-normalization = "0.1"
-tauri = { version = "2", features = ["tray-icon", "image-png"] }
-tauri-build = "2"
-tauri-plugin-dialog = "2"
-tauri-specta = { version = "=2.0.0-rc.30", features = ["derive", "typescript"] }
-specta-typescript = "0.0.16"
+gpui-kit = { version = "1.0.0", default-features = false, features = ["gpui-pre", "component", "assets"] }
+tray-icon = "0.28"
+muda = "0.22"
+rfd = "0.18"
+winresource = "0.1"
+async-channel = "2.5"
+smallvec = "1.13"
+raw-window-handle = "0.6"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 windows = { version = "0.62", features = [

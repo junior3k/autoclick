@@ -17,7 +17,7 @@ use autoclick_storage::buttons_store::{
     load_buttons_raw, load_merged_rules, load_window_from_buttons,
 };
 use autoclick_storage::history_store::{append_session, history_file_path};
-use autoclick_vision::image_io::{BgrImage, encode_png};
+use autoclick_vision::image_io::BgrImage;
 use autoclick_vision::matcher::{ScaleConfig, detect_with_pool};
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -184,16 +184,14 @@ impl ScannerScene for LiveScannerScene {
     }
 
     fn preview(&mut self, img: &FrameImage, _hits: &[LabeledHit]) {
-        let bgr = BgrImage::from_frame_image(img);
-        if let Ok(png) = encode_png(&bgr)
-            && let Ok(mut g) = self.ctx.last_preview_png.lock()
-        {
-            *g = Some(png);
-            let ts = chrono::Utc::now().timestamp_millis();
-            self.ctx.events.emit(AppEvent::PreviewUpdated {
-                url: crate::state::preview_url(&format!("live/screen.png?t={ts}")),
-            });
+        if !self.ctx.live_preview_wanted.load(Ordering::Relaxed) {
+            return;
         }
+        let bgr = BgrImage::from_frame_image(img);
+        let seq = self.ctx.store_preview_bgr(&bgr);
+        self.ctx.events.emit(AppEvent::PreviewUpdated {
+            url: format!("live/raw/{seq}"),
+        });
     }
 
     fn log(&mut self, text: &str) {

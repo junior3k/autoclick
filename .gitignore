@@ -24,19 +24,11 @@ config/atualizacao.log
 /pistas_roblox.txt
 /previa_viva.png
 
-# Compilação (Rust/Tauri)
+# Compilação (Rust)
 /target/
 **/target/
-/crates/desktop/gen/
 *.pdb
 *.rlib
 *.rmeta
 *.exe
 *.antigo
-
-# Frontend (Svelte/Vite/Playwright)
-/ui/node_modules/
-/ui/dist/
-/ui/.svelte-kit/
-/ui/test-results/
-/ui/playwright-report/

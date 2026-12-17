@@ -21,14 +21,11 @@ fn r3(x: f64) -> f64 {
 
 impl GoldenWorld {
     fn new(cfg: Value) -> Self {
-        let markers = cfg["marcador"]
-            .as_object()
-            .map(|o| {
-                o.iter()
-                    .map(|(k, v)| (k.clone(), v.as_array().unwrap().clone()))
-                    .collect()
-            })
-            .unwrap_or_default();
+        let markers = cfg["marcador"].as_object().map_or_default(|o| {
+            o.iter()
+                .map(|(k, v)| (k.clone(), v.as_array().unwrap().clone()))
+                .collect()
+        });
         let v = &cfg["vigia"];
         let par = |k: &str| -> Vec<Value> { v[k].as_array().cloned().unwrap_or_default() };
         let free = par("livre_em")
@@ -148,8 +145,7 @@ impl PlaybackWorld for GoldenWorld {
     fn check_resolution(&mut self, _: &Map<String, Value>, _: Option<&str>) -> Vec<String> {
         self.cfg["resolucao"]
             .as_array()
-            .map(|a| a.iter().map(|s| s.as_str().unwrap().to_string()).collect())
-            .unwrap_or_default()
+            .map_or_default(|a| a.iter().map(|s| s.as_str().unwrap().to_string()).collect())
     }
     fn sound(&mut self, e: &str) {
         self.reg(vec![json!("som"), json!(e)]);

@@ -650,10 +650,9 @@ pub fn describe_event(ev: &Event) -> (String, String) {
             rest.remove("t");
             rest.remove("tipo");
             let mut chars = other.chars();
-            let cap = chars
-                .next()
-                .map(|c| c.to_uppercase().collect::<String>() + &chars.as_str().to_lowercase())
-                .unwrap_or_default();
+            let cap = chars.next().map_or_default(|c| {
+                c.to_uppercase().collect::<String>() + &chars.as_str().to_lowercase()
+            });
             let body: Vec<String> = rest
                 .iter()
                 .map(|(k, v)| format!("{}: {v}", Value::String(k.clone())))

@@ -13,8 +13,17 @@ use autoclick_vision::cache::TemplateCache;
 use autoclick_vision::pool::VisionPool;
 use serde_json::{Map, Value};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+
+/// Raw BGRA frame buffer ready for zero-decode GPU upload (e.g., GPUI `RenderImage`).
+#[derive(Debug, Clone)]
+pub struct RawBgraFrame {
+    pub w: u32,
+    pub h: u32,
+    pub bgra: Vec<u8>,
+    pub seq: u64,
+}
 
 /// Returns the platform-appropriate custom-protocol URL for WebView preview assets.
 #[must_use]
@@ -104,6 +113,9 @@ pub struct AppContext {
     pub undo_stack: Mutex<PerGameUndoStack>,
     pub run: Arc<RunControl>,
     pub last_preview_png: Mutex<Option<Vec<u8>>>,
+    pub last_preview_bgra: Mutex<Option<RawBgraFrame>>,
+    pub preview_seq: AtomicU64,
+    pub live_preview_wanted: AtomicBool,
     pub hotkey_conflicts: Mutex<Vec<HotkeyConflict>>,
     pub mouse_coord_enabled: AtomicBool,
 }
@@ -135,9 +147,30 @@ impl AppContext {
             undo_stack: Mutex::new(PerGameUndoStack::new(25)),
             run: Arc::new(RunControl::default()),
             last_preview_png: Mutex::new(None),
+            last_preview_bgra: Mutex::new(None),
+            preview_seq: AtomicU64::new(0),
+            live_preview_wanted: AtomicBool::new(false),
             hotkey_conflicts: Mutex::new(Vec::new()),
             mouse_coord_enabled: AtomicBool::new(mouse_on),
         }
+    }
+
+    /// Converts a `BgrImage` directly into a `RawBgraFrame` (`[b, g, r, 255]`) without PNG encoding.
+    pub fn store_preview_bgr(&self, img: &autoclick_vision::image_io::BgrImage) -> u64 {
+        let mut bgra = Vec::with_capacity(img.w * img.h * 4);
+        for px in img.bgr.as_chunks::<3>().0 {
+            bgra.extend_from_slice(&[px[0], px[1], px[2], 255]);
+        }
+        let seq = self.preview_seq.fetch_add(1, Ordering::SeqCst) + 1;
+        if let Ok(mut g) = self.last_preview_bgra.lock() {
+            *g = Some(RawBgraFrame {
+                w: img.w as u32,
+                h: img.h as u32,
+                bgra,
+                seq,
+            });
+        }
+        seq
     }
 
     #[must_use]

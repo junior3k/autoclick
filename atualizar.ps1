@@ -123,16 +123,15 @@ function Test-Protegido([string]$rel) {
 }
 
 # ---------------------------------------------------------------- limpeza do que não vai para o repositório
-# Linhas que precisam estar no .gitignore (compilação do Rust/Tauri e lixo de teste).
+# Linhas que precisam estar no .gitignore (compilação do Rust e lixo de teste).
 $linhasGitignore = @(
-    '# Compilação (Rust/Tauri)', '/target/', '**/target/', '/crates/desktop/gen/', '*.pdb', '*.rlib', '*.rmeta',
-    '# Frontend (Svelte/Vite/Playwright)', '/ui/node_modules/', '/ui/dist/', '/ui/.svelte-kit/', '/ui/test-results/', '/ui/playwright-report/',
+    '# Compilação (Rust)', '/target/', '**/target/', '*.pdb', '*.rlib', '*.rmeta',
     '# Gerados por testes e publicação', '/_release/', '/_release_rust/', '/_atualizacao/'
 )
 # Pastas de compilação que podem ser apagadas do disco (só aparecem se você rodou cargo build/run/test).
-$pastasDeCompilacao = @('target', 'crates\desktop\gen', '_release_rust', 'ui\dist', 'ui\test-results', 'ui\playwright-report')
+$pastasDeCompilacao = @('target', '_release_rust')
 # Padrões que não podem estar no índice do git (git rm --cached; os arquivos do disco não são tocados aqui).
-$padroesFora = @('target', ':(glob)**/target/**', 'crates/desktop/gen', '_release_rust', 'ui/node_modules', 'ui/dist', ':(glob)**/*.pdb',
+$padroesFora = @('target', ':(glob)**/target/**', '_release_rust', ':(glob)**/*.pdb',
                  ':(glob)**/*.rlib', ':(glob)**/*.rmeta')
 
 function Get-TamanhoMB([string]$pasta) {

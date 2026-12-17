@@ -1,43 +1,68 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![allow(
+    clippy::large_types_passed_by_value,
+    clippy::unreadable_literal,
+    clippy::assigning_clones,
+    clippy::unused_self,
+    clippy::type_complexity,
+    clippy::needless_pass_by_value
+)]
 
-mod commands;
+mod assets;
+mod dialogs;
+mod state;
+mod theme;
 mod tray;
+mod ui;
 
+use assets::AppAssets;
 use autoclick_application::ports::{AppEvent, EventSink};
 use autoclick_application::settings_service::apply_hotkeys;
 use autoclick_application::state::AppContext;
+use autoclick_application::update_service::check_updates;
+use autoclick_domain::config::get_bool;
 use autoclick_platform_win::build_platform_ports;
-use commands::DesktopState;
+use gpui_kit::{
+    App, AppContext as _, Bounds, QuitMode, Size, TitlebarOptions, WindowBounds, WindowOptions, px,
+    size,
+};
+use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use state::{AppModel, GlobalAppModel};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock};
-use tauri::http::Response;
-use tauri::{AppHandle, Emitter, WindowEvent};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
+use std::time::Duration;
+use theme::apply_theme;
 use tracing_subscriber::EnvFilter;
+use tray::{TrayCommand, TrayController, is_tray_enabled};
+use ui::shell::AppShell;
 
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 const PUBLIC_KEY: &str = env!("AC_CHAVE_PUBLICA");
 const SERVER_URL: &str = env!("AC_SERVIDOR_URL");
 static ICON_PNG: &[u8] = include_bytes!("../icons/icon.png");
 
-struct TauriEventSink {
-    app: OnceLock<AppHandle>,
+struct GpuiEventSink {
+    tray: OnceLock<Arc<TrayController>>,
+    tx: async_channel::Sender<AppEvent>,
 }
 
-impl TauriEventSink {
-    fn new() -> Self {
+impl GpuiEventSink {
+    fn new(tx: async_channel::Sender<AppEvent>) -> Self {
         Self {
-            app: OnceLock::new(),
+            tray: OnceLock::new(),
+            tx,
         }
     }
 
-    fn bind(&self, handle: AppHandle) {
-        let _ = self.app.set(handle);
+    fn bind_tray(&self, tray: Arc<TrayController>) {
+        let _ = self.tray.set(tray);
     }
 }
 
-impl EventSink for TauriEventSink {
+impl EventSink for GpuiEventSink {
     fn emit(&self, event: AppEvent) {
-        if let Some(app) = self.app.get() {
+        if let Some(tray) = self.tray.get() {
             if let AppEvent::Status {
                 modo,
                 pausado,
@@ -52,34 +77,41 @@ impl EventSink for TauriEventSink {
                 } else {
                     modo.as_str()
                 };
-                tray::set_tray_state(app, tray_st);
+                tray.set_state(tray_st);
             } else if matches!(event, AppEvent::Finished { .. }) {
-                tray::set_tray_state(app, "parado");
+                tray.set_state("parado");
             }
-            let _ = app.emit("app-event", event);
         }
+        let _ = self.tx.send_blocking(event);
     }
 }
 
-fn spawn_mouse_watcher(ctx: Arc<AppContext>) {
+fn spawn_mouse_watcher(
+    ctx: Arc<AppContext>,
+    window_visible: Arc<AtomicBool>,
+    wake: Arc<(Mutex<bool>, Condvar)>,
+) {
     let _ = std::thread::Builder::new()
         .name("autoclick-mouse-coord".into())
         .spawn(move || {
             let mut last = (i64::MIN, i64::MIN);
             loop {
-                if ctx
-                    .mouse_coord_enabled
-                    .load(std::sync::atomic::Ordering::SeqCst)
-                {
-                    let pos = ctx.ports.input.cursor_pos();
-                    if pos != last {
-                        last = pos;
-                        ctx.events.emit(AppEvent::Mouse { x: pos.0, y: pos.1 });
-                    }
-                    std::thread::sleep(std::time::Duration::from_millis(66));
-                } else {
-                    std::thread::sleep(std::time::Duration::from_millis(250));
+                let active = window_visible.load(Ordering::Relaxed)
+                    && ctx.mouse_coord_enabled.load(Ordering::Relaxed);
+                if !active {
+                    let guard = wake
+                        .0
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    let _ = wake.1.wait_timeout(guard, Duration::from_secs(60));
+                    continue;
                 }
+                let pos = ctx.ports.input.cursor_pos();
+                if pos != last {
+                    last = pos;
+                    ctx.events.emit(AppEvent::Mouse { x: pos.0, y: pos.1 });
+                }
+                std::thread::sleep(Duration::from_millis(66));
             }
         });
 }
@@ -90,181 +122,103 @@ fn resolve_base_dir(exe_path: &Path) -> PathBuf {
         .map_or_else(|| PathBuf::from("."), Path::to_path_buf)
 }
 
-fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
-    tauri_specta::Builder::<tauri::Wry>::new().commands(tauri_specta::collect_commands![
-        commands::get_config_json,
-        commands::save_config_json,
-        commands::get_system_diagnostics,
-        commands::list_open_windows,
-        commands::play_test_sound,
-        commands::list_hotkey_conflicts,
-        commands::get_app_version,
-        commands::get_run_status,
-        commands::toggle_pause,
-        commands::stop_run,
-        commands::cmd_list_games,
-        commands::cmd_switch_game,
-        commands::cmd_create_game,
-        commands::cmd_update_game,
-        commands::cmd_delete_game,
-        commands::cmd_detect_roblox_game,
-        commands::cmd_roblox_clues,
-        commands::cmd_get_game_statistics_json,
-        commands::cmd_export_game_statistics_csv,
-        commands::cmd_start_recording,
-        commands::cmd_list_scripts,
-        commands::cmd_create_script,
-        commands::cmd_duplicate_script,
-        commands::cmd_rename_script,
-        commands::cmd_delete_script,
-        commands::cmd_import_script,
-        commands::cmd_load_editor_view_json,
-        commands::cmd_apply_editor_op_json,
-        commands::cmd_save_editor_events,
-        commands::cmd_generate_rules_from_script,
-        commands::cmd_compute_inverse,
-        commands::cmd_recording_adjustments_json,
-        commands::cmd_start_playback,
-        commands::cmd_play_editor_slice,
-        commands::cmd_get_routine_overview,
-        commands::cmd_save_routine,
-        commands::cmd_start_routine,
-        commands::cmd_start_auto,
-        commands::cmd_get_buttons_overview,
-        commands::cmd_get_button_fields,
-        commands::cmd_save_button_fields,
-        commands::cmd_delete_button_rule,
-        commands::cmd_save_stages,
-        commands::cmd_undo_buttons_edit,
-        commands::cmd_capture_reference_screen,
-        commands::cmd_analyze_and_save_crop,
-        commands::cmd_test_vision_on_reference,
-        commands::cmd_calibrate_saturation,
-        commands::cmd_save_drag_target,
-        commands::cmd_test_ocr_on_reference,
-        commands::cmd_get_history,
-        commands::cmd_export_history_csv,
-        commands::cmd_clear_history,
-        commands::cmd_get_update_info,
-        commands::cmd_check_updates,
-        commands::cmd_install_update,
-        commands::cmd_revert_update,
-        commands::cmd_app_ready,
-        commands::cmd_get_novidades,
-        commands::cmd_pick_import_script,
-        commands::cmd_pick_sound_file,
-        commands::cmd_export_history_csv_dialog,
-        commands::cmd_export_game_statistics_csv_dialog,
-        commands::cmd_open_buttons_folder,
-        commands::cmd_test_auto_alert,
-    ])
+fn parse_confirm_arg() -> Option<PathBuf> {
+    let mut args = std::env::args().skip(1);
+    while let Some(a) = args.next() {
+        if a == "--confirmar" {
+            return args.next().map(PathBuf::from);
+        }
+    }
+    None
 }
 
-fn percent_decode(s: &str) -> String {
-    let bytes = s.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'%'
-            && i + 2 < bytes.len()
-            && let Ok(hex) = std::str::from_utf8(&bytes[i + 1..i + 3])
-            && let Ok(b) = u8::from_str_radix(hex, 16)
-        {
-            out.push(b);
-            i += 3;
-            continue;
-        }
-        out.push(bytes[i]);
-        i += 1;
-    }
-    String::from_utf8_lossy(&out).into_owned()
-}
-
-fn handle_preview_protocol(ctx: &AppContext, uri_path: &str) -> Response<Vec<u8>> {
-    let decoded = percent_decode(uri_path);
-    let trimmed = decoded.trim_start_matches('/');
-    if trimmed.starts_with("live/") {
-        if let Ok(g) = ctx.last_preview_png.lock()
-            && let Some(bytes) = g.as_ref()
-        {
-            return Response::builder()
-                .status(200)
-                .header("Content-Type", "image/png")
-                .header("Cache-Control", "no-store")
-                .body(bytes.clone())
-                .unwrap_or_default();
-        }
-        return Response::builder()
-            .status(404)
-            .body(vec![])
-            .unwrap_or_default();
-    }
-
-    if let Some(rest) = trimmed.strip_prefix("button/") {
-        let mut parts = rest.splitn(2, '/');
-        if let (Some(slug), Some(filename)) = (parts.next(), parts.next())
-            && !slug.is_empty()
-            && !filename.is_empty()
-            && !filename.contains(['/', '\\'])
-            && let Ok(base_canon) = std::fs::canonicalize(&ctx.base_dir)
-        {
-            for candidate in [
-                ctx.game_dir(slug).join("botoes").join(filename),
-                ctx.game_dir("geral").join("botoes").join(filename),
-            ] {
-                if let Ok(canon) = std::fs::canonicalize(&candidate)
-                    && canon.starts_with(&base_canon)
-                    && canon
-                        .extension()
-                        .is_some_and(|e| e.eq_ignore_ascii_case("png"))
-                    && let Ok(bytes) = std::fs::read(&canon)
-                {
-                    return Response::builder()
-                        .status(200)
-                        .header("Content-Type", "image/png")
-                        .header("Cache-Control", "no-store")
-                        .body(bytes)
-                        .unwrap_or_default();
-                }
+#[cfg(windows)]
+fn focus_native_hwnd(window: &gpui_kit::Window) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        IsIconic, SW_RESTORE, SetForegroundWindow, ShowWindow,
+    };
+    if let Ok(handle) = HasWindowHandle::window_handle(window)
+        && let RawWindowHandle::Win32(win32) = handle.as_raw()
+    {
+        let hwnd = win32.hwnd.get() as windows_sys::Win32::Foundation::HWND;
+        // SAFETY: `hwnd` is the live Win32 handle owned by GPUI's window.
+        unsafe {
+            if IsIconic(hwnd) != 0 {
+                ShowWindow(hwnd, SW_RESTORE);
             }
+            SetForegroundWindow(hwnd);
         }
-        return Response::builder()
-            .status(404)
-            .body(vec![])
-            .unwrap_or_default();
     }
+}
 
-    if let Some(rel) = trimmed.strip_prefix("file/") {
-        let Ok(base_canon) = std::fs::canonicalize(&ctx.base_dir) else {
-            return Response::builder()
-                .status(404)
-                .body(vec![])
-                .unwrap_or_default();
-        };
-        let candidate = base_canon.join(rel);
-        if let Ok(canon) = std::fs::canonicalize(&candidate)
-            && canon.starts_with(&base_canon)
-            && canon
-                .extension()
-                .is_some_and(|e| e.eq_ignore_ascii_case("png"))
-            && let Ok(bytes) = std::fs::read(&canon)
-        {
-            return Response::builder()
-                .status(200)
-                .header("Content-Type", "image/png")
-                .body(bytes)
-                .unwrap_or_default();
+#[cfg(not(windows))]
+fn focus_native_hwnd(_window: &gpui_kit::Window) {}
+
+fn open_main_window(cx: &mut App, model_entity: gpui_kit::Entity<AppModel>) {
+    let bounds = Bounds::centered(None, size(px(960.0), px(640.0)), cx);
+    let options = WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(bounds)),
+        window_min_size: Some(Size {
+            width: px(960.0),
+            height: px(640.0),
+        }),
+        is_resizable: true,
+        titlebar: Some(TitlebarOptions {
+            title: Some("Autoclick inteligente".into()),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+
+    let model_for_build = model_entity.clone();
+    let task = gpui_kit::open_window(options, cx, move |window, cx| {
+        let model_close = model_for_build.clone();
+        window.on_window_should_close(cx, move |_window, cx| {
+            let (tray_on, explicit, ctx_clone) = {
+                let m = model_close.read(cx);
+                (is_tray_enabled(&m.ctx), m.explicit_quit, m.ctx.clone())
+            };
+            if explicit || !tray_on {
+                ctx_clone.run.request_stop();
+                model_close.update(cx, |m, _| {
+                    m.set_window_visible(false);
+                    m.active_window = None;
+                });
+                cx.quit();
+                true
+            } else {
+                model_close.update(cx, |m, cx| {
+                    m.set_window_visible(false);
+                    m.active_window = None;
+                    cx.notify();
+                });
+                true
+            }
+        });
+
+        model_for_build.update(cx, |m, cx| {
+            m.set_window_visible(true);
+            cx.notify();
+        });
+
+        let model_shell = model_for_build.clone();
+        cx.new(move |cx| AppShell::new(model_shell, window, cx))
+    });
+
+    cx.spawn(async move |cx| {
+        if let Ok((handle, _)) = task.await {
+            let () = cx.update(|cx| {
+                model_entity.update(cx, |m, _| {
+                    m.active_window = Some(handle);
+                });
+                let _ = handle.update(cx, |_, window, _| {
+                    window.activate_window();
+                    focus_native_hwnd(window);
+                });
+            });
         }
-        return Response::builder()
-            .status(403)
-            .body(vec![])
-            .unwrap_or_default();
-    }
-
-    Response::builder()
-        .status(404)
-        .body(vec![])
-        .unwrap_or_default()
+    })
+    .detach();
 }
 
 fn main() {
@@ -274,11 +228,14 @@ fn main() {
         )
         .init();
 
-    commands::init_confirm_path_from_args();
-
+    let confirm_path = parse_confirm_arg();
     let exe_path = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("autoclick.exe"));
     let base_dir = resolve_base_dir(&exe_path);
-    let sink = Arc::new(TauriEventSink::new());
+
+    let (ev_tx, ev_rx) = async_channel::unbounded::<AppEvent>();
+    let (tray_tx, tray_rx) = async_channel::unbounded::<TrayCommand>();
+
+    let sink = Arc::new(GpuiEventSink::new(ev_tx));
     let ctx_slot: Arc<OnceLock<Arc<AppContext>>> = Arc::new(OnceLock::new());
     let ctx_hotkey = ctx_slot.clone();
 
@@ -310,52 +267,156 @@ fn main() {
     ));
     let _ = ctx_slot.set(ctx.clone());
 
-    let builder = specta_builder();
-    let ctx_proto = ctx.clone();
-    let ctx_setup = ctx.clone();
-    let ctx_close = ctx.clone();
+    #[cfg(windows)]
+    ctx.vision_pool.set_thread_init(Arc::new(
+        autoclick_platform_win::lower_current_thread_priority,
+    ));
 
-    tauri::Builder::default()
-        .plugin(tauri_plugin_dialog::init())
-        .manage(DesktopState { ctx: ctx.clone() })
-        .invoke_handler(builder.invoke_handler())
-        .register_uri_scheme_protocol("preview", move |_ctx, req| {
-            handle_preview_protocol(&ctx_proto, req.uri().path())
-        })
-        .setup(move |app| {
-            sink.bind(app.handle().clone());
-            let _ = apply_hotkeys(&ctx_setup);
-            spawn_mouse_watcher(ctx_setup.clone());
-            autoclick_application::game_service::spawn_roblox_watcher(ctx_setup.clone());
-            tray::create_tray(app.handle(), &ctx_setup)?;
-            Ok(())
-        })
-        .on_window_event(move |win, ev| {
-            if let WindowEvent::CloseRequested { api, .. } = ev
-                && tray::is_tray_enabled(&ctx_close)
-            {
-                api.prevent_close();
-                let _ = win.hide();
+    let tray = TrayController::spawn(ctx.clone(), tray_tx);
+    sink.bind_tray(tray.clone());
+
+    let window_visible = Arc::new(AtomicBool::new(true));
+    let mouse_wake = Arc::new((Mutex::new(true), Condvar::new()));
+
+    let _ = apply_hotkeys(&ctx);
+    spawn_mouse_watcher(ctx.clone(), window_visible.clone(), mouse_wake.clone());
+    autoclick_application::game_service::spawn_roblox_watcher(ctx.clone());
+
+    let ctx_app = ctx.clone();
+    let tray_app = tray.clone();
+
+    gpui_kit::application()
+        .with_assets(AppAssets)
+        .with_quit_mode(QuitMode::Explicit)
+        .run(move |cx| {
+            gpui_kit::init(cx);
+
+            let model_entity = cx.new(|_| {
+                AppModel::new(
+                    ctx_app.clone(),
+                    tray_app.clone(),
+                    window_visible.clone(),
+                    mouse_wake.clone(),
+                )
+            });
+            cx.set_global(GlobalAppModel(model_entity.clone()));
+
+            let initial_tema = model_entity.read(cx).tema();
+            apply_theme(cx, initial_tema);
+
+            open_main_window(cx, model_entity.clone());
+
+            if let Some(ref p) = confirm_path {
+                let _ = std::fs::write(p, "ok");
             }
-        })
-        .run(tauri::generate_context!())
-        .expect("erro ao iniciar aplicação Tauri");
-}
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+            if ctx_app.mouse_coord_enabled.load(Ordering::SeqCst) {
+                let pos = ctx_app.ports.input.cursor_pos();
+                ctx_app.events.emit(AppEvent::Mouse { x: pos.0, y: pos.1 });
+            }
 
-    #[test]
-    fn export_ts_bindings() {
-        let out_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/src/lib/bindings.ts");
-        if let Some(parent) = out_path.parent() {
-            std::fs::create_dir_all(parent).unwrap();
-        }
-        specta_builder()
-            .dangerously_cast_bigints_to_number()
-            .export(specta_typescript::Typescript::default(), &out_path)
-            .expect("failed to export TypeScript bindings");
-        assert!(out_path.is_file());
-    }
+            // Optional startup update check (silent unless update found)
+            let cfg_start = ctx_app.load_config();
+            if get_bool(&cfg_start, "atualizar_ao_abrir", true) {
+                let ctx_upd = ctx_app.clone();
+                std::thread::spawn(move || {
+                    if let Ok(offer) = check_updates(&ctx_upd)
+                        && offer.has_update
+                    {
+                        ctx_upd.emit_log(
+                            "atualizador",
+                            format!(
+                                "⬆ Versão {} disponível (Configurações › Manutenção).",
+                                offer.version
+                            ),
+                        );
+                    }
+                });
+            }
+
+            // Event loop bridge: backend AppEvent -> AppModel (0 repaints when hidden in tray)
+            let model_ev = model_entity.clone();
+            cx.spawn(async move |cx| {
+                while let Ok(ev) = ev_rx.recv().await {
+                    let () = cx.update(|cx| {
+                        model_ev.update(cx, |m, cx| {
+                            m.handle_app_event(ev, cx);
+                            if m.window_visible.load(Ordering::Relaxed) {
+                                cx.notify();
+                            }
+                        });
+                    });
+                }
+            })
+            .detach();
+
+            // Tray command bridge
+            let model_tray = model_entity.clone();
+            cx.spawn(async move |cx| {
+                while let Ok(cmd) = tray_rx.recv().await {
+                    let () = cx.update(|cx| match cmd {
+                        TrayCommand::Show => {
+                            let existing = model_tray.read(cx).active_window;
+                            if let Some(handle) = existing {
+                                let _ = handle.update(cx, |_, window, _| {
+                                    window.activate_window();
+                                    focus_native_hwnd(window);
+                                });
+                            } else {
+                                open_main_window(cx, model_tray.clone());
+                            }
+                        }
+                        TrayCommand::ConfigChanged => {
+                            model_tray.update(cx, |m, cx| {
+                                m.refresh_core(cx);
+                                if m.window_visible.load(Ordering::Relaxed) {
+                                    cx.notify();
+                                }
+                            });
+                        }
+                        TrayCommand::Quit => {
+                            model_tray.update(cx, |m, _| {
+                                m.explicit_quit = true;
+                                m.ctx.run.request_stop();
+                                m.tray.shutdown();
+                            });
+                            cx.quit();
+                        }
+                    });
+                }
+            })
+            .detach();
+
+            // Conditional 250ms countdown ticker (only wakes UI when countdown is active and window is visible)
+            let model_tick = model_entity;
+            cx.spawn(async move |cx| {
+                loop {
+                    cx.background_executor()
+                        .timer(Duration::from_millis(250))
+                        .await;
+                    let should_stop = cx.update(|cx| {
+                        let (visible, has_wait) = {
+                            let m = model_tick.read(cx);
+                            (
+                                m.window_visible.load(Ordering::Relaxed),
+                                m.wait_until.is_some(),
+                            )
+                        };
+                        if visible && has_wait {
+                            model_tick.update(cx, |m, cx| {
+                                if m.wait_remaining_sec().is_none() {
+                                    m.wait_until = None;
+                                }
+                                cx.notify();
+                            });
+                        }
+                        false
+                    });
+                    if should_stop {
+                        break;
+                    }
+                }
+            })
+            .detach();
+        });
 }

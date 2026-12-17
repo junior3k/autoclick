@@ -4,8 +4,9 @@ use crate::dialogs::open_buttons_folder;
 use crate::state::GlobalAppModel;
 use crate::theme::AppPalette;
 use crate::ui::widgets::{
-    BtnSize, BtnVariant, alert_banner, btn, card_box, form_row, modal_overlay, section_heading,
-    segmented_buttons, thumbnail_box, toggle_switch,
+    BtnSize, BtnVariant, alert_banner, btn, card_box, deferred_dropdown, form_row, is_form_stacked,
+    modal_overlay, page_pad_x, section_heading, segmented_buttons, styled_input, thumbnail_box,
+    toggle_switch,
 };
 use autoclick_application::button_service::{
     ButtonsOverview, delete_button_rule, get_button_fields, get_buttons_overview,
@@ -17,7 +18,7 @@ use autoclick_application::tools_service::{
 };
 use autoclick_domain::rules::FormFields;
 use autoclick_domain::vision_types::LabeledHit;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
@@ -461,7 +462,10 @@ impl BotoesPage {
 }
 
 impl Render for BotoesPage {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let vp = window.viewport_size();
+        let vp_w = vp.width;
+        let stack_form = is_form_stacked(vp_w);
         let model = cx.global::<GlobalAppModel>().0.clone();
         let (pal, parado, game_seq) = {
             let m = model.read(cx);
@@ -495,137 +499,139 @@ impl Render for BotoesPage {
         );
         if self.more_menu_open {
             let can_undo = self.overview.pode_desfazer;
+            let menu = div()
+                .w(px(210.0))
+                .bg(pal.cartao)
+                .border_1()
+                .border_color(pal.borda)
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .id("bot-m-val")
+                        .px(px(12.0))
+                        .py(px(8.0))
+                        .text_size(px(12.5))
+                        .text_color(pal.texto)
+                        .cursor(CursorStyle::PointingHand)
+                        .hover(move |s| s.bg(pal.botao))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.more_menu_open = false;
+                            this.refresh(cx);
+                            cx.notify();
+                        }))
+                        .child("Validar"),
+                )
+                .child(
+                    div()
+                        .id("bot-m-vis")
+                        .px(px(12.0))
+                        .py(px(8.0))
+                        .text_size(px(12.5))
+                        .text_color(pal.texto)
+                        .cursor(CursorStyle::PointingHand)
+                        .hover(move |s| s.bg(pal.botao))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.open_vision_test(cx);
+                        }))
+                        .child("Testar visão…"),
+                )
+                .child(
+                    div()
+                        .id("bot-m-ocr")
+                        .px(px(12.0))
+                        .py(px(8.0))
+                        .text_size(px(12.5))
+                        .text_color(pal.texto)
+                        .cursor(CursorStyle::PointingHand)
+                        .hover(move |s| s.bg(pal.botao))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.more_menu_open = false;
+                            this.hits.clear();
+                            this.modal_kind = Some(ModalKind::Ocr);
+                            cx.notify();
+                        }))
+                        .child("Testar texto (OCR)…"),
+                )
+                .child(
+                    div()
+                        .id("bot-m-etapas")
+                        .px(px(12.0))
+                        .py(px(8.0))
+                        .text_size(px(12.5))
+                        .text_color(pal.texto)
+                        .cursor(CursorStyle::PointingHand)
+                        .hover(move |s| s.bg(pal.botao))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.open_stages_modal(window, cx);
+                        }))
+                        .child("Etapas do jogo…"),
+                )
+                .child(
+                    div()
+                        .id("bot-m-folder")
+                        .px(px(12.0))
+                        .py(px(8.0))
+                        .text_size(px(12.5))
+                        .text_color(pal.texto)
+                        .cursor(CursorStyle::PointingHand)
+                        .hover(move |s| s.bg(pal.botao))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.more_menu_open = false;
+                            let model = cx.global::<GlobalAppModel>().0.clone();
+                            let ctx = model.read(cx).ctx.clone();
+                            if let Err(e) = open_buttons_folder(&ctx) {
+                                model.update(cx, |m, _| m.add_log(&e));
+                            }
+                            cx.notify();
+                        }))
+                        .child("Abrir pasta das imagens"),
+                )
+                .child(
+                    div()
+                        .id("bot-m-undo")
+                        .px(px(12.0))
+                        .py(px(8.0))
+                        .text_size(px(12.5))
+                        .text_color(if can_undo { pal.texto } else { pal.mudo })
+                        .when(can_undo, |d| {
+                            d.cursor(CursorStyle::PointingHand)
+                                .hover(move |s| s.bg(pal.botao))
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.more_menu_open = false;
+                                    let model = cx.global::<GlobalAppModel>().0.clone();
+                                    let ctx = model.read(cx).ctx.clone();
+                                    match undo_buttons_edit(&ctx) {
+                                        Ok(true) => {
+                                            this.refresh(cx);
+                                            model.update(cx, |m, _| {
+                                                m.add_log("Última alteração em Botões desfeita.");
+                                            });
+                                        }
+                                        Ok(false) => {}
+                                        Err(e) => model.update(cx, |m, _| m.add_log(&e)),
+                                    }
+                                    cx.notify();
+                                }))
+                        })
+                        .child("Desfazer"),
+                );
             mais_wrap = mais_wrap.child(
                 div()
-                    .occlude()
                     .absolute()
-                    .top(px(36.0))
+                    .top_full()
                     .right_0()
-                    .w(px(210.0))
-                    .bg(pal.cartao)
-                    .border_1()
-                    .border_color(pal.borda)
-                    .flex()
-                    .flex_col()
-                    .child(
-                        div()
-                            .id("bot-m-val")
-                            .px(px(12.0))
-                            .py(px(8.0))
-                            .text_size(px(12.5))
-                            .text_color(pal.texto)
-                            .cursor(CursorStyle::PointingHand)
-                            .hover(|s| s.bg(pal.botao))
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.more_menu_open = false;
-                                this.refresh(cx);
-                                cx.notify();
-                            }))
-                            .child("Validar"),
-                    )
-                    .child(
-                        div()
-                            .id("bot-m-vis")
-                            .px(px(12.0))
-                            .py(px(8.0))
-                            .text_size(px(12.5))
-                            .text_color(pal.texto)
-                            .cursor(CursorStyle::PointingHand)
-                            .hover(|s| s.bg(pal.botao))
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.open_vision_test(cx);
-                            }))
-                            .child("Testar visão…"),
-                    )
-                    .child(
-                        div()
-                            .id("bot-m-ocr")
-                            .px(px(12.0))
-                            .py(px(8.0))
-                            .text_size(px(12.5))
-                            .text_color(pal.texto)
-                            .cursor(CursorStyle::PointingHand)
-                            .hover(|s| s.bg(pal.botao))
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.more_menu_open = false;
-                                this.hits.clear();
-                                this.modal_kind = Some(ModalKind::Ocr);
-                                cx.notify();
-                            }))
-                            .child("Testar texto (OCR)…"),
-                    )
-                    .child(
-                        div()
-                            .id("bot-m-etapas")
-                            .px(px(12.0))
-                            .py(px(8.0))
-                            .text_size(px(12.5))
-                            .text_color(pal.texto)
-                            .cursor(CursorStyle::PointingHand)
-                            .hover(|s| s.bg(pal.botao))
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.open_stages_modal(window, cx);
-                            }))
-                            .child("Etapas do jogo…"),
-                    )
-                    .child(
-                        div()
-                            .id("bot-m-folder")
-                            .px(px(12.0))
-                            .py(px(8.0))
-                            .text_size(px(12.5))
-                            .text_color(pal.texto)
-                            .cursor(CursorStyle::PointingHand)
-                            .hover(|s| s.bg(pal.botao))
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.more_menu_open = false;
-                                let model = cx.global::<GlobalAppModel>().0.clone();
-                                let ctx = model.read(cx).ctx.clone();
-                                if let Err(e) = open_buttons_folder(&ctx) {
-                                    model.update(cx, |m, _| m.add_log(&e));
-                                }
-                                cx.notify();
-                            }))
-                            .child("Abrir pasta das imagens"),
-                    )
-                    .child(
-                        div()
-                            .id("bot-m-undo")
-                            .px(px(12.0))
-                            .py(px(8.0))
-                            .text_size(px(12.5))
-                            .text_color(if can_undo { pal.texto } else { pal.mudo })
-                            .when(can_undo, |d| {
-                                d.cursor(CursorStyle::PointingHand)
-                                    .hover(|s| s.bg(pal.botao))
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.more_menu_open = false;
-                                        let model = cx.global::<GlobalAppModel>().0.clone();
-                                        let ctx = model.read(cx).ctx.clone();
-                                        match undo_buttons_edit(&ctx) {
-                                            Ok(true) => {
-                                                this.refresh(cx);
-                                                model.update(cx, |m, _| {
-                                                    m.add_log(
-                                                        "Última alteração em Botões desfeita.",
-                                                    );
-                                                });
-                                            }
-                                            Ok(false) => {}
-                                            Err(e) => model.update(cx, |m, _| m.add_log(&e)),
-                                        }
-                                        cx.notify();
-                                    }))
-                            })
-                            .child("Desfazer"),
-                    ),
+                    .mt(px(4.0))
+                    .child(deferred_dropdown(true, menu.into_any_element())),
             );
         }
 
         let header = div()
             .flex()
+            .flex_wrap()
             .items_center()
             .justify_between()
+            .gap(px(12.0))
             .child(
                 div()
                     .text_size(px(22.0))
@@ -636,6 +642,7 @@ impl Render for BotoesPage {
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .items_center()
                     .gap(px(8.0))
                     .child(
@@ -665,7 +672,9 @@ impl Render for BotoesPage {
             );
 
         let mut content = div()
-            .px(px(32.0))
+            .w_full()
+            .min_w_0()
+            .px(page_pad_x(vp_w))
             .py(px(28.0))
             .flex()
             .flex_col()
@@ -830,6 +839,8 @@ impl Render for BotoesPage {
                         .child(thumbnail_box(thumb, true, pal))
                         .child(
                             div()
+                                .flex_1()
+                                .min_w_0()
                                 .flex()
                                 .flex_col()
                                 .gap(px(4.0))
@@ -852,6 +863,7 @@ impl Render for BotoesPage {
                             "Ação",
                             Some(acao_cur.desc()),
                             seg_acao.into_any_element(),
+                            stack_form,
                             pal,
                         )),
                 )
@@ -862,6 +874,7 @@ impl Render for BotoesPage {
                             "Clicar sozinho",
                             Some("“sim” = clica assim que aparece, até durante a reprodução."),
                             seg_auto.into_any_element(),
+                            stack_form,
                             pal,
                         ))
                         .child(form_row(
@@ -869,8 +882,9 @@ impl Render for BotoesPage {
                             Some("0 = quantas vezes aparecer."),
                             div()
                                 .w(px(90.0))
-                                .child(Input::new(&self.vezes_in))
+                                .child(styled_input(&self.vezes_in, pal))
                                 .into_any_element(),
+                            stack_form,
                             pal,
                         ))
                         .child(form_row(
@@ -880,9 +894,14 @@ impl Render for BotoesPage {
                                 .flex()
                                 .items_center()
                                 .gap(px(8.0))
-                                .child(div().w(px(90.0)).child(Input::new(&self.intervalo_in)))
+                                .child(
+                                    div()
+                                        .w(px(90.0))
+                                        .child(styled_input(&self.intervalo_in, pal)),
+                                )
                                 .child(div().text_color(pal.mudo).child("s"))
                                 .into_any_element(),
+                            stack_form,
                             pal,
                         ))
                         .child(form_row(
@@ -890,24 +909,28 @@ impl Render for BotoesPage {
                             Some("Mexe o ponto do clique em relação ao centro do botão (px)."),
                             div()
                                 .flex()
+                                .flex_wrap()
                                 .items_center()
                                 .gap(px(8.0))
-                                .child(div().w(px(80.0)).child(Input::new(&self.off_x_in)))
+                                .child(div().w(px(80.0)).child(styled_input(&self.off_x_in, pal)))
                                 .child(div().text_color(pal.mudo).child("×"))
-                                .child(div().w(px(80.0)).child(Input::new(&self.off_y_in)))
+                                .child(div().w(px(80.0)).child(styled_input(&self.off_y_in, pal)))
                                 .into_any_element(),
+                            stack_form,
                             pal,
                         ))
                         .child(form_row(
                             "Reinicia o ciclo",
                             Some("Ex.: o botão “Jogar novamente”."),
                             sw_reiniciar.into_any_element(),
+                            stack_form,
                             pal,
                         ))
                         .child(form_row(
                             "Escolher UM entre vários",
                             None,
                             seg_escolha.into_any_element(),
+                            stack_form,
                             pal,
                         ))
                         .child(form_row(
@@ -915,8 +938,9 @@ impl Render for BotoesPage {
                             None,
                             div()
                                 .w(px(180.0))
-                                .child(Input::new(&self.grupo_in))
+                                .child(styled_input(&self.grupo_in, pal))
                                 .into_any_element(),
+                            stack_form,
                             pal,
                         )),
                 );
@@ -946,6 +970,7 @@ impl Render for BotoesPage {
                         "Tipo de destino",
                         None,
                         seg_dest.into_any_element(),
+                        stack_form,
                         pal,
                     ));
 
@@ -956,12 +981,14 @@ impl Render for BotoesPage {
                             None,
                             div()
                                 .flex()
+                                .flex_wrap()
                                 .items_center()
                                 .gap(px(8.0))
-                                .child(div().w(px(90.0)).child(Input::new(&self.dest_x_in)))
+                                .child(div().w(px(90.0)).child(styled_input(&self.dest_x_in, pal)))
                                 .child(div().text_color(pal.mudo).child(","))
-                                .child(div().w(px(90.0)).child(Input::new(&self.dest_y_in)))
+                                .child(div().w(px(90.0)).child(styled_input(&self.dest_y_in, pal)))
                                 .into_any_element(),
+                            stack_form,
                             pal,
                         ));
                     }
@@ -971,19 +998,25 @@ impl Render for BotoesPage {
                             None,
                             div()
                                 .flex()
+                                .flex_wrap()
                                 .items_center()
                                 .gap(px(8.0))
-                                .child(div().w(px(140.0)).child(Input::new(&self.dest_ancora_in)))
+                                .child(
+                                    div()
+                                        .w(px(140.0))
+                                        .child(styled_input(&self.dest_ancora_in, pal)),
+                                )
                                 .child(
                                     div()
                                         .text_size(px(12.0))
                                         .text_color(pal.mudo)
                                         .child("desloca"),
                                 )
-                                .child(div().w(px(76.0)).child(Input::new(&self.dest_dx_in)))
+                                .child(div().w(px(76.0)).child(styled_input(&self.dest_dx_in, pal)))
                                 .child(div().text_color(pal.mudo).child(","))
-                                .child(div().w(px(76.0)).child(Input::new(&self.dest_dy_in)))
+                                .child(div().w(px(76.0)).child(styled_input(&self.dest_dy_in, pal)))
                                 .into_any_element(),
+                            stack_form,
                             pal,
                         ));
                     }
@@ -993,11 +1026,12 @@ impl Render for BotoesPage {
                             None,
                             div()
                                 .flex()
+                                .flex_wrap()
                                 .items_center()
                                 .gap(px(8.0))
-                                .child(div().w(px(80.0)).child(Input::new(&self.dest_fx_in)))
+                                .child(div().w(px(80.0)).child(styled_input(&self.dest_fx_in, pal)))
                                 .child(div().text_color(pal.mudo).child(","))
-                                .child(div().w(px(80.0)).child(Input::new(&self.dest_fy_in)))
+                                .child(div().w(px(80.0)).child(styled_input(&self.dest_fy_in, pal)))
                                 .child(
                                     div()
                                         .text_size(px(12.0))
@@ -1005,6 +1039,7 @@ impl Render for BotoesPage {
                                         .child("(0 a 1: 0.5 = meio)"),
                                 )
                                 .into_any_element(),
+                            stack_form,
                             pal,
                         ));
                     }
@@ -1014,8 +1049,9 @@ impl Render for BotoesPage {
                     None,
                     div()
                         .w(px(90.0))
-                        .child(Input::new(&self.queda_in))
+                        .child(styled_input(&self.queda_in, pal))
                         .into_any_element(),
+                    stack_form,
                     pal,
                 ));
                 editor_col = editor_col.child(drag_card);
@@ -1046,6 +1082,7 @@ impl Render for BotoesPage {
                         "Ação ao ver",
                         None,
                         seg_av.into_any_element(),
+                        stack_form,
                         pal,
                     ));
                 if ao_ver_cur == AoVerOpt::Reconectar {
@@ -1053,9 +1090,11 @@ impl Render for BotoesPage {
                         "Reconectar com o botão",
                         None,
                         div()
+                            .w_full()
                             .max_w(px(300.0))
-                            .child(Input::new(&self.reconectar_in))
+                            .child(styled_input(&self.reconectar_in, pal))
                             .into_any_element(),
+                        stack_form,
                         pal,
                     ));
                 }
@@ -1069,18 +1108,22 @@ impl Render for BotoesPage {
                         "Só se estiver à vista",
                         Some("Nomes de outros botões, separados por vírgula."),
                         div()
+                            .w_full()
                             .max_w(px(320.0))
-                            .child(Input::new(&self.requer_in))
+                            .child(styled_input(&self.requer_in, pal))
                             .into_any_element(),
+                        stack_form,
                         pal,
                     ))
                     .child(form_row(
                         "Ignorar se estiver à vista",
                         None,
                         div()
+                            .w_full()
                             .max_w(px(320.0))
-                            .child(Input::new(&self.ignorar_in))
+                            .child(styled_input(&self.ignorar_in, pal))
                             .into_any_element(),
+                        stack_form,
                         pal,
                     ))
                     .child(form_row(
@@ -1088,8 +1131,9 @@ impl Render for BotoesPage {
                         None,
                         div()
                             .w(px(180.0))
-                            .child(Input::new(&self.etapa_in))
+                            .child(styled_input(&self.etapa_in, pal))
                             .into_any_element(),
+                        stack_form,
                         pal,
                     )),
             );
@@ -1103,8 +1147,10 @@ impl Render for BotoesPage {
             editor_col = editor_col.child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .items_center()
                     .gap(px(10.0))
+                    .pb(px(20.0))
                     .child(
                         btn("bot-ed-save", "Salvar", BtnVariant::Primary, BtnSize::Normal, false, pal)
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -1162,7 +1208,7 @@ impl Render for BotoesPage {
                             })),
                     )
                     .child(
-                        btn("bot-ed-cancel", "Cancelar", BtnVariant::Subtle, BtnSize::Normal, false, pal)
+                        btn("bot-ed-cancel", "Cancelar", BtnVariant::SubtleBg, BtnSize::Normal, false, pal)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.editing_name = None;
                                 cx.notify();
@@ -1179,7 +1225,7 @@ impl Render for BotoesPage {
             );
         } else {
             let slug = self.overview.jogo.clone();
-            let mut list = div().flex().flex_col().gap(px(6.0));
+            let mut list = div().flex().flex_col().gap(px(10.0));
             for (idx, b) in self.overview.botoes.iter().enumerate() {
                 let thumb = if b.tem_imagem {
                     model.update(cx, |m, _| m.button_thumb(&slug, &b.nome))
@@ -1194,23 +1240,26 @@ impl Render for BotoesPage {
                 list = list.child(
                     div()
                         .flex()
+                        .flex_wrap()
                         .items_center()
-                        .gap(px(12.0))
+                        .gap(px(14.0))
                         .bg(pal.cartao)
                         .border_1()
-                        .border_color(if b.tem_regra { pal.borda } else { pal.linha })
-                        .px(px(12.0))
-                        .py(px(8.0))
+                        .border_color(pal.borda)
+                        .px(px(14.0))
+                        .py(px(11.0))
                         .child(thumbnail_box(thumb, false, pal))
                         .child(
                             div()
+                                .min_w_0()
                                 .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                                .text_color(pal.texto)
+                                .text_color(if b.tem_regra { pal.texto } else { pal.suave })
                                 .child(b.nome.clone()),
                         )
                         .child(
                             div()
                                 .flex_1()
+                                .min_w_0()
                                 .text_size(px(12.0))
                                 .text_color(pal.mudo)
                                 .child(resumo),
@@ -1220,7 +1269,7 @@ impl Render for BotoesPage {
                                 ("bot-edit", idx),
                                 "Editar",
                                 BtnVariant::Default,
-                                BtnSize::Small,
+                                BtnSize::Normal,
                                 false,
                                 pal,
                             )
@@ -1236,8 +1285,8 @@ impl Render for BotoesPage {
         }
 
         let mut root = div()
-            .relative()
-            .size_full()
+            .w_full()
+            .min_w_0()
             .on_mouse_down(
                 gpui_kit::MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
@@ -1250,10 +1299,45 @@ impl Render for BotoesPage {
             .child(content);
 
         if let Some(mk) = self.modal_kind {
+            let max_mw = (vp.width - px(32.0)).max(px(300.0));
+            let max_mh = (vp.height - px(32.0)).max(px(240.0));
             let dialog = match mk {
                 ModalKind::Mapa => {
-                    let mut d = div()
+                    let mut body = div()
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scrollbar()
+                        .flex()
+                        .flex_col()
+                        .gap(px(10.0));
+                    if let Some(ref image) = self.ref_image {
+                        body = body.child(
+                            img(image.clone())
+                                .max_w_full()
+                                .max_h(px(260.0))
+                                .object_fit(gpui_kit::ObjectFit::Contain)
+                                .border_1()
+                                .border_color(pal.borda),
+                        );
+                    }
+                    if self.hits.is_empty() {
+                        body = body.child(
+                            div()
+                                .text_size(px(13.0))
+                                .text_color(pal.mudo)
+                                .child("Nenhum botão encontrado na captura atual."),
+                        );
+                    } else {
+                        for h in &self.hits {
+                            body = body.child(div().text_size(px(12.5)).text_color(pal.ok).child(
+                                format!("✔ {} em ({}, {}) {}×{}", h.label, h.x, h.y, h.w, h.h),
+                            ));
+                        }
+                    }
+                    div()
                         .w(px(720.0))
+                        .max_w(max_mw)
+                        .max_h(max_mh)
                         .bg(pal.cartao)
                         .border_1()
                         .border_color(pal.borda)
@@ -1268,51 +1352,64 @@ impl Render for BotoesPage {
                                 .font_weight(gpui_kit::FontWeight::SEMIBOLD)
                                 .text_color(pal.texto)
                                 .child("Mapa / Testar visão"),
-                        );
+                        )
+                        .child(body)
+                        .child(
+                            div().flex().justify_end().child(
+                                btn(
+                                    "bot-mod-close",
+                                    "Fechar",
+                                    BtnVariant::Primary,
+                                    BtnSize::Normal,
+                                    false,
+                                    pal,
+                                )
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        this.modal_kind = None;
+                                        cx.notify();
+                                    },
+                                )),
+                            ),
+                        )
+                }
+                ModalKind::Recortar => {
+                    let mut body = div()
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scrollbar()
+                        .flex()
+                        .flex_col()
+                        .gap(px(12.0));
                     if let Some(ref image) = self.ref_image {
-                        d = d.child(
+                        body = body.child(
                             img(image.clone())
                                 .max_w_full()
-                                .max_h(px(300.0))
+                                .max_h(px(240.0))
                                 .object_fit(gpui_kit::ObjectFit::Contain)
                                 .border_1()
                                 .border_color(pal.borda),
                         );
                     }
-                    if self.hits.is_empty() {
-                        d = d.child(
-                            div()
-                                .text_size(px(13.0))
-                                .text_color(pal.mudo)
-                                .child("Nenhum botão encontrado na captura atual."),
-                        );
-                    } else {
-                        for h in &self.hits {
-                            d = d.child(div().text_size(px(12.5)).text_color(pal.ok).child(
-                                format!("✔ {} em ({}, {}) {}×{}", h.label, h.x, h.y, h.w, h.h),
-                            ));
-                        }
-                    }
-                    d.child(
-                        div().flex().justify_end().child(
-                            btn(
-                                "bot-mod-close",
-                                "Fechar",
-                                BtnVariant::Primary,
-                                BtnSize::Normal,
-                                false,
-                                pal,
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.modal_kind = None;
-                                cx.notify();
-                            })),
-                        ),
-                    )
-                }
-                ModalKind::Recortar => {
-                    let mut d = div()
+                    body = body.child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .items_center()
+                            .gap(px(10.0))
+                            .child(div().text_color(pal.mudo).child("X"))
+                            .child(div().w(px(80.0)).child(styled_input(&self.crop_x_in, pal)))
+                            .child(div().text_color(pal.mudo).child("Y"))
+                            .child(div().w(px(80.0)).child(styled_input(&self.crop_y_in, pal)))
+                            .child(div().text_color(pal.mudo).child("Largura"))
+                            .child(div().w(px(80.0)).child(styled_input(&self.crop_w_in, pal)))
+                            .child(div().text_color(pal.mudo).child("Altura"))
+                            .child(div().w(px(80.0)).child(styled_input(&self.crop_h_in, pal))),
+                    );
+                    div()
                         .w(px(720.0))
+                        .max_w(max_mw)
+                        .max_h(max_mh)
                         .bg(pal.cartao)
                         .border_1()
                         .border_color(pal.borda)
@@ -1327,94 +1424,93 @@ impl Render for BotoesPage {
                                 .font_weight(gpui_kit::FontWeight::SEMIBOLD)
                                 .text_color(pal.texto)
                                 .child(format!("Recortar “{}”", self.crop_name)),
-                        );
-                    if let Some(ref image) = self.ref_image {
-                        d = d.child(
-                            img(image.clone())
-                                .max_w_full()
-                                .max_h(px(260.0))
-                                .object_fit(gpui_kit::ObjectFit::Contain)
-                                .border_1()
-                                .border_color(pal.borda),
-                        );
-                    }
-                    d = d.child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(10.0))
-                            .child(div().text_color(pal.mudo).child("X"))
-                            .child(div().w(px(80.0)).child(Input::new(&self.crop_x_in)))
-                            .child(div().text_color(pal.mudo).child("Y"))
-                            .child(div().w(px(80.0)).child(Input::new(&self.crop_y_in)))
-                            .child(div().text_color(pal.mudo).child("Largura"))
-                            .child(div().w(px(80.0)).child(Input::new(&self.crop_w_in)))
-                            .child(div().text_color(pal.mudo).child("Altura"))
-                            .child(div().w(px(80.0)).child(Input::new(&self.crop_h_in))),
-                    );
-                    d.child(
-                        div()
-                            .flex()
-                            .justify_end()
-                            .gap(px(10.0))
-                            .child(
-                                btn(
-                                    "bot-crop-cancel",
-                                    "Cancelar",
-                                    BtnVariant::Default,
-                                    BtnSize::Normal,
-                                    false,
-                                    pal,
+                        )
+                        .child(body)
+                        .child(
+                            div()
+                                .flex()
+                                .flex_wrap()
+                                .justify_end()
+                                .gap(px(10.0))
+                                .child(
+                                    btn(
+                                        "bot-crop-cancel",
+                                        "Cancelar",
+                                        BtnVariant::Default,
+                                        BtnSize::Normal,
+                                        false,
+                                        pal,
+                                    )
+                                    .on_click(cx.listener(
+                                        |this, _, _, cx| {
+                                            this.modal_kind = None;
+                                            cx.notify();
+                                        },
+                                    )),
                                 )
-                                .on_click(cx.listener(
-                                    |this, _, _, cx| {
-                                        this.modal_kind = None;
-                                        cx.notify();
-                                    },
-                                )),
-                            )
-                            .child(
-                                btn(
-                                    "bot-crop-save",
-                                    format!("Salvar {}.png", self.crop_name),
-                                    BtnVariant::Primary,
-                                    BtnSize::Normal,
-                                    false,
-                                    pal,
-                                )
-                                .on_click(cx.listener(
-                                    |this, _, _, cx| {
-                                        let parse = |e: &Entity<InputState>, def: i64| {
-                                            e.read(cx).value().trim().parse::<i64>().unwrap_or(def)
-                                        };
-                                        let rect = (
-                                            parse(&this.crop_x_in, 100),
-                                            parse(&this.crop_y_in, 100),
-                                            parse(&this.crop_w_in, 80),
-                                            parse(&this.crop_h_in, 40),
-                                        );
-                                        let model = cx.global::<GlobalAppModel>().0.clone();
-                                        let ctx = model.read(cx).ctx.clone();
-                                        match analyze_and_save_crop(
-                                            &ctx,
-                                            rect,
-                                            Some(&this.crop_name),
-                                        ) {
-                                            Ok(_) => {
-                                                this.modal_kind = None;
-                                                this.refresh(cx);
+                                .child(
+                                    btn(
+                                        "bot-crop-save",
+                                        format!("Salvar {}.png", self.crop_name),
+                                        BtnVariant::Primary,
+                                        BtnSize::Normal,
+                                        false,
+                                        pal,
+                                    )
+                                    .on_click(cx.listener(
+                                        |this, _, _, cx| {
+                                            let parse = |e: &Entity<InputState>, def: i64| {
+                                                e.read(cx)
+                                                    .value()
+                                                    .trim()
+                                                    .parse::<i64>()
+                                                    .unwrap_or(def)
+                                            };
+                                            let rect = (
+                                                parse(&this.crop_x_in, 100),
+                                                parse(&this.crop_y_in, 100),
+                                                parse(&this.crop_w_in, 80),
+                                                parse(&this.crop_h_in, 40),
+                                            );
+                                            let model = cx.global::<GlobalAppModel>().0.clone();
+                                            let ctx = model.read(cx).ctx.clone();
+                                            match analyze_and_save_crop(
+                                                &ctx,
+                                                rect,
+                                                Some(&this.crop_name),
+                                            ) {
+                                                Ok(_) => {
+                                                    this.modal_kind = None;
+                                                    this.refresh(cx);
+                                                }
+                                                Err(e) => model.update(cx, |m, _| m.add_log(&e)),
                                             }
-                                            Err(e) => model.update(cx, |m, _| m.add_log(&e)),
-                                        }
-                                        cx.notify();
-                                    },
-                                )),
-                            ),
-                    )
+                                            cx.notify();
+                                        },
+                                    )),
+                                ),
+                        )
                 }
                 ModalKind::Ocr => {
-                    let mut d = div()
+                    let mut hits_box = div()
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scrollbar()
+                        .flex()
+                        .flex_col()
+                        .gap(px(6.0));
+                    for h in &self.hits {
+                        hits_box = hits_box.child(
+                            div()
+                                .text_size(px(12.5))
+                                .text_color(pal.ok)
+                                .child(format!("✔ \"{}\" em ({}, {})", h.label, h.x, h.y)),
+                        );
+                    }
+                    div()
                         .w(px(620.0))
+                        .max_w(max_mw)
+                        .max_h(max_mh)
                         .bg(pal.cartao)
                         .border_1()
                         .border_color(pal.borda)
@@ -1430,69 +1526,66 @@ impl Render for BotoesPage {
                                 .text_color(pal.texto)
                                 .child("Testar texto (OCR)"),
                         )
-                        .child(Input::new(&self.ocr_words_in));
-                    for h in &self.hits {
-                        d = d.child(
+                        .child(styled_input(&self.ocr_words_in, pal))
+                        .child(hits_box)
+                        .child(
                             div()
-                                .text_size(px(12.5))
-                                .text_color(pal.ok)
-                                .child(format!("✔ \"{}\" em ({}, {})", h.label, h.x, h.y)),
-                        );
-                    }
-                    d.child(
-                        div()
-                            .flex()
-                            .justify_end()
-                            .gap(px(10.0))
-                            .child(
-                                btn(
-                                    "bot-ocr-close",
-                                    "Fechar",
-                                    BtnVariant::Default,
-                                    BtnSize::Normal,
-                                    false,
-                                    pal,
+                                .flex()
+                                .flex_wrap()
+                                .justify_end()
+                                .gap(px(10.0))
+                                .child(
+                                    btn(
+                                        "bot-ocr-close",
+                                        "Fechar",
+                                        BtnVariant::Default,
+                                        BtnSize::Normal,
+                                        false,
+                                        pal,
+                                    )
+                                    .on_click(cx.listener(
+                                        |this, _, _, cx| {
+                                            this.modal_kind = None;
+                                            cx.notify();
+                                        },
+                                    )),
                                 )
-                                .on_click(cx.listener(
-                                    |this, _, _, cx| {
-                                        this.modal_kind = None;
-                                        cx.notify();
-                                    },
-                                )),
-                            )
-                            .child(
-                                btn(
-                                    "bot-ocr-run",
-                                    "Testar agora",
-                                    BtnVariant::Primary,
-                                    BtnSize::Normal,
-                                    false,
-                                    pal,
-                                )
-                                .on_click(cx.listener(
-                                    |this, _, _, cx| {
-                                        let words = this.ocr_words_in.read(cx).value().to_string();
-                                        let model = cx.global::<GlobalAppModel>().0.clone();
-                                        let (ctx, janela) = {
-                                            let m = model.read(cx);
-                                            let j = m.cfg_str("janela", "");
-                                            (m.ctx.clone(), (!j.is_empty()).then_some(j))
-                                        };
-                                        match capture_reference_screen(&ctx, janela.as_deref())
-                                            .and_then(|_| test_ocr_on_reference(&ctx, &words))
-                                        {
-                                            Ok(hits) => this.hits = hits,
-                                            Err(e) => model.update(cx, |m, _| m.add_log(&e)),
-                                        }
-                                        cx.notify();
-                                    },
-                                )),
-                            ),
-                    )
+                                .child(
+                                    btn(
+                                        "bot-ocr-run",
+                                        "Testar agora",
+                                        BtnVariant::Primary,
+                                        BtnSize::Normal,
+                                        false,
+                                        pal,
+                                    )
+                                    .on_click(cx.listener(
+                                        |this, _, _, cx| {
+                                            let words =
+                                                this.ocr_words_in.read(cx).value().to_string();
+                                            let model = cx.global::<GlobalAppModel>().0.clone();
+                                            let (ctx, janela) = {
+                                                let m = model.read(cx);
+                                                let j = m.cfg_str("janela", "");
+                                                (m.ctx.clone(), (!j.is_empty()).then_some(j))
+                                            };
+                                            match capture_reference_screen(&ctx, janela.as_deref())
+                                                .and_then(|_| test_ocr_on_reference(&ctx, &words))
+                                            {
+                                                Ok(hits) => this.hits = hits,
+                                                Err(e) => model.update(cx, |m, _| m.add_log(&e)),
+                                            }
+                                            cx.notify();
+                                        },
+                                    )),
+                                ),
+                        )
                 }
                 ModalKind::Etapas => {
                     let mut d = div()
                         .w(px(640.0))
+                        .max_w(max_mw)
+                        .max_h(max_mh)
                         .bg(pal.cartao)
                         .border_1()
                         .border_color(pal.borda)
@@ -1517,7 +1610,8 @@ impl Render for BotoesPage {
                         );
                     } else {
                         let mut rows = div()
-                            .max_h(px(260.0))
+                            .flex_1()
+                            .min_h_0()
                             .overflow_y_scrollbar()
                             .flex()
                             .flex_col()
@@ -1526,6 +1620,7 @@ impl Render for BotoesPage {
                             rows = rows.child(
                                 div()
                                     .flex()
+                                    .flex_wrap()
                                     .items_center()
                                     .gap(px(10.0))
                                     .child(
@@ -1534,14 +1629,14 @@ impl Render for BotoesPage {
                                             .text_color(pal.mudo)
                                             .child("Etapa"),
                                     )
-                                    .child(div().flex_1().child(Input::new(e_in)))
+                                    .child(div().flex_1().min_w_0().child(styled_input(e_in, pal)))
                                     .child(
                                         div()
                                             .text_size(px(12.0))
                                             .text_color(pal.mudo)
                                             .child("Quando"),
                                     )
-                                    .child(div().flex_1().child(Input::new(q_in))),
+                                    .child(div().flex_1().min_w_0().child(styled_input(q_in, pal))),
                             );
                         }
                         d = d.child(rows);
@@ -1549,6 +1644,7 @@ impl Render for BotoesPage {
                     d.child(
                         div()
                             .flex()
+                            .flex_wrap()
                             .justify_end()
                             .gap(px(10.0))
                             .child(
@@ -1635,7 +1731,11 @@ impl Render for BotoesPage {
                     )
                 }
             };
-            root = root.child(modal_overlay("bot-modal", dialog.into_any_element()));
+            root = root.child(modal_overlay(
+                "bot-modal",
+                window,
+                dialog.into_any_element(),
+            ));
         }
 
         root

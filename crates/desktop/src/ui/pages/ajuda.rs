@@ -2,6 +2,7 @@
 
 use crate::state::GlobalAppModel;
 use crate::theme::AppPalette;
+use crate::ui::widgets::{left_accent_stripe, page_pad_x};
 use gpui_kit::{
     Context, CursorStyle, InteractiveElement as _, IntoElement, ParentElement as _, Render,
     StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -63,80 +64,97 @@ impl AjudaPage {
 }
 
 impl Render for AjudaPage {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let vp_w = window.viewport_size().width;
+        let narrow = vp_w < px(840.0);
         let model = cx.global::<GlobalAppModel>().0.clone();
         let pal = AppPalette::for_tema(model.read(cx).tema());
 
         let (title, body) = TOPICOS.get(self.active_idx).copied().unwrap_or(TOPICOS[0]);
 
-        let mut nav = div()
-            .w(px(230.0))
-            .flex_shrink_0()
-            .flex()
-            .flex_col()
-            .bg(pal.cartao)
-            .border_1()
-            .border_color(pal.borda);
+        let mut nav = if narrow {
+            div().w_full()
+        } else {
+            div().w(px(230.0)).flex_shrink_0()
+        }
+        .flex()
+        .flex_col()
+        .bg(pal.cartao)
+        .border_1()
+        .border_color(pal.borda);
 
         for (i, (t, _)) in TOPICOS.iter().enumerate() {
             let active = i == self.active_idx;
             let mut item = div()
                 .id(("ajuda-topic", i))
+                .relative()
                 .px(px(14.0))
-                .py(px(10.0))
+                .py(px(9.0))
                 .text_size(px(13.0))
                 .cursor(CursorStyle::PointingHand)
-                .hover(|s| s.bg(pal.botao))
+                .hover(move |s| s.text_color(pal.texto))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.active_idx = i;
                     cx.notify();
                 }))
                 .child(*t);
-            if i > 0 {
-                item = item.border_t_1().border_color(pal.linha);
-            }
             if active {
                 item = item
                     .bg(pal.campo)
                     .text_color(pal.texto)
-                    .border_l_3()
-                    .border_color(pal.acento)
-                    .font_weight(gpui_kit::FontWeight::SEMIBOLD);
+                    .child(left_accent_stripe(pal));
             } else {
-                item = item.text_color(pal.suave);
+                item = item.text_color(pal.mudo);
             }
             nav = nav.child(item);
         }
 
-        let mut reader = div()
-            .flex_1()
-            .bg(pal.cartao)
-            .border_1()
-            .border_color(pal.borda)
-            .px(px(22.0))
-            .py(px(20.0))
-            .flex()
-            .flex_col()
-            .gap(px(12.0))
-            .child(
-                div()
-                    .text_size(px(16.0))
-                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                    .text_color(pal.texto)
-                    .child(title),
-            );
+        let mut reader = if narrow {
+            div().w_full().min_w_0()
+        } else {
+            div().flex_1().min_w_0()
+        }
+        .min_h(px(200.0))
+        .bg(pal.cartao)
+        .border_1()
+        .border_color(pal.borda)
+        .px(px(22.0))
+        .py(px(18.0))
+        .flex()
+        .flex_col()
+        .gap(px(12.0))
+        .child(
+            div()
+                .text_size(px(15.0))
+                .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                .text_color(pal.acento)
+                .child(title),
+        );
 
         for para in body.split("\n\n") {
             reader = reader.child(
                 div()
-                    .text_size(px(13.0))
-                    .text_color(pal.suave)
+                    .text_size(px(13.5))
+                    .line_height(gpui_kit::relative(1.55))
+                    .text_color(pal.texto)
                     .child(para.to_string()),
             );
         }
 
+        let body_grid = if narrow {
+            div().flex().flex_col().gap(px(14.0))
+        } else {
+            div().flex().items_start().gap(px(14.0))
+        }
+        .w_full()
+        .min_w_0()
+        .child(nav)
+        .child(reader);
+
         div()
-            .px(px(32.0))
+            .w_full()
+            .min_w_0()
+            .px(page_pad_x(vp_w))
             .py(px(28.0))
             .flex()
             .flex_col()
@@ -148,13 +166,6 @@ impl Render for AjudaPage {
                     .text_color(pal.texto)
                     .child("Ajuda"),
             )
-            .child(
-                div()
-                    .flex()
-                    .items_start()
-                    .gap(px(14.0))
-                    .child(nav)
-                    .child(reader),
-            )
+            .child(body_grid)
     }
 }

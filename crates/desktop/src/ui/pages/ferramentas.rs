@@ -2,14 +2,18 @@
 
 use crate::state::GlobalAppModel;
 use crate::theme::AppPalette;
-use crate::ui::widgets::{BtnSize, BtnVariant, alert_banner, btn, card_box, section_heading};
+use crate::ui::widgets::{
+    BtnSize, BtnVariant, alert_banner, btn, card_box, deferred_dropdown, section_heading,
+    styled_input,
+};
 use autoclick_application::button_service::get_buttons_overview;
 use autoclick_application::tools_service::{
     analyze_and_save_crop, calibrate_saturation, capture_reference_screen,
     save_drag_target_from_point, test_ocr_on_reference, test_vision_on_reference,
 };
 use autoclick_domain::vision_types::LabeledHit;
-use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::input::InputState;
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::{
     AppContext as _, Context, CursorStyle, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, RenderImage, StatefulInteractiveElement as _, Styled as _,
@@ -193,15 +197,21 @@ impl Render for FerramentasPanel {
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .items_center()
                     .gap(px(10.0))
                     .child(
                         div()
+                            .min_w(px(190.0))
                             .text_size(px(12.5))
                             .text_color(pal.suave)
                             .child("Nome do botão"),
                     )
-                    .child(div().w(px(220.0)).child(Input::new(&self.crop_name_in))),
+                    .child(
+                        div()
+                            .w(px(220.0))
+                            .child(styled_input(&self.crop_name_in, pal)),
+                    ),
             )
             .child(
                 div()
@@ -210,63 +220,65 @@ impl Render for FerramentasPanel {
                     .items_center()
                     .gap(px(10.0))
                     .child(div().text_size(px(12.0)).text_color(pal.mudo).child("X"))
-                    .child(div().w(px(76.0)).child(Input::new(&self.crop_x_in)))
+                    .child(div().w(px(76.0)).child(styled_input(&self.crop_x_in, pal)))
                     .child(div().text_size(px(12.0)).text_color(pal.mudo).child("Y"))
-                    .child(div().w(px(76.0)).child(Input::new(&self.crop_y_in)))
+                    .child(div().w(px(76.0)).child(styled_input(&self.crop_y_in, pal)))
                     .child(
                         div()
                             .text_size(px(12.0))
                             .text_color(pal.mudo)
                             .child("Largura"),
                     )
-                    .child(div().w(px(76.0)).child(Input::new(&self.crop_w_in)))
+                    .child(div().w(px(76.0)).child(styled_input(&self.crop_w_in, pal)))
                     .child(
                         div()
                             .text_size(px(12.0))
                             .text_color(pal.mudo)
                             .child("Altura"),
                     )
-                    .child(div().w(px(76.0)).child(Input::new(&self.crop_h_in))),
+                    .child(div().w(px(76.0)).child(styled_input(&self.crop_h_in, pal))),
             )
             .child(
-                btn(
-                    "ferr-crop-save",
-                    "Analisar e salvar recorte",
-                    BtnVariant::Primary,
-                    BtnSize::Normal,
-                    disabled,
-                    pal,
-                )
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.aviso.clear();
-                    let name = this.crop_name_in.read(cx).value().trim().to_string();
-                    if name.is_empty() {
-                        return;
-                    }
-                    let p = |e: &Entity<InputState>, def: i64| {
-                        e.read(cx).value().trim().parse::<i64>().unwrap_or(def)
-                    };
-                    let rect = (
-                        p(&this.crop_x_in, 100),
-                        p(&this.crop_y_in, 100),
-                        p(&this.crop_w_in, 80),
-                        p(&this.crop_h_in, 40),
-                    );
-                    let model = cx.global::<GlobalAppModel>().0.clone();
-                    let ctx = model.read(cx).ctx.clone();
-                    match analyze_and_save_crop(&ctx, rect, Some(&name)) {
-                        Ok(r) => {
-                            let saved = r.saved_path.unwrap_or_else(|| name.clone());
-                            this.crop_result = Some(format!(
-                                "Salvo em {saved} ({}× na tela, certeza {:.2}).",
-                                r.occurrences, r.confidence
-                            ));
-                            this.load_buttons(cx);
+                div().flex().child(
+                    btn(
+                        "ferr-crop-save",
+                        "Analisar e salvar recorte",
+                        BtnVariant::Primary,
+                        BtnSize::Normal,
+                        disabled || self.crop_name_in.read(cx).value().trim().is_empty(),
+                        pal,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.aviso.clear();
+                        let name = this.crop_name_in.read(cx).value().trim().to_string();
+                        if name.is_empty() {
+                            return;
                         }
-                        Err(e) => this.aviso = e,
-                    }
-                    cx.notify();
-                })),
+                        let p = |e: &Entity<InputState>, def: i64| {
+                            e.read(cx).value().trim().parse::<i64>().unwrap_or(def)
+                        };
+                        let rect = (
+                            p(&this.crop_x_in, 100),
+                            p(&this.crop_y_in, 100),
+                            p(&this.crop_w_in, 80),
+                            p(&this.crop_h_in, 40),
+                        );
+                        let model = cx.global::<GlobalAppModel>().0.clone();
+                        let ctx = model.read(cx).ctx.clone();
+                        match analyze_and_save_crop(&ctx, rect, Some(&name)) {
+                            Ok(r) => {
+                                let saved = r.saved_path.unwrap_or_else(|| name.clone());
+                                this.crop_result = Some(format!(
+                                    "Salvo em {saved} ({}× na tela, certeza {:.2}).",
+                                    r.occurrences, r.confidence
+                                ));
+                                this.load_buttons(cx);
+                            }
+                            Err(e) => this.aviso = e,
+                        }
+                        cx.notify();
+                    })),
+                ),
             );
         if let Some(ref res) = self.crop_result {
             card_crop = card_crop.child(
@@ -305,11 +317,9 @@ impl Render for FerramentasPanel {
         );
         if self.drag_drop_open {
             let mut pop = div()
-                .occlude()
-                .absolute()
-                .top(px(32.0))
-                .left_0()
                 .w(px(220.0))
+                .max_h(px(220.0))
+                .overflow_y_scrollbar()
                 .bg(pal.cartao)
                 .border_1()
                 .border_color(pal.borda)
@@ -325,7 +335,7 @@ impl Render for FerramentasPanel {
                         .text_size(px(12.5))
                         .text_color(pal.texto)
                         .cursor(CursorStyle::PointingHand)
-                        .hover(|s| s.bg(pal.botao))
+                        .hover(move |s| s.bg(pal.botao))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.drag_button = bc.clone();
                             this.drag_drop_open = false;
@@ -334,7 +344,14 @@ impl Render for FerramentasPanel {
                         .child(b.clone()),
                 );
             }
-            drag_select = drag_select.child(pop);
+            drag_select = drag_select.child(
+                div()
+                    .absolute()
+                    .top_full()
+                    .left_0()
+                    .mt(px(4.0))
+                    .child(deferred_dropdown(false, pop.into_any_element())),
+            );
         }
 
         let mut card_drag = card_box(pal)
@@ -346,10 +363,12 @@ impl Render for FerramentasPanel {
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .items_center()
                     .gap(px(10.0))
                     .child(
                         div()
+                            .min_w(px(190.0))
                             .text_size(px(12.5))
                             .text_color(pal.suave)
                             .child("Botão que arrasta"),
@@ -359,6 +378,7 @@ impl Render for FerramentasPanel {
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .items_center()
                     .gap(px(10.0))
                     .child(
@@ -367,48 +387,51 @@ impl Render for FerramentasPanel {
                             .text_color(pal.mudo)
                             .child("Destino X"),
                     )
-                    .child(div().w(px(80.0)).child(Input::new(&self.drag_x_in)))
+                    .child(div().w(px(80.0)).child(styled_input(&self.drag_x_in, pal)))
                     .child(
                         div()
                             .text_size(px(12.0))
                             .text_color(pal.mudo)
                             .child("Destino Y"),
                     )
-                    .child(div().w(px(80.0)).child(Input::new(&self.drag_y_in))),
+                    .child(div().w(px(80.0)).child(styled_input(&self.drag_y_in, pal))),
             )
             .child(
-                btn(
-                    "ferr-drag-save",
-                    "Gravar destino",
-                    BtnVariant::Primary,
-                    BtnSize::Normal,
-                    disabled || self.drag_button.is_empty(),
-                    pal,
-                )
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.aviso.clear();
-                    let dx = this
-                        .drag_x_in
-                        .read(cx)
-                        .value()
-                        .trim()
-                        .parse::<i64>()
-                        .unwrap_or(300);
-                    let dy = this
-                        .drag_y_in
-                        .read(cx)
-                        .value()
-                        .trim()
-                        .parse::<i64>()
-                        .unwrap_or(200);
-                    let model = cx.global::<GlobalAppModel>().0.clone();
-                    let ctx = model.read(cx).ctx.clone();
-                    match save_drag_target_from_point(&ctx, &this.drag_button, (dx, dy), (0, 0)) {
-                        Ok(v) => this.drag_result = Some(format!("Destino gravado: {v}")),
-                        Err(e) => this.aviso = e,
-                    }
-                    cx.notify();
-                })),
+                div().flex().child(
+                    btn(
+                        "ferr-drag-save",
+                        "Gravar destino",
+                        BtnVariant::Primary,
+                        BtnSize::Normal,
+                        disabled || self.drag_button.is_empty(),
+                        pal,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.aviso.clear();
+                        let dx = this
+                            .drag_x_in
+                            .read(cx)
+                            .value()
+                            .trim()
+                            .parse::<i64>()
+                            .unwrap_or(300);
+                        let dy = this
+                            .drag_y_in
+                            .read(cx)
+                            .value()
+                            .trim()
+                            .parse::<i64>()
+                            .unwrap_or(200);
+                        let model = cx.global::<GlobalAppModel>().0.clone();
+                        let ctx = model.read(cx).ctx.clone();
+                        match save_drag_target_from_point(&ctx, &this.drag_button, (dx, dy), (0, 0))
+                        {
+                            Ok(v) => this.drag_result = Some(format!("Destino gravado: {v}")),
+                            Err(e) => this.aviso = e,
+                        }
+                        cx.notify();
+                    })),
+                ),
             );
         if let Some(ref res) = self.drag_result {
             card_drag = card_drag.child(
@@ -447,11 +470,9 @@ impl Render for FerramentasPanel {
         );
         if self.sat_drop_open {
             let mut pop = div()
-                .occlude()
-                .absolute()
-                .top(px(32.0))
-                .left_0()
                 .w(px(220.0))
+                .max_h(px(220.0))
+                .overflow_y_scrollbar()
                 .bg(pal.cartao)
                 .border_1()
                 .border_color(pal.borda)
@@ -467,7 +488,7 @@ impl Render for FerramentasPanel {
                         .text_size(px(12.5))
                         .text_color(pal.texto)
                         .cursor(CursorStyle::PointingHand)
-                        .hover(|s| s.bg(pal.botao))
+                        .hover(move |s| s.bg(pal.botao))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.sat_button = bc.clone();
                             this.sat_drop_open = false;
@@ -476,7 +497,14 @@ impl Render for FerramentasPanel {
                         .child(b.clone()),
                 );
             }
-            sat_select = sat_select.child(pop);
+            sat_select = sat_select.child(
+                div()
+                    .absolute()
+                    .top_full()
+                    .left_0()
+                    .mt(px(4.0))
+                    .child(deferred_dropdown(false, pop.into_any_element())),
+            );
         }
 
         let mut card_sat = card_box(pal)
@@ -488,10 +516,12 @@ impl Render for FerramentasPanel {
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .items_center()
                     .gap(px(10.0))
                     .child(
                         div()
+                            .min_w(px(190.0))
                             .text_size(px(12.5))
                             .text_color(pal.suave)
                             .child("Botão"),
@@ -501,6 +531,7 @@ impl Render for FerramentasPanel {
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .items_center()
                     .gap(px(10.0))
                     .child(
@@ -509,54 +540,68 @@ impl Render for FerramentasPanel {
                             .text_color(pal.mudo)
                             .child("Normal"),
                     )
-                    .child(div().w(px(80.0)).child(Input::new(&self.sat_normal_in)))
+                    .child(
+                        div()
+                            .w(px(80.0))
+                            .child(styled_input(&self.sat_normal_in, pal)),
+                    )
                     .child(
                         div()
                             .text_size(px(12.0))
                             .text_color(pal.mudo)
                             .child("Cinza"),
                     )
-                    .child(div().w(px(80.0)).child(Input::new(&self.sat_cinza_in)))
+                    .child(
+                        div()
+                            .w(px(80.0))
+                            .child(styled_input(&self.sat_cinza_in, pal)),
+                    )
                     .child(
                         div()
                             .text_size(px(12.0))
                             .text_color(pal.mudo)
                             .child("Hover"),
                     )
-                    .child(div().w(px(80.0)).child(Input::new(&self.sat_hover_in))),
+                    .child(
+                        div()
+                            .w(px(80.0))
+                            .child(styled_input(&self.sat_hover_in, pal)),
+                    ),
             )
             .child(
-                btn(
-                    "ferr-sat-calc",
-                    "Calcular queda de saturação",
-                    BtnVariant::Primary,
-                    BtnSize::Normal,
-                    disabled,
-                    pal,
-                )
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.aviso.clear();
-                    let pf = |e: &Entity<InputState>| -> Option<f64> {
-                        let s = e.read(cx).value().trim().replace(',', ".");
-                        (!s.is_empty()).then(|| s.parse::<f64>().ok()).flatten()
-                    };
-                    let (Some(n), Some(g)) = (pf(&this.sat_normal_in), pf(&this.sat_cinza_in))
-                    else {
-                        this.aviso = "Informe os valores de Normal e Cinza.".into();
+                div().flex().child(
+                    btn(
+                        "ferr-sat-calc",
+                        "Calcular queda de saturação",
+                        BtnVariant::Primary,
+                        BtnSize::Normal,
+                        disabled,
+                        pal,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.aviso.clear();
+                        let pf = |e: &Entity<InputState>| -> Option<f64> {
+                            let s = e.read(cx).value().trim().replace(',', ".");
+                            (!s.is_empty()).then(|| s.parse::<f64>().ok()).flatten()
+                        };
+                        let (Some(n), Some(g)) = (pf(&this.sat_normal_in), pf(&this.sat_cinza_in))
+                        else {
+                            this.aviso = "Informe os valores de Normal e Cinza.".into();
+                            cx.notify();
+                            return;
+                        };
+                        let h = pf(&this.sat_hover_in);
+                        let model = cx.global::<GlobalAppModel>().0.clone();
+                        let ctx = model.read(cx).ctx.clone();
+                        let save_arg = (!this.sat_button.is_empty())
+                            .then_some((&*ctx, this.sat_button.as_str()));
+                        match calibrate_saturation(n, g, h, save_arg) {
+                            Ok(res) => this.sat_result = Some(res),
+                            Err(e) => this.aviso = e,
+                        }
                         cx.notify();
-                        return;
-                    };
-                    let h = pf(&this.sat_hover_in);
-                    let model = cx.global::<GlobalAppModel>().0.clone();
-                    let ctx = model.read(cx).ctx.clone();
-                    let save_arg =
-                        (!this.sat_button.is_empty()).then_some((&*ctx, this.sat_button.as_str()));
-                    match calibrate_saturation(n, g, h, save_arg) {
-                        Ok(res) => this.sat_result = Some(res),
-                        Err(e) => this.aviso = e,
-                    }
-                    cx.notify();
-                })),
+                    })),
+                ),
             );
         if let Some((limit, ref warns)) = self.sat_result {
             if let Some(l) = limit {
@@ -582,36 +627,45 @@ impl Render for FerramentasPanel {
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .items_center()
                     .gap(px(10.0))
                     .child(
                         div()
+                            .min_w(px(190.0))
                             .text_size(px(12.5))
                             .text_color(pal.suave)
                             .child("Palavras (separadas por vírgula)"),
                     )
-                    .child(div().w(px(260.0)).child(Input::new(&self.ocr_words_in))),
+                    .child(
+                        div()
+                            .w_full()
+                            .max_w(px(260.0))
+                            .child(styled_input(&self.ocr_words_in, pal)),
+                    ),
             )
             .child(
-                btn(
-                    "ferr-ocr-btn",
-                    "Testar OCR",
-                    BtnVariant::Primary,
-                    BtnSize::Normal,
-                    disabled,
-                    pal,
-                )
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.aviso.clear();
-                    let words = this.ocr_words_in.read(cx).value().to_string();
-                    let model = cx.global::<GlobalAppModel>().0.clone();
-                    let ctx = model.read(cx).ctx.clone();
-                    match test_ocr_on_reference(&ctx, &words) {
-                        Ok(hits) => this.ocr_hits = hits,
-                        Err(e) => this.aviso = e,
-                    }
-                    cx.notify();
-                })),
+                div().flex().child(
+                    btn(
+                        "ferr-ocr-btn",
+                        "Testar OCR",
+                        BtnVariant::Primary,
+                        BtnSize::Normal,
+                        disabled,
+                        pal,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.aviso.clear();
+                        let words = this.ocr_words_in.read(cx).value().to_string();
+                        let model = cx.global::<GlobalAppModel>().0.clone();
+                        let ctx = model.read(cx).ctx.clone();
+                        match test_ocr_on_reference(&ctx, &words) {
+                            Ok(hits) => this.ocr_hits = hits,
+                            Err(e) => this.aviso = e,
+                        }
+                        cx.notify();
+                    })),
+                ),
             );
         for h in &self.ocr_hits {
             card_ocr = card_ocr.child(
@@ -633,7 +687,7 @@ impl Render for FerramentasPanel {
             .child(card_ocr);
 
         if !self.aviso.is_empty() {
-            col = col.child(alert_banner(format!("⚠ {}", self.aviso), true, pal));
+            col = col.child(alert_banner(format!("⚠ {}", self.aviso), false, pal));
         }
         col
     }

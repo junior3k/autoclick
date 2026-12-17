@@ -7,14 +7,14 @@ use crate::theme::{AppPalette, TemaId};
 use crate::ui::modals::window_picker::WindowPickerModal;
 use crate::ui::pages::ferramentas::FerramentasPanel;
 use crate::ui::widgets::{
-    BtnSize, BtnVariant, alert_banner, btn, card_box, form_row, kbd_badge, section_heading,
-    segmented_buttons, toggle_switch,
+    BtnSize, BtnVariant, alert_banner, btn, card_box, form_row, is_form_stacked, kbd_badge,
+    page_pad_x, section_heading, segmented_buttons, styled_input, toggle_switch,
 };
 use autoclick_application::ports::SystemDiagnostics;
 use autoclick_application::settings_service::{get_diagnostics, test_sound};
 use autoclick_application::update_service::{UpdateCheckDto, check_updates, install_update};
 use autoclick_platform_win::install;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AppContext as _, ClipboardItem, Context, CursorStyle, Entity, FocusHandle,
@@ -186,7 +186,7 @@ impl ConfigPage {
         bind_f64(&mut subs, cx, window, &som_vol_in, "som_volume");
         bind_str(&mut subs, cx, window, &som_arq_in, "som_arquivo", true);
 
-        let window_picker = cx.new(|_| WindowPickerModal::new());
+        let window_picker = cx.new(WindowPickerModal::new);
         let ferramentas = cx.new(|cx| FerramentasPanel::new(window, cx));
         let hotkey_focus = cx.focus_handle();
 
@@ -272,6 +272,7 @@ impl ConfigPage {
         default_val: &'static str,
         current_val: String,
         conflict: Option<String>,
+        stack_form: bool,
         pal: AppPalette,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
@@ -302,6 +303,7 @@ impl ConfigPage {
         let mut ctl_col = div().flex().flex_col().gap(px(4.0)).child(
             div()
                 .flex()
+                .flex_wrap()
                 .items_center()
                 .gap(px(8.0))
                 .child(badges)
@@ -310,7 +312,7 @@ impl ConfigPage {
                         ("hk-chg", id_idx),
                         if capturing { "Cancelar" } else { "Mudar" },
                         BtnVariant::Default,
-                        BtnSize::Small,
+                        BtnSize::Normal,
                         false,
                         pal,
                     )
@@ -327,7 +329,7 @@ impl ConfigPage {
                         ("hk-def", id_idx),
                         "Padrão",
                         BtnVariant::Subtle,
-                        BtnSize::Small,
+                        BtnSize::Normal,
                         capturing || current_val == default_val,
                         pal,
                     )
@@ -347,15 +349,16 @@ impl ConfigPage {
             );
         }
         if let Some(reason) = conflict {
-            ctl_col = ctl_col.child(
-                div()
-                    .text_size(px(12.0))
-                    .text_color(pal.perigo_texto)
-                    .child(format!("⚠ {reason}")),
-            );
+            ctl_col = ctl_col.child(alert_banner(format!("⚠ {reason}"), true, pal));
         }
 
-        form_row(label, Some(help), ctl_col.into_any_element(), pal)
+        form_row(
+            label,
+            Some(help),
+            ctl_col.into_any_element(),
+            stack_form,
+            pal,
+        )
     }
 
     fn run_check_updates(&mut self, cx: &mut Context<Self>) {
@@ -514,12 +517,16 @@ impl Render for ConfigPage {
             self.ferramentas.update(cx, |f, cx| f.load_buttons(cx));
         }
 
+        let vp_w = window.viewport_size().width;
+        let stack_form = is_form_stacked(vp_w);
         let show_sec = |tab: CfgTab| layout == ConfigLayout::Lista || self.aba == tab;
 
         let top = div()
             .flex()
+            .flex_wrap()
             .items_center()
             .justify_between()
+            .gap(px(12.0))
             .child(
                 div()
                     .text_size(px(22.0))
@@ -532,19 +539,19 @@ impl Render for ConfigPage {
                     .flex()
                     .border_1()
                     .border_color(pal.borda)
-                    .bg(pal.campo)
+                    .bg(pal.botao)
                     .child(
                         div()
                             .id("cfg-lay-abas")
                             .w(px(40.0))
-                            .h(px(34.0))
+                            .h(px(36.0))
                             .flex()
                             .items_center()
                             .justify_center()
                             .bg(if layout == ConfigLayout::Abas {
                                 pal.acento
                             } else {
-                                pal.campo
+                                pal.botao
                             })
                             .cursor(CursorStyle::PointingHand)
                             .on_click(cx.listener(|_, _, _, cx| {
@@ -561,7 +568,7 @@ impl Render for ConfigPage {
                                     .text_color(if layout == ConfigLayout::Abas {
                                         pal.sobre_acento
                                     } else {
-                                        pal.suave
+                                        pal.mudo
                                     }),
                             ),
                     )
@@ -569,7 +576,7 @@ impl Render for ConfigPage {
                         div()
                             .id("cfg-lay-lista")
                             .w(px(40.0))
-                            .h(px(34.0))
+                            .h(px(36.0))
                             .border_l_1()
                             .border_color(pal.borda)
                             .flex()
@@ -578,7 +585,7 @@ impl Render for ConfigPage {
                             .bg(if layout == ConfigLayout::Lista {
                                 pal.acento
                             } else {
-                                pal.campo
+                                pal.botao
                             })
                             .cursor(CursorStyle::PointingHand)
                             .on_click(cx.listener(|_, _, _, cx| {
@@ -595,14 +602,16 @@ impl Render for ConfigPage {
                                     .text_color(if layout == ConfigLayout::Lista {
                                         pal.sobre_acento
                                     } else {
-                                        pal.suave
+                                        pal.mudo
                                     }),
                             ),
                     ),
             );
 
         let mut page_col = div()
-            .px(px(32.0))
+            .w_full()
+            .min_w_0()
+            .px(page_pad_x(vp_w))
             .py(px(28.0))
             .flex()
             .flex_col()
@@ -629,23 +638,20 @@ impl Render for ConfigPage {
                 .flex()
                 .flex_wrap()
                 .border_b_1()
-                .border_color(pal.linha)
-                .gap(px(4.0));
+                .border_color(pal.borda)
+                .gap(px(2.0));
             for (tab, label) in ABAS {
                 let active = self.aba == tab;
                 tab_bar = tab_bar.child(
                     div()
                         .id(("cfg-tab", tab as usize))
-                        .px(px(14.0))
+                        .px(px(16.0))
                         .py(px(9.0))
                         .text_size(px(13.0))
                         .cursor(CursorStyle::PointingHand)
-                        .text_color(if active { pal.texto } else { pal.suave })
-                        .when(active, |d| {
-                            d.border_b_2()
-                                .border_color(pal.acento)
-                                .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                        })
+                        .bg(if active { pal.botao } else { pal.bg })
+                        .text_color(if active { pal.texto } else { pal.mudo })
+                        .when(!active, |d| d.hover(move |s| s.text_color(pal.texto)))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.aba = tab;
                             cx.notify();
@@ -758,10 +764,18 @@ impl Render for ConfigPage {
                             "Janela do programa ou jogo",
                             Some(&janela_hint),
                             div()
+                                .w_full()
                                 .flex()
+                                .flex_wrap()
                                 .items_center()
                                 .gap(px(10.0))
-                                .child(div().flex_1().max_w(px(320.0)).child(Input::new(&self.janela_in)))
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w(px(180.0))
+                                        .max_w(px(320.0))
+                                        .child(styled_input(&self.janela_in, pal)),
+                                )
                                 .child(
                                     btn("cfg-pick-win", "Escolher janela…", BtnVariant::Primary, BtnSize::Normal, false, pal)
                                         .on_click(cx.listener(|this, _, window, cx| {
@@ -781,12 +795,14 @@ impl Render for ConfigPage {
                                         })),
                                 )
                                 .into_any_element(),
+                            stack_form,
                             pal,
                         ))
                         .child(form_row(
                             "Conferir a janela antes de clicar",
                             Some("Traz a janela do jogo para a frente e só clica se ela estiver ativa. Recomendado."),
                             sw_checar.into_any_element(),
+                            stack_form,
                             pal,
                         )),
                 )
@@ -797,17 +813,19 @@ impl Render for ConfigPage {
                             "Ícone na bandeja",
                             Some("Mostra um ícone perto do relógio com menu rápido para pausar, parar ou sair."),
                             sw_bandeja.into_any_element(),
+                            stack_form,
                             pal,
                         )),
                 )
                 .child(
                     card_box(pal)
                         .child(section_heading("Aparência", None, pal))
-                        .child(form_row("Tema", Some("Cores da janela."), seg_tema.into_any_element(), pal))
+                        .child(form_row("Tema", Some("Cores da janela."), seg_tema.into_any_element(), stack_form, pal))
                         .child(form_row(
                             "Coordenadas do mouse",
                             Some("Mostra a posição do mouse em tempo real."),
                             seg_coord.into_any_element(),
+                            stack_form,
                             pal,
                         )),
                 )
@@ -818,12 +836,14 @@ impl Render for ConfigPage {
                             "Perfil de CPU",
                             Some("Limita os núcleos usados pela visão para não derrubar o FPS do jogo em segundo plano."),
                             seg_cpu.into_any_element(),
+                            stack_form,
                             pal,
                         ))
                         .child(form_row(
                             "Modo de captura",
                             Some("WGC sem borda quando disponível; GDI é compatível com qualquer janela."),
                             seg_cap.into_any_element(),
+                            stack_form,
                             pal,
                         )),
                 );
@@ -850,21 +870,24 @@ impl Render for ConfigPage {
                                 .flex()
                                 .items_center()
                                 .gap(px(8.0))
-                                .child(div().w(px(90.0)).child(Input::new(&self.atraso_in)))
+                                .child(div().w(px(90.0)).child(styled_input(&self.atraso_in, pal)))
                                 .child(div().text_color(pal.mudo).child("s"))
                                 .into_any_element(),
+                            stack_form,
                             pal,
                         ))
                         .child(form_row(
                             "Gravar o teclado",
                             Some("Registra também as teclas apertadas, não só o mouse."),
                             sw_tec.into_any_element(),
+                            stack_form,
                             pal,
                         ))
                         .child(form_row(
                             "Gravar a roda do mouse",
                             Some("Registra também o scroll e o repete na reprodução."),
                             sw_rod.into_any_element(),
+                            stack_form,
                             pal,
                         )),
                 )
@@ -878,9 +901,10 @@ impl Render for ConfigPage {
                                 .flex()
                                 .items_center()
                                 .gap(px(8.0))
-                                .child(div().w(px(90.0)).child(Input::new(&self.velocidade_in)))
+                                .child(div().w(px(90.0)).child(styled_input(&self.velocidade_in, pal)))
                                 .child(div().text_color(pal.mudo).child("×"))
                                 .into_any_element(),
+                            stack_form,
                             pal,
                         ))
                         .child(form_row(
@@ -890,9 +914,10 @@ impl Render for ConfigPage {
                                 .flex()
                                 .items_center()
                                 .gap(px(8.0))
-                                .child(div().w(px(90.0)).child(Input::new(&self.pausa_loop_in)))
+                                .child(div().w(px(90.0)).child(styled_input(&self.pausa_loop_in, pal)))
                                 .child(div().text_color(pal.mudo).child("s"))
                                 .into_any_element(),
+                            stack_form,
                             pal,
                         )),
                 );
@@ -921,6 +946,7 @@ impl Render for ConfigPage {
                         "F8",
                         hk_pausar,
                         find_conflict("pausar"),
+                        stack_form,
                         pal,
                         cx,
                     ))
@@ -933,6 +959,7 @@ impl Render for ConfigPage {
                         "F9",
                         hk_parar,
                         find_conflict("parar"),
+                        stack_form,
                         pal,
                         cx,
                     ))
@@ -945,6 +972,7 @@ impl Render for ConfigPage {
                         "F10",
                         hk_gravar,
                         find_conflict("gravar"),
+                        stack_form,
                         pal,
                         cx,
                     ))
@@ -957,6 +985,7 @@ impl Render for ConfigPage {
                         "F11",
                         hk_reproduzir,
                         find_conflict("reproduzir"),
+                        stack_form,
                         pal,
                         cx,
                     ))
@@ -969,13 +998,19 @@ impl Render for ConfigPage {
                         "F6",
                         hk_passo,
                         find_conflict("passo"),
+                        stack_form,
                         pal,
                         cx,
                     ))
                     .child(form_row(
                         "Teclas opostas",
                         Some("Pares usados pelo comando Inverso no editor de gravação."),
-                        div().max_w(px(300.0)).child(Input::new(&self.opostas_in)).into_any_element(),
+                        div()
+                            .w_full()
+                            .max_w(px(300.0))
+                            .child(styled_input(&self.opostas_in, pal))
+                            .into_any_element(),
+                        stack_form,
                         pal,
                     )),
             );
@@ -1031,7 +1066,7 @@ impl Render for ConfigPage {
             );
 
             let sound_btn = |id: &'static str, label: &'static str, ev: &'static str| {
-                btn(id, label, BtnVariant::Default, BtnSize::Small, false, pal).on_click(
+                btn(id, label, BtnVariant::Default, BtnSize::Normal, false, pal).on_click(
                     cx.listener(move |_, _, _, cx| {
                         let model = cx.global::<GlobalAppModel>().0.clone();
                         test_sound(&model.read(cx).ctx, ev);
@@ -1050,12 +1085,14 @@ impl Render for ConfigPage {
                     None,
                     div()
                         .flex()
+                        .flex_wrap()
                         .items_center()
                         .gap(px(8.0))
                         .child(sound_btn("snd-gi", "Ouvir início", "gravar_inicio"))
                         .child(sound_btn("snd-gf", "Ouvir fim", "gravar_fim"))
                         .child(sw_sg)
                         .into_any_element(),
+                    stack_form,
                     pal,
                 ))
                 .child(form_row(
@@ -1063,12 +1100,14 @@ impl Render for ConfigPage {
                     None,
                     div()
                         .flex()
+                        .flex_wrap()
                         .items_center()
                         .gap(px(8.0))
                         .child(sound_btn("snd-ri", "Ouvir início", "repro_inicio"))
                         .child(sound_btn("snd-rf", "Ouvir fim", "repro_fim"))
                         .child(sw_sr)
                         .into_any_element(),
+                    stack_form,
                     pal,
                 ))
                 .child(form_row(
@@ -1076,11 +1115,13 @@ impl Render for ConfigPage {
                     None,
                     div()
                         .flex()
+                        .flex_wrap()
                         .items_center()
                         .gap(px(8.0))
                         .child(sound_btn("snd-v", "Ouvir", "volta"))
                         .child(sw_sv)
                         .into_any_element(),
+                    stack_form,
                     pal,
                 ))
                 .child(form_row(
@@ -1088,23 +1129,27 @@ impl Render for ConfigPage {
                     None,
                     div()
                         .flex()
+                        .flex_wrap()
                         .items_center()
                         .gap(px(8.0))
                         .child(sound_btn("snd-t", "Ouvir", "tique"))
                         .child(sw_sc)
                         .into_any_element(),
+                    stack_form,
                     pal,
                 ))
                 .child(form_row(
                     "Notificações do Windows",
                     None,
                     sw_nw.into_any_element(),
+                    stack_form,
                     pal,
                 ))
                 .child(form_row(
                     "Estilo do som",
                     None,
                     seg_st.into_any_element(),
+                    stack_form,
                     pal,
                 ))
                 .child(form_row(
@@ -1114,9 +1159,10 @@ impl Render for ConfigPage {
                         .flex()
                         .items_center()
                         .gap(px(8.0))
-                        .child(div().w(px(90.0)).child(Input::new(&self.som_vol_in)))
+                        .child(div().w(px(90.0)).child(styled_input(&self.som_vol_in, pal)))
                         .child(div().text_color(pal.mudo).child("%"))
                         .into_any_element(),
+                    stack_form,
                     pal,
                 ));
 
@@ -1125,14 +1171,17 @@ impl Render for ConfigPage {
                     "Meu arquivo .wav",
                     None,
                     div()
+                        .w_full()
                         .flex()
+                        .flex_wrap()
                         .items_center()
                         .gap(px(10.0))
                         .child(
                             div()
                                 .flex_1()
+                                .min_w(px(180.0))
                                 .max_w(px(320.0))
-                                .child(Input::new(&self.som_arq_in)),
+                                .child(styled_input(&self.som_arq_in, pal)),
                         )
                         .child(
                             btn(
@@ -1161,6 +1210,7 @@ impl Render for ConfigPage {
                             })),
                         )
                         .into_any_element(),
+                    stack_form,
                     pal,
                 ));
             }
@@ -1180,6 +1230,7 @@ impl Render for ConfigPage {
                             "Detectar jogo automaticamente",
                             Some("Alterna o perfil conforme os logs locais do Roblox."),
                             sw_det.into_any_element(),
+                            stack_form,
                             pal,
                         )),
                 )
@@ -1282,6 +1333,7 @@ impl Render for ConfigPage {
                     "Procurar atualização ao abrir",
                     Some("Só avisa; nunca instala sozinho."),
                     sw_aa.into_any_element(),
+                    stack_form,
                     pal,
                 ))
                 .child(
@@ -1325,18 +1377,32 @@ impl Render for ConfigPage {
                             div()
                                 .flex()
                                 .gap(px(12.0))
-                                .child(div().w(px(120.0)).text_color(pal.mudo).child("Sistema"))
-                                .child(div().text_color(pal.texto).child(format!(
-                                    "{} (Build {})",
-                                    self.diag.windows_version, self.diag.build_number
-                                ))),
+                                .child(
+                                    div()
+                                        .w(px(120.0))
+                                        .flex_shrink_0()
+                                        .text_color(pal.mudo)
+                                        .child("Sistema"),
+                                )
+                                .child(div().flex_1().min_w_0().text_color(pal.texto).child(
+                                    format!(
+                                        "{} (Build {})",
+                                        self.diag.windows_version, self.diag.build_number
+                                    ),
+                                )),
                         )
                         .child(
                             div()
                                 .flex()
                                 .gap(px(12.0))
-                                .child(div().w(px(120.0)).text_color(pal.mudo).child("WGC"))
-                                .child(div().text_color(pal.texto).child(
+                                .child(
+                                    div()
+                                        .w(px(120.0))
+                                        .flex_shrink_0()
+                                        .text_color(pal.mudo)
+                                        .child("WGC"),
+                                )
+                                .child(div().flex_1().min_w_0().text_color(pal.texto).child(
                                     if self.diag.wgc_supported {
                                         "Suportado"
                                     } else {
@@ -1348,48 +1414,58 @@ impl Render for ConfigPage {
                             div()
                                 .flex()
                                 .gap(px(12.0))
-                                .child(div().w(px(120.0)).text_color(pal.mudo).child("Interface"))
                                 .child(
                                     div()
+                                        .w(px(120.0))
+                                        .flex_shrink_0()
+                                        .text_color(pal.mudo)
+                                        .child("Interface"),
+                                )
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
                                         .text_color(pal.texto)
                                         .child("GPUI (Direct3D 11 / DirectWrite)"),
                                 ),
                         ),
                 )
                 .child(
-                    btn(
-                        "cfg-copy-diag",
-                        if self.diag_copied {
-                            "Copiado!"
-                        } else {
-                            "Copiar diagnóstico"
-                        },
-                        BtnVariant::Default,
-                        BtnSize::Normal,
-                        false,
-                        pal,
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        cx.write_to_clipboard(ClipboardItem::new_string(diag_text.clone()));
-                        this.diag_copied = true;
-                        cx.spawn(async move |this_weak, cx| {
-                            cx.background_executor().timer(Duration::from_secs(2)).await;
-                            let _ = this_weak.update(cx, |t, cx| {
-                                t.diag_copied = false;
-                                cx.notify();
-                            });
-                        })
-                        .detach();
-                        cx.notify();
-                    })),
+                    div().flex().child(
+                        btn(
+                            "cfg-copy-diag",
+                            if self.diag_copied {
+                                "Copiado!"
+                            } else {
+                                "Copiar diagnóstico"
+                            },
+                            BtnVariant::Default,
+                            BtnSize::Normal,
+                            false,
+                            pal,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            cx.write_to_clipboard(ClipboardItem::new_string(diag_text.clone()));
+                            this.diag_copied = true;
+                            cx.spawn(async move |this_weak, cx| {
+                                cx.background_executor().timer(Duration::from_secs(2)).await;
+                                let _ = this_weak.update(cx, |t, cx| {
+                                    t.diag_copied = false;
+                                    cx.notify();
+                                });
+                            })
+                            .detach();
+                            cx.notify();
+                        })),
+                    ),
                 );
 
             page_col = page_col.child(card_atu).child(card_diag);
         }
 
         div()
-            .relative()
-            .size_full()
+            .w_full()
+            .min_w_0()
             .child(page_col)
             .child(self.window_picker.clone())
     }

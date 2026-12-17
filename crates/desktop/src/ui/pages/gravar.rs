@@ -4,7 +4,10 @@ use crate::dialogs::pick_import_script_sync;
 use crate::state::{GlobalAppModel, LoopMode};
 use crate::theme::AppPalette;
 use crate::ui::modals::script_editor::ScriptEditorModal;
-use crate::ui::widgets::{BtnSize, BtnVariant, btn, segmented_buttons};
+use crate::ui::widgets::{
+    BtnSize, BtnVariant, btn, btn_with_icon, deferred_dropdown, icon_only_btn, left_accent_stripe,
+    page_pad_x, segmented_buttons, styled_input,
+};
 use autoclick_application::playback_service::{PlaybackStartArgs, start_playback};
 use autoclick_application::recording_service::{
     RecordStartArgs, create_game_script, delete_game_script, duplicate_game_script,
@@ -12,11 +15,12 @@ use autoclick_application::recording_service::{
     start_recording,
 };
 use autoclick_storage::scripts_store::ScriptInfo;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, AppContext as _, Context, CursorStyle, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Subscription, Window,
-    div, px, svg,
+    div, px,
 };
 
 fn fmt_tempo(seg: i64) -> String {
@@ -314,7 +318,8 @@ impl GravarPage {
 }
 
 impl Render for GravarPage {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let vp_w = window.viewport_size().width;
         let model = cx.global::<GlobalAppModel>().0.clone();
         let (
             pal,
@@ -373,6 +378,7 @@ impl Render for GravarPage {
 
         let rec_card = div()
             .flex()
+            .flex_wrap()
             .items_center()
             .gap(px(18.0))
             .bg(pal.cartao)
@@ -382,8 +388,13 @@ impl Render for GravarPage {
             .py(px(16.0))
             .child(
                 div().w(px(150.0)).flex_shrink_0().child(
-                    btn(
+                    btn_with_icon(
                         "gravar-rec-btn",
+                        if gravando {
+                            "icons/stop.svg"
+                        } else {
+                            "icons/record.svg"
+                        },
                         if gravando { "Gravando…" } else { "Gravar" },
                         BtnVariant::Record,
                         BtnSize::Large,
@@ -391,16 +402,6 @@ impl Render for GravarPage {
                         pal,
                     )
                     .w_full()
-                    .child(
-                        svg()
-                            .path(if gravando {
-                                "icons/stop.svg"
-                            } else {
-                                "icons/record.svg"
-                            })
-                            .size(px(14.0))
-                            .text_color(pal.sobre_gravar),
-                    )
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.start_or_stop_recording(cx);
                     })),
@@ -409,6 +410,7 @@ impl Render for GravarPage {
             .child(
                 div()
                     .flex_1()
+                    .min_w_0()
                     .flex()
                     .flex_col()
                     .gap(px(3.0))
@@ -457,14 +459,27 @@ impl Render for GravarPage {
             },
         );
 
-        let mut loop_controls = div().flex().items_center().gap(px(8.0)).child(loop_seg);
+        let mut loop_controls = div()
+            .flex()
+            .flex_wrap()
+            .flex_shrink_0()
+            .items_center()
+            .child(loop_seg);
         if loop_mode == LoopMode::N {
-            loop_controls =
-                loop_controls.child(div().w(px(68.0)).child(Input::new(&self.repeat_input)));
+            loop_controls = loop_controls.child(
+                div()
+                    .w(px(64.0))
+                    .border_t_1()
+                    .border_r_1()
+                    .border_b_1()
+                    .border_color(pal.borda)
+                    .child(styled_input(&self.repeat_input, pal).bordered(false)),
+            );
         }
 
         let play_card = div()
             .flex()
+            .flex_wrap()
             .items_center()
             .gap(px(18.0))
             .bg(pal.cartao)
@@ -474,8 +489,9 @@ impl Render for GravarPage {
             .py(px(16.0))
             .child(
                 div().w(px(150.0)).flex_shrink_0().child(
-                    btn(
+                    btn_with_icon(
                         "gravar-play-btn",
+                        "icons/play.svg",
                         "Reproduzir",
                         BtnVariant::Primary,
                         BtnSize::Large,
@@ -483,12 +499,6 @@ impl Render for GravarPage {
                         pal,
                     )
                     .w_full()
-                    .child(
-                        svg()
-                            .path("icons/play.svg")
-                            .size(px(14.0))
-                            .text_color(pal.sobre_acento),
-                    )
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.start_playback(cx);
                     })),
@@ -497,6 +507,7 @@ impl Render for GravarPage {
             .child(
                 div()
                     .flex_1()
+                    .min_w_0()
                     .flex()
                     .flex_col()
                     .gap(px(3.0))
@@ -524,14 +535,16 @@ impl Render for GravarPage {
             )
             .child(loop_controls);
 
-        let mut list_box = div().flex().flex_col().gap(px(6.0));
+        let mut list_box = div().flex().flex_col().gap(px(10.0));
         if self.scripts.is_empty() {
             list_box = list_box.child(
                 div()
                     .bg(pal.cartao)
                     .border_1()
+                    .border_dashed()
                     .border_color(pal.borda)
-                    .p(px(18.0))
+                    .px(px(14.0))
+                    .py(px(18.0))
                     .text_size(px(13.0))
                     .text_color(pal.mudo)
                     .child("Nenhum script ainda. Grave o primeiro ou importe um arquivo."),
@@ -550,14 +563,16 @@ impl Render for GravarPage {
                     .id(("script-row", idx))
                     .relative()
                     .flex()
+                    .flex_wrap()
                     .items_center()
                     .gap(px(12.0))
                     .bg(pal.cartao)
                     .border_1()
-                    .border_color(if escolhido { pal.acento } else { pal.borda })
+                    .border_color(pal.borda)
                     .px(px(14.0))
-                    .py(px(10.0))
+                    .py(px(11.0))
                     .cursor(CursorStyle::PointingHand)
+                    .hover(move |st| st.border_color(pal.suave))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.menu_open_for = None;
                         if parado {
@@ -569,9 +584,11 @@ impl Render for GravarPage {
                             });
                         }
                     }))
+                    .when(escolhido, |d| d.child(left_accent_stripe(pal)))
                     .child(
                         div()
                             .size(px(14.0))
+                            .flex_shrink_0()
                             .rounded_full()
                             .border_2()
                             .border_color(if escolhido { pal.acento } else { pal.mudo })
@@ -586,6 +603,7 @@ impl Render for GravarPage {
                     )
                     .child(
                         div()
+                            .min_w_0()
                             .font_weight(gpui_kit::FontWeight::SEMIBOLD)
                             .text_color(pal.texto)
                             .child(nome.clone()),
@@ -593,6 +611,7 @@ impl Render for GravarPage {
                     .child(
                         div()
                             .flex_1()
+                            .min_w_0()
                             .text_size(px(12.0))
                             .text_color(pal.mudo)
                             .child(resumo_script(s)),
@@ -602,7 +621,7 @@ impl Render for GravarPage {
                             ("sc-edit", idx),
                             "Editar",
                             BtnVariant::Default,
-                            BtnSize::Small,
+                            BtnSize::Normal,
                             false,
                             pal,
                         )
@@ -621,19 +640,13 @@ impl Render for GravarPage {
                         })),
                     )
                     .child(
-                        btn(
+                        icon_only_btn(
                             ("sc-more", idx),
-                            "",
+                            "icons/more.svg",
                             BtnVariant::Default,
-                            BtnSize::Small,
+                            BtnSize::Normal,
                             !parado,
                             pal,
-                        )
-                        .child(
-                            svg()
-                                .path("icons/more.svg")
-                                .size(px(14.0))
-                                .text_color(pal.texto),
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
@@ -652,11 +665,7 @@ impl Render for GravarPage {
                     let n_gen = nome.clone();
                     let n_del = nome.clone();
                     let menu = div()
-                        .occlude()
-                        .absolute()
-                        .top(px(42.0))
-                        .right(px(12.0))
-                        .w(px(160.0))
+                        .min_w(px(180.0))
                         .bg(pal.cartao)
                         .border_1()
                         .border_color(pal.borda)
@@ -782,7 +791,7 @@ impl Render for GravarPage {
                                 .text_size(px(12.5))
                                 .text_color(pal.perigo_texto)
                                 .cursor(CursorStyle::PointingHand)
-                                .hover(|st| st.bg(pal.perigo_fundo))
+                                .hover(move |st| st.bg(pal.botao))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     cx.stop_propagation();
                                     this.menu_open_for = None;
@@ -820,49 +829,68 @@ impl Render for GravarPage {
                                 }))
                                 .child("Apagar"),
                         );
-                    row = row.child(menu);
+                    row = row.child(
+                        div()
+                            .absolute()
+                            .top_full()
+                            .right(px(14.0))
+                            .child(deferred_dropdown(true, menu.into_any_element())),
+                    );
                 }
 
                 list_box = list_box.child(row);
             }
         }
 
+        let dashed_action = |id: &'static str, label: &'static str| {
+            let mut el = div()
+                .id(id)
+                .flex_1()
+                .min_w(px(180.0))
+                .bg(pal.cartao)
+                .border_1()
+                .border_dashed()
+                .border_color(pal.borda)
+                .px(px(14.0))
+                .py(px(11.0))
+                .text_size(px(13.0))
+                .text_color(pal.mudo)
+                .child(label);
+            if parado {
+                el = el
+                    .cursor(CursorStyle::PointingHand)
+                    .hover(move |st| st.border_color(pal.acento).text_color(pal.texto));
+            }
+            el
+        };
+
         let bottom_actions = div()
             .flex()
+            .flex_wrap()
             .gap(px(10.0))
             .mt(px(4.0))
             .child(
-                btn(
-                    "gravar-create",
-                    "Criar",
-                    BtnVariant::Subtle,
-                    BtnSize::Normal,
-                    !parado,
-                    pal,
-                )
-                .flex_1()
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.create_script_prompt(cx);
-                })),
+                dashed_action("gravar-create", "+ Criar script").on_click(cx.listener(
+                    |this, _, _, cx| {
+                        if !cx.global::<GlobalAppModel>().0.read(cx).run_status.running {
+                            this.create_script_prompt(cx);
+                        }
+                    },
+                )),
             )
             .child(
-                btn(
-                    "gravar-import",
-                    "Importar",
-                    BtnVariant::Subtle,
-                    BtnSize::Normal,
-                    !parado,
-                    pal,
-                )
-                .flex_1()
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.import_script(cx);
-                })),
+                dashed_action("gravar-import", "Importar gravação…").on_click(cx.listener(
+                    |this, _, _, cx| {
+                        if !cx.global::<GlobalAppModel>().0.read(cx).run_status.running {
+                            this.import_script(cx);
+                        }
+                    },
+                )),
             );
 
         div()
-            .relative()
-            .size_full()
+            .w_full()
+            .min_w_0()
             .on_mouse_down(
                 gpui_kit::MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
@@ -874,7 +902,9 @@ impl Render for GravarPage {
             )
             .child(
                 div()
-                    .px(px(32.0))
+                    .w_full()
+                    .min_w_0()
+                    .px(page_pad_x(vp_w))
                     .py(px(28.0))
                     .flex()
                     .flex_col()
@@ -890,6 +920,7 @@ impl Render for GravarPage {
                     .child(play_card)
                     .child(
                         div()
+                            .mt(px(10.0))
                             .text_size(px(12.0))
                             .text_color(pal.mudo)
                             .child("Seus scripts"),

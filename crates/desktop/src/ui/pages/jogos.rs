@@ -4,14 +4,17 @@ use crate::dialogs::{ensure_utf8_bom, save_csv_dialog_sync};
 use crate::state::{GlobalAppModel, LayoutMode};
 use crate::theme::AppPalette;
 use crate::ui::widgets::{
-    BtnSize, BtnVariant, btn, card_box, form_row, section_heading, toggle_switch,
+    BtnSize, BtnVariant, btn, card_box, form_row, is_form_stacked, left_accent_stripe, page_pad_x,
+    section_heading, styled_input, toggle_switch,
 };
 use autoclick_application::game_service::{
     create_game, delete_game, detect_roblox_game, export_game_statistics_csv, get_game_statistics,
     list_all_games, roblox_clues, update_game,
 };
 use autoclick_domain::games::GameProfile;
-use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::input::InputState;
+use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, AppContext as _, Context, CursorStyle, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -54,6 +57,12 @@ impl JogosPage {
         let model = cx.global::<GlobalAppModel>().0.clone();
         cx.observe(&model, |_, _, cx| cx.notify()).detach();
         let active = model.read(cx).active_game_slug();
+        let initial_rbx = {
+            let m = model.read(cx);
+            let det = m.cfg_bool("detectar_jogo", true);
+            let has_ids = m.games.iter().any(|g| !g.ids.is_empty());
+            det || has_ids
+        };
         let assinatura_in =
             cx.new(|cx| InputState::new(window, cx).placeholder("logo_do_jogo, menu_inicial"));
         let ids_in = cx.new(|cx| InputState::new(window, cx).placeholder("123456, 789012"));
@@ -62,7 +71,7 @@ impl JogosPage {
             edit_nome: String::new(),
             stats: Vec::new(),
             clues_text: String::new(),
-            roblox_open: false,
+            roblox_open: initial_rbx,
             msg: String::new(),
             msg_err: false,
             info_status: String::new(),
@@ -164,6 +173,8 @@ impl Render for JogosPage {
             self.refresh_all(window, cx);
         }
 
+        let vp_w = window.viewport_size().width;
+        let stack_form = is_form_stacked(vp_w);
         let selected_game = games
             .iter()
             .find(|g| g.slug == self.selected_slug)
@@ -181,8 +192,10 @@ impl Render for JogosPage {
 
         let top = div()
             .flex()
+            .flex_wrap()
             .items_center()
             .justify_between()
+            .gap(px(12.0))
             .child(
                 div()
                     .text_size(px(22.0))
@@ -198,7 +211,7 @@ impl Render for JogosPage {
                     } else {
                         "Layout simples"
                     },
-                    BtnVariant::Subtle,
+                    BtnVariant::SubtleBg,
                     BtnSize::Normal,
                     false,
                     pal,
@@ -216,30 +229,28 @@ impl Render for JogosPage {
                 })),
             );
 
-        let mut games_tbl = div()
-            .border_1()
-            .border_color(pal.borda)
-            .flex()
-            .flex_col()
-            .child({
-                let mut hdr = div()
-                    .flex()
-                    .items_center()
-                    .gap(px(12.0))
-                    .px(px(12.0))
-                    .py(px(8.0))
-                    .bg(pal.bg)
-                    .border_b_1()
-                    .border_color(pal.linha)
-                    .text_size(px(11.0))
-                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                    .text_color(pal.mudo)
-                    .child(div().flex_1().child("Jogo"));
-                if com_ids {
-                    hdr = hdr.child(div().w(px(180.0)).child("Ids (Roblox)"));
-                }
-                hdr.child(div().w(px(130.0)).text_right().child("Pasta"))
-            });
+        let mut games_tbl = div().w_full().flex().flex_col().child({
+            let mut hdr = div()
+                .flex()
+                .items_center()
+                .gap(px(12.0))
+                .px(px(12.0))
+                .py(px(8.0))
+                .text_size(px(12.0))
+                .font_weight(gpui_kit::FontWeight::MEDIUM)
+                .text_color(pal.mudo)
+                .child(div().flex_1().min_w_0().child("Jogo"));
+            if com_ids {
+                hdr = hdr.child(div().w(px(180.0)).flex_shrink_0().child("Ids (Roblox)"));
+            }
+            hdr.child(
+                div()
+                    .w(px(130.0))
+                    .flex_shrink_0()
+                    .text_right()
+                    .child("Pasta"),
+            )
+        });
 
         for (idx, g) in games.iter().enumerate() {
             let active_row = self.selected_slug == g.slug;
@@ -247,6 +258,7 @@ impl Render for JogosPage {
             let g_clone = g.clone();
             let mut tr = div()
                 .id(("jogos-row", idx))
+                .relative()
                 .flex()
                 .items_center()
                 .gap(px(12.0))
@@ -255,27 +267,31 @@ impl Render for JogosPage {
                 .border_t_1()
                 .border_color(pal.linha)
                 .cursor(CursorStyle::PointingHand)
-                .hover(|s| s.bg(pal.campo))
+                .hover(move |s| s.bg(pal.campo))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.selected_slug = g_clone.slug.clone();
                     this.sync_form(Some(&g_clone), window, cx);
                     cx.notify();
                 }))
-                .child(div().flex_1().text_color(pal.texto).child(format!(
-                    "{}{}",
-                    if is_in_use { "▶ " } else { "" },
-                    g.nome
-                )));
-            if active_row {
-                tr = tr
-                    .bg(pal.acento.opacity(0.16))
-                    .border_l_2()
-                    .border_color(pal.acento);
-            }
+                .when(active_row, |d| {
+                    d.bg(pal.campo).child(left_accent_stripe(pal))
+                })
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_color(pal.texto)
+                        .child(format!("{}{}", if is_in_use { "▶ " } else { "" }, g.nome)),
+                );
             if com_ids {
                 tr = tr.child(
                     div()
                         .w(px(180.0))
+                        .flex_shrink_0()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
                         .text_size(px(12.0))
                         .text_color(pal.mudo)
                         .child(if g.ids.is_empty() {
@@ -288,6 +304,9 @@ impl Render for JogosPage {
             tr = tr.child(
                 div()
                     .w(px(130.0))
+                    .flex_shrink_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
                     .text_right()
                     .text_size(px(12.0))
                     .text_color(pal.mudo)
@@ -305,10 +324,11 @@ impl Render for JogosPage {
                 )),
                 pal,
             ))
-            .child(games_tbl)
+            .child(div().w_full().overflow_x_scrollbar().child(games_tbl))
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .items_center()
                     .gap(px(10.0))
                     .mt(px(4.0))
@@ -467,13 +487,15 @@ impl Render for JogosPage {
                     "Assinatura visual (nomes de PNG)",
                     None,
                     div()
+                        .w_full()
                         .max_w(px(360.0))
-                        .child(Input::new(&self.assinatura_in).disabled(is_geral))
+                        .child(styled_input(&self.assinatura_in, pal).disabled(is_geral))
                         .into_any_element(),
+                    stack_form,
                     pal,
                 ))
                 .child(
-                    div().flex().items_center().gap(px(10.0)).child(
+                    div().flex().flex_wrap().items_center().gap(px(10.0)).child(
                         btn("jogos-save-sig", "Salvar assinatura", BtnVariant::Subtle, BtnSize::Normal, is_geral, pal)
                             .on_click(cx.listener(|this, _, window, cx| {
                                 let model = cx.global::<GlobalAppModel>().0.clone();
@@ -490,13 +512,11 @@ impl Render for JogosPage {
                                 cx.notify();
                             })),
                     )
-                    .child(div().text_size(px(12.0)).text_color(pal.mudo).child(self.info_status.clone())),
+                    .child(div().min_w_0().text_size(px(12.0)).text_color(pal.mudo).child(self.info_status.clone())),
                 );
             page = page.child(sig_card);
 
-            let rbx_open = self.roblox_open
-                || detectar_jogo
-                || (!is_geral && selected_game.as_ref().is_some_and(|g| !g.ids.is_empty()));
+            let rbx_open = self.roblox_open;
             let entity_rbx = cx.entity().clone();
             let mut rbx_card = card_box(pal).child(
                 div()
@@ -546,6 +566,8 @@ impl Render for JogosPage {
                             }))
                             .child(
                                 div()
+                                    .flex_1()
+                                    .min_w_0()
                                     .text_size(px(13.0))
                                     .text_color(pal.texto)
                                     .child("Trocar de jogo sozinho pelos logs do Roblox (experimental)"),
@@ -555,9 +577,11 @@ impl Render for JogosPage {
                         "Ids (separados por vírgula)",
                         None,
                         div()
+                            .w_full()
                             .max_w(px(360.0))
-                            .child(Input::new(&self.ids_in).disabled(is_geral))
+                            .child(styled_input(&self.ids_in, pal).disabled(is_geral))
                             .into_any_element(),
+                        stack_form,
                         pal,
                     ))
                     .child(
@@ -607,6 +631,9 @@ impl Render for JogosPage {
                 if !self.clues_text.is_empty() {
                     rbx_card = rbx_card.child(
                         div()
+                            .w_full()
+                            .max_h(px(200.0))
+                            .overflow_y_scrollbar()
                             .bg(pal.bg)
                             .border_1()
                             .border_color(pal.borda)
@@ -634,31 +661,53 @@ impl Render for JogosPage {
                     .child("Ainda não há sessões no Histórico."),
             );
         } else {
-            let mut st_tbl = div()
-                .border_1()
-                .border_color(pal.borda)
-                .flex()
-                .flex_col()
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(10.0))
-                        .px(px(12.0))
-                        .py(px(8.0))
-                        .bg(pal.bg)
-                        .border_b_1()
-                        .border_color(pal.linha)
-                        .text_size(px(11.0))
-                        .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                        .text_color(pal.mudo)
-                        .child(div().flex_1().child("Jogo"))
-                        .child(div().w(px(70.0)).text_right().child("Sessões"))
-                        .child(div().w(px(100.0)).text_right().child("Tempo ativo"))
-                        .child(div().w(px(70.0)).text_right().child("Voltas"))
-                        .child(div().w(px(75.0)).text_right().child("Voltas/h"))
-                        .child(div().w(px(85.0)).text_right().child("s por volta")),
-                );
+            let mut st_tbl = div().w_full().flex().flex_col().child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(10.0))
+                    .px(px(12.0))
+                    .py(px(8.0))
+                    .text_size(px(12.0))
+                    .font_weight(gpui_kit::FontWeight::MEDIUM)
+                    .text_color(pal.mudo)
+                    .child(div().flex_1().min_w_0().child("Jogo"))
+                    .child(
+                        div()
+                            .w(px(70.0))
+                            .flex_shrink_0()
+                            .text_right()
+                            .child("Sessões"),
+                    )
+                    .child(
+                        div()
+                            .w(px(100.0))
+                            .flex_shrink_0()
+                            .text_right()
+                            .child("Tempo ativo"),
+                    )
+                    .child(
+                        div()
+                            .w(px(70.0))
+                            .flex_shrink_0()
+                            .text_right()
+                            .child("Voltas"),
+                    )
+                    .child(
+                        div()
+                            .w(px(75.0))
+                            .flex_shrink_0()
+                            .text_right()
+                            .child("Voltas/h"),
+                    )
+                    .child(
+                        div()
+                            .w(px(85.0))
+                            .flex_shrink_0()
+                            .text_right()
+                            .child("s por volta"),
+                    ),
+            );
             for row in &self.stats {
                 let jslug = row.get("jogo").and_then(Value::as_str).unwrap_or("");
                 let nome = row
@@ -686,10 +735,19 @@ impl Render for JogosPage {
                         .border_t_1()
                         .border_color(pal.linha)
                         .text_size(px(12.5))
-                        .child(div().flex_1().text_color(pal.texto).child(nome))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .overflow_hidden()
+                                .whitespace_nowrap()
+                                .text_color(pal.texto)
+                                .child(nome),
+                        )
                         .child(
                             div()
                                 .w(px(70.0))
+                                .flex_shrink_0()
                                 .text_right()
                                 .text_color(pal.suave)
                                 .child(sess.to_string()),
@@ -697,6 +755,7 @@ impl Render for JogosPage {
                         .child(
                             div()
                                 .w(px(100.0))
+                                .flex_shrink_0()
                                 .text_right()
                                 .text_color(pal.suave)
                                 .child(fmt_dur_jogos(seg)),
@@ -704,27 +763,38 @@ impl Render for JogosPage {
                         .child(
                             div()
                                 .w(px(70.0))
+                                .flex_shrink_0()
                                 .text_right()
                                 .text_color(pal.suave)
                                 .child(voltas.to_string()),
                         )
-                        .child(div().w(px(75.0)).text_right().text_color(pal.suave).child(
-                            if vh > 0.0 {
-                                format!("{vh:.1}")
-                            } else {
-                                "—".into()
-                            },
-                        ))
-                        .child(div().w(px(85.0)).text_right().text_color(pal.suave).child(
-                            if spv > 0.0 {
-                                format!("{spv:.1}")
-                            } else {
-                                "—".into()
-                            },
-                        )),
+                        .child(
+                            div()
+                                .w(px(75.0))
+                                .flex_shrink_0()
+                                .text_right()
+                                .text_color(pal.suave)
+                                .child(if vh > 0.0 {
+                                    format!("{vh:.1}")
+                                } else {
+                                    "—".into()
+                                }),
+                        )
+                        .child(
+                            div()
+                                .w(px(85.0))
+                                .flex_shrink_0()
+                                .text_right()
+                                .text_color(pal.suave)
+                                .child(if spv > 0.0 {
+                                    format!("{spv:.1}")
+                                } else {
+                                    "—".into()
+                                }),
+                        ),
                 );
             }
-            stats_card = stats_card.child(st_tbl);
+            stats_card = stats_card.child(div().w_full().overflow_x_scrollbar().child(st_tbl));
         }
 
         let top_clicks: Vec<(String, i64)> = self
@@ -745,6 +815,7 @@ impl Render for JogosPage {
         stats_card = stats_card.child(
             div()
                 .flex()
+                .flex_wrap()
                 .items_center()
                 .gap(px(10.0))
                 .mt(px(4.0))
@@ -797,13 +868,13 @@ impl Render for JogosPage {
                     .text_color(if self.msg_err {
                         pal.perigo_texto
                     } else {
-                        pal.ok
+                        pal.mudo
                     })
                     .child(self.msg.clone()),
             );
         }
 
         let _ = BTreeMap::<String, String>::new();
-        page
+        page.w_full().min_w_0().px(page_pad_x(vp_w))
     }
 }

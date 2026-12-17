@@ -3,23 +3,31 @@
 use crate::state::GlobalAppModel;
 use crate::theme::AppPalette;
 use crate::ui::widgets::{BtnSize, BtnVariant, btn, modal_overlay};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::{
-    Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
+    Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _, Render,
     StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 
-pub struct NovidadesModal;
+pub struct NovidadesModal {
+    focus_handle: FocusHandle,
+}
 
 impl NovidadesModal {
     pub fn new(cx: &mut Context<Self>) -> Self {
         let model = cx.global::<GlobalAppModel>().0.clone();
         cx.observe(&model, |_, _, cx| cx.notify()).detach();
-        Self
+        Self {
+            focus_handle: cx.focus_handle(),
+        }
     }
 }
 
 impl Render for NovidadesModal {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let vp = window.viewport_size();
+        let max_mw = (vp.width - px(32.0)).max(px(300.0));
+        let max_mh = (vp.height - px(32.0)).max(px(240.0));
         let model = cx.global::<GlobalAppModel>().0.clone();
         let (pal, version, lines) = {
             let m = model.read(cx);
@@ -33,7 +41,13 @@ impl Render for NovidadesModal {
             return div().into_any_element();
         };
 
-        let mut list_div = div().flex().flex_col().gap(px(6.0));
+        let mut list_div = div()
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scrollbar()
+            .flex()
+            .flex_col()
+            .gap(px(6.0));
         if lines.is_empty() {
             list_div = list_div.child(
                 div()
@@ -53,7 +67,9 @@ impl Render for NovidadesModal {
         }
 
         let dialog = div()
-            .w(px(460.0))
+            .w(px(420.0))
+            .max_w(max_mw)
+            .max_h(max_mh)
             .bg(pal.cartao)
             .border_1()
             .border_color(pal.borda)
@@ -62,6 +78,7 @@ impl Render for NovidadesModal {
             .flex()
             .flex_col()
             .gap(px(14.0))
+            .track_focus(&self.focus_handle)
             .on_key_down(|ev, _window, cx| {
                 if ev.keystroke.key == "escape" {
                     let model = cx.global::<GlobalAppModel>().0.clone();
@@ -99,6 +116,6 @@ impl Render for NovidadesModal {
                 ),
             );
 
-        modal_overlay("novidades-modal", dialog.into_any_element()).into_any_element()
+        modal_overlay("novidades-modal", window, dialog.into_any_element()).into_any_element()
     }
 }

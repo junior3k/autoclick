@@ -2,17 +2,20 @@
 //! marker insertion, inverse computation, and F6 step execution.
 
 use crate::state::GlobalAppModel;
-use crate::theme::AppPalette;
-use crate::ui::widgets::{BtnSize, BtnVariant, btn, modal_overlay, segmented_buttons};
+use crate::theme::{AppPalette, opaque_blend};
+use crate::ui::widgets::{
+    BtnSize, BtnVariant, btn, modal_overlay, segmented_buttons, styled_input,
+};
 use autoclick_application::playback_service::play_editor_slice_sync;
 use autoclick_application::recording_service::{
     EditorOp, apply_editor_op, compute_inverse_for_event, load_editor_view, save_editor_events,
 };
-use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::input::InputState;
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::{
-    App, AppContext as _, Context, CursorStyle, Entity, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Window, div, px,
+    App, AppContext as _, Context, CursorStyle, Entity, FocusHandle, InteractiveElement as _,
+    IntoElement, ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Window,
+    div, px,
 };
 use serde_json::Value;
 
@@ -106,6 +109,8 @@ pub struct ScriptEditorModal {
     pub marker_ate: MarkerAte,
     pub marker_estourar: MarkerEstourar,
     pub on_saved: Option<Box<dyn Fn(&mut App) + 'static>>,
+    focus_handle: FocusHandle,
+    was_open: bool,
 }
 
 impl ScriptEditorModal {
@@ -133,6 +138,8 @@ impl ScriptEditorModal {
             marker_ate: MarkerAte::Aparecer,
             marker_estourar: MarkerEstourar::Continuar,
             on_saved: None,
+            focus_handle: cx.focus_handle(),
+            was_open: false,
         }
     }
 
@@ -424,10 +431,19 @@ impl ScriptEditorModal {
 }
 
 impl Render for ScriptEditorModal {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let Some(script) = self.script_name.clone() else {
+            self.was_open = false;
             return div().into_any_element();
         };
+        if !self.was_open {
+            self.was_open = true;
+            self.focus_handle.focus(window, cx);
+        }
+        let vp = window.viewport_size();
+        let max_mw = (vp.width - px(32.0)).max(px(320.0));
+        let max_mh = (vp.height - px(32.0)).max(px(260.0));
+        let table_max_h = (vp.height * 0.36).min(px(300.0)).max(px(140.0));
 
         let model = cx.global::<GlobalAppModel>().0.clone();
         let (pal, step_sig, step_key) = {
@@ -603,6 +619,7 @@ impl Render for ScriptEditorModal {
 
         let step_bar = div()
             .flex()
+            .flex_wrap()
             .items_center()
             .gap(px(8.0))
             .child(
@@ -641,7 +658,11 @@ impl Render for ScriptEditorModal {
                     .bg(pal.bg)
                     .border_1()
                     .border_color(pal.borda)
-                    .child(div().w(px(160.0)).child(Input::new(&self.marker_botao)))
+                    .child(
+                        div()
+                            .w(px(160.0))
+                            .child(styled_input(&self.marker_botao, pal)),
+                    )
                     .child(segmented_buttons(
                         "ed-mk-ate",
                         &[
@@ -658,7 +679,11 @@ impl Render for ScriptEditorModal {
                             });
                         },
                     ))
-                    .child(div().w(px(64.0)).child(Input::new(&self.marker_timeout)))
+                    .child(
+                        div()
+                            .w(px(64.0))
+                            .child(styled_input(&self.marker_timeout, pal)),
+                    )
                     .child(div().text_size(px(12.0)).text_color(pal.mudo).child("s"))
                     .child(segmented_buttons(
                         "ed-mk-est",
@@ -760,13 +785,14 @@ impl Render for ScriptEditorModal {
                     }));
 
                 if is_sel {
-                    tr = tr.bg(pal.acento.opacity(0.16));
+                    tr = tr.bg(opaque_blend(pal.acento, pal.cartao, 0.16));
                 }
 
                 tr = tr
                     .child(
                         div()
-                            .w(px(36.0))
+                            .w(px(48.0))
+                            .flex_shrink_0()
                             .text_size(px(12.0))
                             .text_color(pal.mudo)
                             .child(format!("{}", idx + 1)),
@@ -774,6 +800,7 @@ impl Render for ScriptEditorModal {
                     .child(
                         div()
                             .w(px(76.0))
+                            .flex_shrink_0()
                             .text_size(px(12.0))
                             .text_color(pal.suave)
                             .child(fmt_sec(row.t)),
@@ -781,6 +808,7 @@ impl Render for ScriptEditorModal {
                     .child(
                         div()
                             .w(px(76.0))
+                            .flex_shrink_0()
                             .text_size(px(12.0))
                             .text_color(wait_color)
                             .child(fmt_sec(wait)),
@@ -788,6 +816,7 @@ impl Render for ScriptEditorModal {
                     .child(
                         div()
                             .flex_1()
+                            .min_w_0()
                             .text_size(px(12.5))
                             .text_color(action_color)
                             .child(row.resumo.clone()),
@@ -798,9 +827,11 @@ impl Render for ScriptEditorModal {
         };
 
         let table_box = div()
+            .flex_1()
+            .min_h_0()
             .border_1()
             .border_color(pal.borda)
-            .bg(pal.bg)
+            .bg(pal.cartao)
             .flex()
             .flex_col()
             .child(
@@ -814,14 +845,14 @@ impl Render for ScriptEditorModal {
                     .text_size(px(11.0))
                     .font_weight(gpui_kit::FontWeight::SEMIBOLD)
                     .text_color(pal.mudo)
-                    .child(div().w(px(36.0)).child("#"))
-                    .child(div().w(px(76.0)).child("Tempo"))
-                    .child(div().w(px(76.0)).child("Espera"))
-                    .child(div().flex_1().child("Ação")),
+                    .child(div().w(px(48.0)).flex_shrink_0().child("#"))
+                    .child(div().w(px(76.0)).flex_shrink_0().child("Tempo"))
+                    .child(div().w(px(76.0)).flex_shrink_0().child("Espera"))
+                    .child(div().flex_1().min_w_0().child("Ação")),
             )
             .child(
                 div()
-                    .max_h(px(300.0))
+                    .max_h(table_max_h)
                     .overflow_y_scrollbar()
                     .child(table_content),
             );
@@ -841,7 +872,8 @@ impl Render for ScriptEditorModal {
 
         let mut dialog = div()
             .w(px(900.0))
-            .max_w_full()
+            .max_w(max_mw)
+            .max_h(max_mh)
             .bg(pal.cartao)
             .border_1()
             .border_color(pal.borda)
@@ -850,6 +882,7 @@ impl Render for ScriptEditorModal {
             .flex()
             .flex_col()
             .gap(px(10.0))
+            .track_focus(&self.focus_handle)
             .on_key_down(cx.listener(|this, ev: &gpui_kit::KeyDownEvent, _, cx| {
                 let ctrl = ev.keystroke.modifiers.control || ev.keystroke.modifiers.platform;
                 let k = ev.keystroke.key.as_str();
@@ -898,11 +931,13 @@ impl Render for ScriptEditorModal {
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .items_center()
                     .gap(px(10.0))
                     .child(
                         div()
                             .flex_1()
+                            .min_w_0()
                             .text_size(px(12.0))
                             .text_color(pal.mudo)
                             .child(footer_text),
@@ -931,7 +966,7 @@ impl Render for ScriptEditorModal {
                     ),
             );
 
-        modal_overlay("script-editor-modal", dialog.into_any_element()).into_any_element()
+        modal_overlay("script-editor-modal", window, dialog.into_any_element())
     }
 }
 

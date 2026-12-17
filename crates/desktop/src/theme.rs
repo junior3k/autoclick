@@ -30,6 +30,7 @@ impl TemaId {
 
 #[derive(Debug, Clone, Copy)]
 pub struct AppPalette {
+    pub is_light: bool,
     pub bg: Hsla,
     pub lateral: Hsla,
     pub topo: Hsla,
@@ -61,6 +62,7 @@ impl AppPalette {
     pub fn for_tema(tema: TemaId) -> Self {
         match tema {
             TemaId::Escuro => Self {
+                is_light: false,
                 bg: c(0x0e1218),
                 lateral: c(0x0a0d12),
                 topo: c(0x0c1017),
@@ -83,6 +85,7 @@ impl AppPalette {
                 ponto: c(0x7c869a),
             },
             TemaId::Claro => Self {
+                is_light: true,
                 bg: c(0xf1f4f9),
                 lateral: c(0xffffff),
                 topo: c(0xffffff),
@@ -156,6 +159,26 @@ pub fn apply_theme(cx: &mut App, tema: TemaId) {
     });
 }
 
+#[must_use]
+pub fn opaque_hover(color: Hsla, is_light: bool) -> Hsla {
+    let delta = if is_light { -0.05 } else { 0.06 };
+    gpui_kit::hsla(color.h, color.s, (color.l + delta).clamp(0.0, 1.0), 1.0)
+}
+
+#[must_use]
+pub fn opaque_blend(fg: Hsla, bg: Hsla, alpha: f32) -> Hsla {
+    let a = alpha.clamp(0.0, 1.0);
+    let f = gpui_kit::Rgba::from(fg);
+    let b = gpui_kit::Rgba::from(bg);
+    let mixed = gpui_kit::Rgba {
+        r: f.r * a + b.r * (1.0 - a),
+        g: f.g * a + b.g * (1.0 - a),
+        b: f.b * a + b.b * (1.0 - a),
+        a: 1.0,
+    };
+    mixed.into()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -168,5 +191,18 @@ mod tests {
         assert_ne!(dark.texto, light.texto);
         assert!(dark.bg.l < 0.2);
         assert!(light.bg.l > 0.8);
+    }
+
+    #[test]
+    fn opaque_helpers_always_return_full_alpha() {
+        for tema in [TemaId::Escuro, TemaId::Claro] {
+            let pal = AppPalette::for_tema(tema);
+            let h = opaque_hover(pal.botao, pal.is_light);
+            assert!((h.a - 1.0).abs() < 1e-6);
+            let b = opaque_blend(pal.acento, pal.cartao, 0.16);
+            assert!((b.a - 1.0).abs() < 1e-6);
+            let d = opaque_blend(pal.texto, pal.botao, 0.45);
+            assert!((d.a - 1.0).abs() < 1e-6);
+        }
     }
 }

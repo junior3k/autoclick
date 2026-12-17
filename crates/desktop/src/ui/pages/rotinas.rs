@@ -2,17 +2,21 @@
 
 use crate::state::GlobalAppModel;
 use crate::theme::AppPalette;
-use crate::ui::widgets::{BtnSize, BtnVariant, alert_banner, btn, card_box};
+use crate::ui::widgets::{
+    BtnSize, BtnVariant, btn, btn_with_icon, card_box, deferred_dropdown, icon_only_btn,
+    left_accent_stripe, page_pad_x, styled_input,
+};
 use autoclick_application::recording_service::list_game_scripts;
 use autoclick_application::routine_service::{
     RoutineOverview, get_routine_overview, save_active_routine, start_routine,
 };
 use autoclick_domain::routine::RoutineMap;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::{
     AppContext as _, Context, CursorStyle, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Subscription, Window,
-    div, px, svg,
+    div, px,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -349,12 +353,20 @@ impl Render for RotinasPage {
             self.load_all(window, cx);
         }
 
+        let vp_w = window.viewport_size().width;
+        let act_col_w = if vp_w < px(860.0) {
+            px(180.0)
+        } else {
+            px(220.0)
+        };
         let can_start = parado && self.problemas.is_empty() && !self.routine.itens.is_empty();
 
         let header = div()
             .flex()
+            .flex_wrap()
             .items_center()
             .justify_between()
+            .gap(px(12.0))
             .child(
                 div()
                     .text_size(px(22.0))
@@ -363,19 +375,14 @@ impl Render for RotinasPage {
                     .child("Rotinas"),
             )
             .child(
-                btn(
+                btn_with_icon(
                     "rot-start",
+                    "icons/play.svg",
                     "Iniciar",
                     BtnVariant::Primary,
                     BtnSize::Large,
                     !can_start,
                     pal,
-                )
-                .child(
-                    svg()
-                        .path("icons/play.svg")
-                        .size(px(14.0))
-                        .text_color(pal.sobre_acento),
                 )
                 .on_click(cx.listener(|_, _, _, cx| {
                     let model = cx.global::<GlobalAppModel>().0.clone();
@@ -396,6 +403,7 @@ impl Render for RotinasPage {
         };
         let settings_bar = div()
             .flex()
+            .flex_wrap()
             .items_center()
             .gap(px(10.0))
             .child(
@@ -404,7 +412,11 @@ impl Render for RotinasPage {
                     .text_color(pal.mudo)
                     .child("Repetir"),
             )
-            .child(div().w(px(64.0)).child(Input::new(&self.voltas_input)))
+            .child(
+                div()
+                    .w(px(64.0))
+                    .child(styled_input(&self.voltas_input, pal)),
+            )
             .child(
                 div()
                     .font_weight(gpui_kit::FontWeight::SEMIBOLD)
@@ -418,7 +430,11 @@ impl Render for RotinasPage {
                     .text_color(pal.mudo)
                     .child("Pausa entre scripts"),
             )
-            .child(div().w(px(64.0)).child(Input::new(&self.pausa_input)))
+            .child(
+                div()
+                    .w(px(64.0))
+                    .child(styled_input(&self.pausa_input, pal)),
+            )
             .child(
                 div()
                     .font_weight(gpui_kit::FontWeight::SEMIBOLD)
@@ -442,22 +458,20 @@ impl Render for RotinasPage {
                     .child("Rotina vazia. Adicione um script ou uma espera."),
             );
         } else {
-            table_card = table_card.child(
+            let mut inner_tbl = div().w_full().flex().flex_col().child(
                 div()
                     .flex()
                     .items_center()
                     .gap(px(12.0))
                     .px(px(14.0))
                     .py(px(8.0))
-                    .border_b_1()
-                    .border_color(pal.linha)
                     .text_size(px(11.0))
-                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                    .font_weight(gpui_kit::FontWeight::MEDIUM)
                     .text_color(pal.mudo)
-                    .child(div().w(px(32.0)).child("#"))
-                    .child(div().w(px(220.0)).child("Ação"))
-                    .child(div().flex_1().child("Repetição / duração"))
-                    .child(div().w(px(36.0))),
+                    .child(div().w(px(32.0)).flex_shrink_0().child("#"))
+                    .child(div().w(act_col_w).flex_shrink_0().child("Ação"))
+                    .child(div().flex_1().min_w_0().child("Repetição / duração"))
+                    .child(div().w(px(36.0)).flex_shrink_0()),
             );
 
             for (idx, item) in self.routine.itens.iter().enumerate() {
@@ -481,271 +495,174 @@ impl Render for RotinasPage {
                         cx.notify();
                     }));
                 if is_sel {
-                    tr = tr
-                        .bg(pal.acento.opacity(0.12))
-                        .border_l_2()
-                        .border_color(pal.acento);
+                    tr = tr.bg(pal.campo).child(left_accent_stripe(pal));
                 }
 
-                let (col_action, col_when) = match item {
-                    RoutineItem::Script { script, vezes } => {
-                        let drop_open = self.script_drop_row == Some(idx);
-                        let mut sel_box = div().relative().w(px(220.0)).child(
-                            div()
-                                .id(("rot-sc-btn", idx))
-                                .bg(pal.campo)
-                                .border_1()
-                                .border_color(pal.borda)
-                                .px(px(10.0))
-                                .py(px(5.0))
-                                .flex()
-                                .items_center()
-                                .justify_between()
-                                .text_size(px(12.5))
-                                .text_color(pal.texto)
-                                .cursor(CursorStyle::PointingHand)
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    cx.stop_propagation();
-                                    if parado {
-                                        this.selected = Some(idx);
-                                        this.script_drop_row =
-                                            if drop_open { None } else { Some(idx) };
-                                        this.dur_row = None;
-                                        this.menu_row = None;
-                                        cx.notify();
-                                    }
-                                }))
-                                .child(script.clone())
-                                .child(div().text_size(px(10.0)).text_color(pal.mudo).child("▾")),
-                        );
-                        if drop_open {
-                            let mut menu = div()
-                                .occlude()
-                                .absolute()
-                                .top(px(30.0))
-                                .left_0()
-                                .w(px(220.0))
-                                .bg(pal.cartao)
-                                .border_1()
-                                .border_color(pal.borda)
-                                .flex()
-                                .flex_col();
-                            for (si, sn) in self.scripts.iter().enumerate() {
-                                let sn_c = sn.clone();
-                                menu = menu.child(
-                                    div()
-                                        .id(("rot-sc-opt", idx * 100 + si))
-                                        .px(px(10.0))
-                                        .py(px(6.0))
-                                        .text_size(px(12.5))
-                                        .text_color(pal.texto)
-                                        .cursor(CursorStyle::PointingHand)
-                                        .hover(|s| s.bg(pal.botao))
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            cx.stop_propagation();
-                                            this.script_drop_row = None;
-                                            if let Some(RoutineItem::Script {
-                                                script: sc, ..
-                                            }) = this.routine.itens.get_mut(idx)
-                                            {
-                                                *sc = sn_c.clone();
-                                            }
-                                            this.persist(cx);
-                                        }))
-                                        .child(sn.clone()),
-                                );
-                            }
-                            sel_box = sel_box.child(menu);
-                        }
-
-                        let v = *vezes;
-                        let when_box = div()
-                            .flex_1()
-                            .flex()
-                            .items_center()
-                            .gap(px(6.0))
-                            .child(
-                                btn(
-                                    ("rot-v-dec", idx),
-                                    "-",
-                                    BtnVariant::Default,
-                                    BtnSize::Small,
-                                    !parado || v <= 1,
-                                    pal,
-                                )
-                                .on_click(cx.listener(
-                                    move |this, _, _, cx| {
-                                        cx.stop_propagation();
-                                        if let Some(RoutineItem::Script { vezes: vz, .. }) =
-                                            this.routine.itens.get_mut(idx)
-                                        {
-                                            *vz = (*vz - 1).max(1);
-                                        }
-                                        this.persist(cx);
-                                    },
-                                )),
-                            )
-                            .child(
+                let (col_action, col_when) =
+                    match item {
+                        RoutineItem::Script { script, vezes } => {
+                            let drop_open = self.script_drop_row == Some(idx);
+                            let mut sel_box = div().relative().w(act_col_w).flex_shrink_0().child(
                                 div()
-                                    .min_w(px(28.0))
-                                    .text_center()
+                                    .id(("rot-sc-btn", idx))
+                                    .bg(pal.campo)
+                                    .border_1()
+                                    .border_color(pal.borda)
+                                    .px(px(10.0))
+                                    .py(px(5.0))
+                                    .flex()
+                                    .items_center()
+                                    .justify_between()
+                                    .gap(px(6.0))
+                                    .text_size(px(12.5))
                                     .text_color(pal.texto)
-                                    .child(format!("{v}×")),
-                            )
-                            .child(
-                                btn(
-                                    ("rot-v-inc", idx),
-                                    "+",
-                                    BtnVariant::Default,
-                                    BtnSize::Small,
-                                    !parado,
-                                    pal,
-                                )
-                                .on_click(cx.listener(
-                                    move |this, _, _, cx| {
+                                    .cursor(CursorStyle::PointingHand)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
                                         cx.stop_propagation();
-                                        if let Some(RoutineItem::Script { vezes: vz, .. }) =
-                                            this.routine.itens.get_mut(idx)
-                                        {
-                                            *vz += 1;
+                                        if parado {
+                                            this.selected = Some(idx);
+                                            this.script_drop_row =
+                                                if drop_open { None } else { Some(idx) };
+                                            this.dur_row = None;
+                                            this.menu_row = None;
+                                            cx.notify();
                                         }
-                                        this.persist(cx);
-                                    },
-                                )),
-                            )
-                            .into_any_element();
-
-                        (sel_box.into_any_element(), when_box)
-                    }
-                    RoutineItem::Wait { segundos, durante } => {
-                        let act = div()
-                            .w(px(220.0))
-                            .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                            .text_color(pal.texto)
-                            .child("espera")
-                            .into_any_element();
-
-                        let dur_open = self.dur_row == Some(idx);
-                        let mut dur_box = div().relative().child(
-                            btn(
-                                ("rot-dur-btn", idx),
-                                format!("{} ▾", resumo_durante(durante)),
-                                BtnVariant::Default,
-                                BtnSize::Small,
-                                !parado,
-                                pal,
-                            )
-                            .on_click(cx.listener(
-                                move |this, _, _, cx| {
-                                    cx.stop_propagation();
-                                    this.selected = Some(idx);
-                                    this.dur_row = if dur_open { None } else { Some(idx) };
-                                    this.menu_row = None;
-                                    this.script_drop_row = None;
-                                    cx.notify();
-                                },
-                            )),
-                        );
-                        if dur_open {
-                            let mut pop = div()
-                                .occlude()
-                                .absolute()
-                                .top(px(30.0))
-                                .left_0()
-                                .min_w(px(180.0))
-                                .bg(pal.cartao)
-                                .border_1()
-                                .border_color(pal.borda)
-                                .p(px(6.0))
-                                .flex()
-                                .flex_col()
-                                .gap(px(4.0));
-                            if self.scripts.is_empty() {
-                                pop = pop.child(
-                                    div()
-                                        .p(px(6.0))
-                                        .text_size(px(12.0))
-                                        .text_color(pal.mudo)
-                                        .child("Nenhum script ainda."),
-                                );
-                            } else {
-                                for (si, sn) in self.scripts.iter().enumerate() {
-                                    let checked = durante.contains(sn);
-                                    let sn_c = sn.clone();
-                                    pop = pop.child(
+                                    }))
+                                    .child(
                                         div()
-                                            .id(("rot-dur-opt", idx * 100 + si))
-                                            .flex()
-                                            .items_center()
-                                            .gap(px(8.0))
-                                            .px(px(8.0))
-                                            .py(px(4.0))
-                                            .text_size(px(12.0))
+                                            .flex_1()
+                                            .min_w_0()
+                                            .overflow_hidden()
+                                            .whitespace_nowrap()
+                                            .child(script.clone()),
+                                    )
+                                    .child(
+                                        div()
+                                            .flex_shrink_0()
+                                            .text_size(px(10.0))
+                                            .text_color(pal.mudo)
+                                            .child("▾"),
+                                    ),
+                            );
+                            if drop_open {
+                                let mut menu = div()
+                                    .w(act_col_w)
+                                    .max_h(px(240.0))
+                                    .overflow_y_scrollbar()
+                                    .bg(pal.cartao)
+                                    .border_1()
+                                    .border_color(pal.borda)
+                                    .flex()
+                                    .flex_col();
+                                for (si, sn) in self.scripts.iter().enumerate() {
+                                    let sn_c = sn.clone();
+                                    menu = menu.child(
+                                        div()
+                                            .id(("rot-sc-opt", idx * 100 + si))
+                                            .px(px(10.0))
+                                            .py(px(6.0))
+                                            .text_size(px(12.5))
                                             .text_color(pal.texto)
                                             .cursor(CursorStyle::PointingHand)
-                                            .hover(|s| s.bg(pal.botao))
+                                            .hover(move |s| s.bg(pal.botao))
                                             .on_click(cx.listener(move |this, _, _, cx| {
                                                 cx.stop_propagation();
-                                                if let Some(RoutineItem::Wait {
-                                                    durante: d, ..
+                                                this.script_drop_row = None;
+                                                if let Some(RoutineItem::Script {
+                                                    script: sc,
+                                                    ..
                                                 }) = this.routine.itens.get_mut(idx)
                                                 {
-                                                    if let Some(p) =
-                                                        d.iter().position(|x| x == &sn_c)
-                                                    {
-                                                        d.remove(p);
-                                                    } else {
-                                                        d.push(sn_c.clone());
-                                                    }
+                                                    *sc = sn_c.clone();
                                                 }
                                                 this.persist(cx);
                                             }))
-                                            .child(if checked { "☑" } else { "☐" })
                                             .child(sn.clone()),
                                     );
                                 }
+                                sel_box =
+                                    sel_box.child(
+                                        div().absolute().top_full().left_0().mt(px(4.0)).child(
+                                            deferred_dropdown(false, menu.into_any_element()),
+                                        ),
+                                    );
                             }
-                            dur_box = dur_box.child(pop);
-                        }
 
-                        let sec_val = *segundos;
-                        let when_box = div()
-                            .flex_1()
-                            .flex()
-                            .items_center()
-                            .gap(px(6.0))
-                            .child(
-                                btn(
-                                    ("rot-s-dec", idx),
-                                    "-10s",
-                                    BtnVariant::Default,
-                                    BtnSize::Small,
-                                    !parado || sec_val <= 10.0,
-                                    pal,
+                            let v = *vezes;
+                            let when_box = div()
+                                .flex_1()
+                                .min_w_0()
+                                .flex()
+                                .flex_wrap()
+                                .items_center()
+                                .gap(px(6.0))
+                                .child(
+                                    btn(
+                                        ("rot-v-dec", idx),
+                                        "-",
+                                        BtnVariant::Default,
+                                        BtnSize::Small,
+                                        !parado || v <= 1,
+                                        pal,
+                                    )
+                                    .on_click(cx.listener(
+                                        move |this, _, _, cx| {
+                                            cx.stop_propagation();
+                                            if let Some(RoutineItem::Script { vezes: vz, .. }) =
+                                                this.routine.itens.get_mut(idx)
+                                            {
+                                                *vz = (*vz - 1).max(1);
+                                            }
+                                            this.persist(cx);
+                                        },
+                                    )),
                                 )
-                                .on_click(cx.listener(
-                                    move |this, _, _, cx| {
-                                        cx.stop_propagation();
-                                        if let Some(RoutineItem::Wait { segundos: s, .. }) =
-                                            this.routine.itens.get_mut(idx)
-                                        {
-                                            *s = (*s - 10.0).max(1.0);
-                                        }
-                                        this.persist(cx);
-                                    },
-                                )),
-                            )
-                            .child(
-                                div()
-                                    .min_w(px(46.0))
-                                    .text_center()
-                                    .text_color(pal.texto)
-                                    .child(format!("{} s", sec_val.round() as i64)),
-                            )
-                            .child(
+                                .child(
+                                    div()
+                                        .min_w(px(28.0))
+                                        .text_center()
+                                        .text_color(pal.texto)
+                                        .child(format!("{v}×")),
+                                )
+                                .child(
+                                    btn(
+                                        ("rot-v-inc", idx),
+                                        "+",
+                                        BtnVariant::Default,
+                                        BtnSize::Small,
+                                        !parado,
+                                        pal,
+                                    )
+                                    .on_click(cx.listener(
+                                        move |this, _, _, cx| {
+                                            cx.stop_propagation();
+                                            if let Some(RoutineItem::Script { vezes: vz, .. }) =
+                                                this.routine.itens.get_mut(idx)
+                                            {
+                                                *vz += 1;
+                                            }
+                                            this.persist(cx);
+                                        },
+                                    )),
+                                )
+                                .into_any_element();
+
+                            (sel_box.into_any_element(), when_box)
+                        }
+                        RoutineItem::Wait { segundos, durante } => {
+                            let act = div()
+                                .w(act_col_w)
+                                .flex_shrink_0()
+                                .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                                .text_color(pal.texto)
+                                .child("espera")
+                                .into_any_element();
+
+                            let dur_open = self.dur_row == Some(idx);
+                            let mut dur_box = div().relative().child(
                                 btn(
-                                    ("rot-s-inc", idx),
-                                    "+10s",
+                                    ("rot-dur-btn", idx),
+                                    format!("{} ▾", resumo_durante(durante)),
                                     BtnVariant::Default,
                                     BtnSize::Small,
                                     !parado,
@@ -754,112 +671,238 @@ impl Render for RotinasPage {
                                 .on_click(cx.listener(
                                     move |this, _, _, cx| {
                                         cx.stop_propagation();
-                                        if let Some(RoutineItem::Wait { segundos: s, .. }) =
-                                            this.routine.itens.get_mut(idx)
-                                        {
-                                            *s += 10.0;
-                                        }
-                                        this.persist(cx);
+                                        this.selected = Some(idx);
+                                        this.dur_row = if dur_open { None } else { Some(idx) };
+                                        this.menu_row = None;
+                                        this.script_drop_row = None;
+                                        cx.notify();
                                     },
                                 )),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(12.0))
-                                    .text_color(pal.mudo)
-                                    .ml(px(6.0))
-                                    .child("durante:"),
-                            )
-                            .child(dur_box)
-                            .into_any_element();
+                            );
+                            if dur_open {
+                                let mut pop = div()
+                                    .min_w(px(180.0))
+                                    .max_h(px(240.0))
+                                    .overflow_y_scrollbar()
+                                    .bg(pal.cartao)
+                                    .border_1()
+                                    .border_color(pal.borda)
+                                    .p(px(6.0))
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(4.0));
+                                if self.scripts.is_empty() {
+                                    pop = pop.child(
+                                        div()
+                                            .p(px(6.0))
+                                            .text_size(px(12.0))
+                                            .text_color(pal.mudo)
+                                            .child("Nenhum script ainda."),
+                                    );
+                                } else {
+                                    for (si, sn) in self.scripts.iter().enumerate() {
+                                        let checked = durante.contains(sn);
+                                        let sn_c = sn.clone();
+                                        pop = pop.child(
+                                            div()
+                                                .id(("rot-dur-opt", idx * 100 + si))
+                                                .flex()
+                                                .items_center()
+                                                .gap(px(8.0))
+                                                .px(px(8.0))
+                                                .py(px(4.0))
+                                                .text_size(px(12.0))
+                                                .text_color(pal.texto)
+                                                .cursor(CursorStyle::PointingHand)
+                                                .hover(move |s| s.bg(pal.botao))
+                                                .on_click(cx.listener(move |this, _, _, cx| {
+                                                    cx.stop_propagation();
+                                                    if let Some(RoutineItem::Wait {
+                                                        durante: d,
+                                                        ..
+                                                    }) = this.routine.itens.get_mut(idx)
+                                                    {
+                                                        if let Some(p) =
+                                                            d.iter().position(|x| x == &sn_c)
+                                                        {
+                                                            d.remove(p);
+                                                        } else {
+                                                            d.push(sn_c.clone());
+                                                        }
+                                                    }
+                                                    this.persist(cx);
+                                                }))
+                                                .child(if checked { "☑" } else { "☐" })
+                                                .child(sn.clone()),
+                                        );
+                                    }
+                                }
+                                dur_box =
+                                    dur_box.child(
+                                        div().absolute().top_full().left_0().mt(px(4.0)).child(
+                                            deferred_dropdown(false, pop.into_any_element()),
+                                        ),
+                                    );
+                            }
 
-                        (act, when_box)
-                    }
-                    RoutineItem::WaitButton {
-                        botao,
-                        timeout,
-                        ate,
-                    } => {
-                        let act = div()
-                            .w(px(220.0))
-                            .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                            .text_color(pal.texto)
-                            .child(format!("espera o botão [{botao}]"))
-                            .into_any_element();
-                        let when_box = div()
-                            .flex_1()
-                            .text_size(px(12.0))
-                            .text_color(pal.mudo)
-                            .child(format!(
-                                "até {} s · {}",
-                                timeout.round() as i64,
-                                if ate == "sumir" { "sumir" } else { "aparecer" }
-                            ))
-                            .into_any_element();
-                        (act, when_box)
-                    }
-                };
+                            let sec_val = *segundos;
+                            let when_box = div()
+                                .flex_1()
+                                .min_w_0()
+                                .flex()
+                                .flex_wrap()
+                                .items_center()
+                                .gap(px(6.0))
+                                .child(
+                                    btn(
+                                        ("rot-s-dec", idx),
+                                        "-10s",
+                                        BtnVariant::Default,
+                                        BtnSize::Small,
+                                        !parado || sec_val <= 10.0,
+                                        pal,
+                                    )
+                                    .on_click(cx.listener(
+                                        move |this, _, _, cx| {
+                                            cx.stop_propagation();
+                                            if let Some(RoutineItem::Wait { segundos: s, .. }) =
+                                                this.routine.itens.get_mut(idx)
+                                            {
+                                                *s = (*s - 10.0).max(1.0);
+                                            }
+                                            this.persist(cx);
+                                        },
+                                    )),
+                                )
+                                .child(
+                                    div()
+                                        .min_w(px(46.0))
+                                        .text_center()
+                                        .text_color(pal.texto)
+                                        .child(format!("{} s", sec_val.round() as i64)),
+                                )
+                                .child(
+                                    btn(
+                                        ("rot-s-inc", idx),
+                                        "+10s",
+                                        BtnVariant::Default,
+                                        BtnSize::Small,
+                                        !parado,
+                                        pal,
+                                    )
+                                    .on_click(cx.listener(
+                                        move |this, _, _, cx| {
+                                            cx.stop_propagation();
+                                            if let Some(RoutineItem::Wait { segundos: s, .. }) =
+                                                this.routine.itens.get_mut(idx)
+                                            {
+                                                *s += 10.0;
+                                            }
+                                            this.persist(cx);
+                                        },
+                                    )),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(px(12.0))
+                                        .text_color(pal.mudo)
+                                        .ml(px(6.0))
+                                        .child("durante:"),
+                                )
+                                .child(dur_box)
+                                .into_any_element();
+
+                            (act, when_box)
+                        }
+                        RoutineItem::WaitButton {
+                            botao,
+                            timeout,
+                            ate,
+                        } => {
+                            let act = div()
+                                .w(act_col_w)
+                                .flex_shrink_0()
+                                .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                                .text_color(pal.texto)
+                                .child(format!("espera o botão [{botao}]"))
+                                .into_any_element();
+                            let when_box = div()
+                                .flex_1()
+                                .min_w_0()
+                                .text_size(px(12.0))
+                                .text_color(pal.mudo)
+                                .child(format!(
+                                    "até {} s · {}",
+                                    timeout.round() as i64,
+                                    if ate == "sumir" { "sumir" } else { "aparecer" }
+                                ))
+                                .into_any_element();
+                            (act, when_box)
+                        }
+                    };
 
                 let menu_open = self.menu_row == Some(idx);
-                let mut more_cell = div().relative().w(px(36.0)).flex().justify_end().child(
-                    btn(
-                        ("rot-more", idx),
-                        "",
-                        BtnVariant::Subtle,
-                        BtnSize::Small,
-                        !parado,
-                        pal,
-                    )
+                let mut more_cell = div()
+                    .relative()
+                    .w(px(36.0))
+                    .flex_shrink_0()
+                    .flex()
+                    .justify_end()
                     .child(
-                        svg()
-                            .path("icons/more.svg")
-                            .size(px(14.0))
-                            .text_color(pal.texto),
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        cx.stop_propagation();
-                        this.selected = Some(idx);
-                        this.menu_row = if menu_open { None } else { Some(idx) };
-                        this.dur_row = None;
-                        this.script_drop_row = None;
-                        cx.notify();
-                    })),
-                );
+                        icon_only_btn(
+                            ("rot-more", idx),
+                            "icons/more.svg",
+                            BtnVariant::Subtle,
+                            BtnSize::Normal,
+                            !parado,
+                            pal,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.selected = Some(idx);
+                            this.menu_row = if menu_open { None } else { Some(idx) };
+                            this.dur_row = None;
+                            this.script_drop_row = None;
+                            cx.notify();
+                        })),
+                    );
                 if menu_open {
+                    let menu = div()
+                        .w(px(140.0))
+                        .bg(pal.cartao)
+                        .border_1()
+                        .border_color(pal.borda)
+                        .child(
+                            div()
+                                .id(("rot-rm", idx))
+                                .px(px(12.0))
+                                .py(px(8.0))
+                                .text_size(px(12.5))
+                                .text_color(pal.perigo_texto)
+                                .cursor(CursorStyle::PointingHand)
+                                .hover(move |s| s.bg(pal.botao))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    cx.stop_propagation();
+                                    this.menu_row = None;
+                                    if idx < this.routine.itens.len() {
+                                        this.routine.itens.remove(idx);
+                                        this.selected = if this.routine.itens.is_empty() {
+                                            None
+                                        } else {
+                                            Some(idx.min(this.routine.itens.len() - 1))
+                                        };
+                                        this.persist(cx);
+                                    }
+                                }))
+                                .child("Remover item"),
+                        );
                     more_cell = more_cell.child(
                         div()
-                            .occlude()
                             .absolute()
-                            .top(px(30.0))
+                            .top_full()
                             .right_0()
-                            .w(px(140.0))
-                            .bg(pal.cartao)
-                            .border_1()
-                            .border_color(pal.borda)
-                            .child(
-                                div()
-                                    .id(("rot-rm", idx))
-                                    .px(px(12.0))
-                                    .py(px(8.0))
-                                    .text_size(px(12.5))
-                                    .text_color(pal.perigo_texto)
-                                    .cursor(CursorStyle::PointingHand)
-                                    .hover(|s| s.bg(pal.perigo_fundo))
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        cx.stop_propagation();
-                                        this.menu_row = None;
-                                        if idx < this.routine.itens.len() {
-                                            this.routine.itens.remove(idx);
-                                            this.selected = if this.routine.itens.is_empty() {
-                                                None
-                                            } else {
-                                                Some(idx.min(this.routine.itens.len() - 1))
-                                            };
-                                            this.persist(cx);
-                                        }
-                                    }))
-                                    .child("Remover item"),
-                            ),
+                            .mt(px(4.0))
+                            .child(deferred_dropdown(true, menu.into_any_element())),
                     );
                 }
 
@@ -867,6 +910,7 @@ impl Render for RotinasPage {
                     .child(
                         div()
                             .w(px(32.0))
+                            .flex_shrink_0()
                             .text_size(px(12.0))
                             .text_color(pal.mudo)
                             .child(format!("{}", idx + 1)),
@@ -874,8 +918,9 @@ impl Render for RotinasPage {
                     .child(col_action)
                     .child(col_when)
                     .child(more_cell);
-                table_card = table_card.child(tr);
+                inner_tbl = inner_tbl.child(tr);
             }
+            table_card = table_card.child(div().w_full().overflow_x_scrollbar().child(inner_tbl));
         }
 
         let sel_idx = self.selected;
@@ -884,8 +929,9 @@ impl Render for RotinasPage {
 
         let toolbar = div()
             .flex()
+            .flex_wrap()
             .items_center()
-            .gap(px(8.0))
+            .gap(px(12.0))
             .child(
                 btn(
                     "rot-add-sc",
@@ -957,7 +1003,12 @@ impl Render for RotinasPage {
                     .child("Nada a mostrar ainda."),
             );
         } else {
-            let mut list = div().flex().flex_col().gap(px(4.0));
+            let mut list = div()
+                .max_h(px(260.0))
+                .overflow_y_scrollbar()
+                .flex()
+                .flex_col()
+                .gap(px(4.0));
             for (t, desc) in prev_lines {
                 list = list.child(
                     div()
@@ -966,19 +1017,23 @@ impl Render for RotinasPage {
                         .text_size(px(12.5))
                         .child(
                             div()
+                                .flex_shrink_0()
                                 .font_family("Consolas")
                                 .text_color(pal.mudo)
                                 .child(fmt_mm_ss(t)),
                         )
-                        .child(div().text_color(pal.suave).child(desc)),
+                        .child(div().flex_1().min_w_0().text_color(pal.suave).child(desc)),
                 );
             }
             if let Some(res) = prev_resumo {
                 list = list.child(
                     div()
-                        .mt(px(4.0))
+                        .mt(px(6.0))
+                        .pt(px(8.0))
+                        .border_t_1()
+                        .border_color(pal.linha)
                         .text_size(px(12.0))
-                        .text_color(pal.acento)
+                        .text_color(pal.mudo)
                         .child(res),
                 );
             }
@@ -986,7 +1041,9 @@ impl Render for RotinasPage {
         }
 
         let mut page = div()
-            .px(px(32.0))
+            .w_full()
+            .min_w_0()
+            .px(page_pad_x(vp_w))
             .py(px(28.0))
             .flex()
             .flex_col()
@@ -1012,7 +1069,12 @@ impl Render for RotinasPage {
             .child(previa_card);
 
         for p in &self.problemas {
-            page = page.child(alert_banner(format!("⚠ {p}"), false, pal));
+            page = page.child(
+                div()
+                    .text_size(px(12.5))
+                    .text_color(pal.aviso)
+                    .child(format!("⚠ {p}")),
+            );
         }
         page
     }

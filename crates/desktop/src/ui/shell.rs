@@ -1,19 +1,19 @@
 //! Main application shell: 210px sidebar, top bar, active page viewport, and collapsible console.
 
 use crate::state::{AppModel, CoordPos, TabId, format_countdown};
-use crate::theme::AppPalette;
+use crate::theme::{AppPalette, opaque_blend};
 use crate::ui::modals::confirm_prompt::ConfirmPromptModal;
 use crate::ui::modals::novidades::NovidadesModal;
 use crate::ui::pages::{
     ajuda::AjudaPage, automatico::AutomaticoPage, botoes::BotoesPage, config::ConfigPage,
     gravar::GravarPage, historico::HistoricoPage, jogos::JogosPage, rotinas::RotinasPage,
 };
-use crate::ui::widgets::{BtnSize, BtnVariant, btn};
+use crate::ui::widgets::{BtnSize, BtnVariant, btn, deferred_dropdown, left_accent_stripe};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, AppContext as _, ClipboardItem, Context, CursorStyle, Entity,
-    InteractiveElement as _, IntoElement, ParentElement as _, Render,
+    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Render,
     StatefulInteractiveElement as _, Styled as _, Window, div, px, svg,
 };
 
@@ -88,6 +88,7 @@ impl AppShell {
         }
 
         box_div
+            .flex_shrink_0()
             .child(div().text_color(pal.mudo).child("Mouse"))
             .child(
                 div()
@@ -127,11 +128,17 @@ impl AppShell {
         &mut self,
         active_tab: TabId,
         version: &str,
+        vp_w: Pixels,
         pal: AppPalette,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
+        let side_w = if vp_w < px(840.0) {
+            px(176.0)
+        } else {
+            px(210.0)
+        };
         let mut nav = div()
-            .w(px(210.0))
+            .w(side_w)
             .flex_shrink_0()
             .h_full()
             .bg(pal.lateral)
@@ -203,6 +210,7 @@ impl AppShell {
     ) -> impl IntoElement {
         let mut item = div()
             .id(("nav-tab", tab as usize))
+            .relative()
             .flex()
             .items_center()
             .gap(px(12.0))
@@ -210,7 +218,7 @@ impl AppShell {
             .py(px(11.0))
             .text_size(px(14.0))
             .cursor(CursorStyle::PointingHand)
-            .hover(|s| s.bg(pal.cartao))
+            .hover(move |s| s.bg(pal.cartao))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.game_menu_open = false;
                 this.model.update(cx, |m, cx| {
@@ -223,8 +231,7 @@ impl AppShell {
             item = item
                 .bg(pal.cartao)
                 .text_color(pal.texto)
-                .border_l_3()
-                .border_color(pal.acento);
+                .child(left_accent_stripe(pal));
         } else {
             item = item.text_color(pal.suave);
         }
@@ -252,7 +259,8 @@ impl AppShell {
 }
 
 impl Render for AppShell {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let vp_w = window.viewport_size().width;
         let (
             pal,
             active_tab,
@@ -325,8 +333,11 @@ impl Render for AppShell {
                 .gap(px(10.0))
                 .text_size(px(13.0))
                 .font_weight(gpui_kit::FontWeight::MEDIUM)
-                .text_color(pal.texto)
-                .when(run_status.running, |d| d.opacity(0.45))
+                .text_color(if run_status.running {
+                    opaque_blend(pal.texto, pal.campo, 0.45)
+                } else {
+                    pal.texto
+                })
                 .when(!run_status.running, |d| {
                     d.cursor(CursorStyle::PointingHand)
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -340,10 +351,6 @@ impl Render for AppShell {
 
         if self.game_menu_open && !run_status.running {
             let mut menu = div()
-                .occlude()
-                .absolute()
-                .top(px(36.0))
-                .left_0()
                 .min_w(px(210.0))
                 .max_h(px(280.0))
                 .overflow_y_scrollbar()
@@ -364,7 +371,7 @@ impl Render for AppShell {
                         .text_size(px(13.0))
                         .text_color(if is_cur { pal.acento } else { pal.texto })
                         .cursor(CursorStyle::PointingHand)
-                        .hover(|s| s.bg(pal.botao))
+                        .hover(move |s| s.bg(pal.botao))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.game_menu_open = false;
                             let slug = slug.clone();
@@ -378,11 +385,19 @@ impl Render for AppShell {
                         .child(format!("Jogo: {nome}")),
                 );
             }
-            game_selector = game_selector.child(menu);
+            game_selector = game_selector.child(
+                div()
+                    .absolute()
+                    .top_full()
+                    .left_0()
+                    .mt(px(4.0))
+                    .child(deferred_dropdown(false, menu.into_any_element())),
+            );
         }
 
         let mut header = div()
             .flex()
+            .flex_wrap()
             .items_center()
             .gap(px(14.0))
             .px(px(28.0))
@@ -397,6 +412,7 @@ impl Render for AppShell {
                     .items_center()
                     .gap(px(8.0))
                     .text_color(pal.suave)
+                    .whitespace_nowrap()
                     .child(div().size(px(9.0)).rounded_full().bg(dot_color))
                     .child(estado_texto),
             );
@@ -477,15 +493,19 @@ impl Render for AppShell {
                 .flex()
                 .items_center()
                 .gap(px(6.0))
+                .min_w_0()
                 .overflow_hidden()
                 .child(
                     div()
+                        .flex_shrink_0()
                         .font_weight(gpui_kit::FontWeight::MEDIUM)
                         .text_color(pal.ok)
                         .child(format!("[{}]", entry.hora)),
                 )
                 .child(
                     div()
+                        .flex_1()
+                        .min_w_0()
                         .text_color(pal.suave)
                         .overflow_hidden()
                         .whitespace_nowrap()
@@ -514,19 +534,29 @@ impl Render for AppShell {
                     cx.notify();
                 });
             }))
-            .child(div().flex_1().overflow_hidden().child(console_summary));
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .child(console_summary),
+            );
 
         if coord_pos == CoordPos::Rodape {
             console_bar = console_bar.child(Self::render_coord_widget(mouse_coord, true, pal));
         }
 
-        console_bar = console_bar.child(div().text_size(px(12.0)).text_color(pal.mudo).child(
-            if console_open {
-                "Mensagens ▾"
-            } else {
-                "Mensagens ▴"
-            },
-        ));
+        console_bar = console_bar.child(
+            div()
+                .flex_shrink_0()
+                .text_size(px(12.0))
+                .text_color(pal.mudo)
+                .child(if console_open {
+                    "Mensagens ▾"
+                } else {
+                    "Mensagens ▴"
+                }),
+        );
 
         let mut console_section = div()
             .w_full()
@@ -620,6 +650,8 @@ impl Render for AppShell {
                 div()
                     .flex_1()
                     .min_h_0()
+                    .min_w_0()
+                    .w_full()
                     .overflow_y_scrollbar()
                     .child(self.active_page(active_tab)),
             )
@@ -640,7 +672,7 @@ impl Render for AppShell {
                     }
                 }),
             )
-            .child(self.render_sidebar(active_tab, &version, pal, cx))
+            .child(self.render_sidebar(active_tab, &version, vp_w, pal, cx))
             .child(main_col)
             .child(self.confirm_prompt.clone())
             .child(self.novidades.clone())

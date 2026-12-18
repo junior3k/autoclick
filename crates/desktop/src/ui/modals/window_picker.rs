@@ -250,7 +250,6 @@ impl Render for WindowPickerModal {
             .child(
                 div()
                     .flex()
-                    .flex_wrap()
                     .justify_end()
                     .gap(px(10.0))
                     .child(

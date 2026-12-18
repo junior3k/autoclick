@@ -4,7 +4,7 @@ use crate::state::GlobalAppModel;
 use crate::theme::AppPalette;
 use crate::ui::widgets::{
     BtnSize, BtnVariant, btn, btn_with_icon, card_box, deferred_dropdown, icon_only_btn,
-    left_accent_stripe, page_pad_x, styled_input,
+    left_accent_stripe, styled_input,
 };
 use autoclick_application::recording_service::list_game_scripts;
 use autoclick_application::routine_service::{
@@ -353,17 +353,11 @@ impl Render for RotinasPage {
             self.load_all(window, cx);
         }
 
-        let vp_w = window.viewport_size().width;
-        let act_col_w = if vp_w < px(860.0) {
-            px(180.0)
-        } else {
-            px(220.0)
-        };
+        let act_col_w = px(220.0);
         let can_start = parado && self.problemas.is_empty() && !self.routine.itens.is_empty();
 
         let header = div()
             .flex()
-            .flex_wrap()
             .items_center()
             .justify_between()
             .gap(px(12.0))
@@ -403,7 +397,6 @@ impl Render for RotinasPage {
         };
         let settings_bar = div()
             .flex()
-            .flex_wrap()
             .items_center()
             .gap(px(10.0))
             .child(
@@ -929,7 +922,6 @@ impl Render for RotinasPage {
 
         let toolbar = div()
             .flex()
-            .flex_wrap()
             .items_center()
             .gap(px(12.0))
             .child(
@@ -1043,7 +1035,7 @@ impl Render for RotinasPage {
         let mut page = div()
             .w_full()
             .min_w_0()
-            .px(page_pad_x(vp_w))
+            .px(px(32.0))
             .py(px(28.0))
             .flex()
             .flex_col()
@@ -1071,6 +1063,8 @@ impl Render for RotinasPage {
         for p in &self.problemas {
             page = page.child(
                 div()
+                    .w_full()
+                    .min_w_0()
                     .text_size(px(12.5))
                     .text_color(pal.aviso)
                     .child(format!("⚠ {p}")),

@@ -13,7 +13,7 @@ use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, AppContext as _, ClipboardItem, Context, CursorStyle, Entity,
-    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Render,
+    InteractiveElement as _, IntoElement, ParentElement as _, Render,
     StatefulInteractiveElement as _, Styled as _, Window, div, px, svg,
 };
 
@@ -128,17 +128,11 @@ impl AppShell {
         &mut self,
         active_tab: TabId,
         version: &str,
-        vp_w: Pixels,
         pal: AppPalette,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let side_w = if vp_w < px(840.0) {
-            px(176.0)
-        } else {
-            px(210.0)
-        };
         let mut nav = div()
-            .w(side_w)
+            .w(px(210.0))
             .flex_shrink_0()
             .h_full()
             .bg(pal.lateral)
@@ -259,8 +253,7 @@ impl AppShell {
 }
 
 impl Render for AppShell {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let vp_w = window.viewport_size().width;
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (
             pal,
             active_tab,
@@ -397,7 +390,6 @@ impl Render for AppShell {
 
         let mut header = div()
             .flex()
-            .flex_wrap()
             .items_center()
             .gap(px(14.0))
             .px(px(28.0))
@@ -672,7 +664,7 @@ impl Render for AppShell {
                     }
                 }),
             )
-            .child(self.render_sidebar(active_tab, &version, vp_w, pal, cx))
+            .child(self.render_sidebar(active_tab, &version, pal, cx))
             .child(main_col)
             .child(self.confirm_prompt.clone())
             .child(self.novidades.clone())

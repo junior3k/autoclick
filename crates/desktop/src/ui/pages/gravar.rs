@@ -6,7 +6,7 @@ use crate::theme::AppPalette;
 use crate::ui::modals::script_editor::ScriptEditorModal;
 use crate::ui::widgets::{
     BtnSize, BtnVariant, btn, btn_with_icon, deferred_dropdown, icon_only_btn, left_accent_stripe,
-    page_pad_x, segmented_buttons, styled_input,
+    segmented_buttons, styled_input,
 };
 use autoclick_application::playback_service::{PlaybackStartArgs, start_playback};
 use autoclick_application::recording_service::{
@@ -318,8 +318,7 @@ impl GravarPage {
 }
 
 impl Render for GravarPage {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let vp_w = window.viewport_size().width;
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let model = cx.global::<GlobalAppModel>().0.clone();
         let (
             pal,
@@ -378,7 +377,6 @@ impl Render for GravarPage {
 
         let rec_card = div()
             .flex()
-            .flex_wrap()
             .items_center()
             .gap(px(18.0))
             .bg(pal.cartao)
@@ -459,12 +457,7 @@ impl Render for GravarPage {
             },
         );
 
-        let mut loop_controls = div()
-            .flex()
-            .flex_wrap()
-            .flex_shrink_0()
-            .items_center()
-            .child(loop_seg);
+        let mut loop_controls = div().flex().flex_shrink_0().items_center().child(loop_seg);
         if loop_mode == LoopMode::N {
             loop_controls = loop_controls.child(
                 div()
@@ -479,7 +472,6 @@ impl Render for GravarPage {
 
         let play_card = div()
             .flex()
-            .flex_wrap()
             .items_center()
             .gap(px(18.0))
             .bg(pal.cartao)
@@ -563,7 +555,6 @@ impl Render for GravarPage {
                     .id(("script-row", idx))
                     .relative()
                     .flex()
-                    .flex_wrap()
                     .items_center()
                     .gap(px(12.0))
                     .bg(pal.cartao)
@@ -846,7 +837,7 @@ impl Render for GravarPage {
             let mut el = div()
                 .id(id)
                 .flex_1()
-                .min_w(px(180.0))
+                .min_w_0()
                 .bg(pal.cartao)
                 .border_1()
                 .border_dashed()
@@ -866,20 +857,17 @@ impl Render for GravarPage {
 
         let bottom_actions = div()
             .flex()
-            .flex_wrap()
-            .gap(px(10.0))
+            .gap(px(12.0))
             .mt(px(4.0))
             .child(
-                dashed_action("gravar-create", "+ Criar script").on_click(cx.listener(
-                    |this, _, _, cx| {
-                        if !cx.global::<GlobalAppModel>().0.read(cx).run_status.running {
-                            this.create_script_prompt(cx);
-                        }
-                    },
-                )),
+                dashed_action("gravar-create", "Criar").on_click(cx.listener(|this, _, _, cx| {
+                    if !cx.global::<GlobalAppModel>().0.read(cx).run_status.running {
+                        this.create_script_prompt(cx);
+                    }
+                })),
             )
             .child(
-                dashed_action("gravar-import", "Importar gravação…").on_click(cx.listener(
+                dashed_action("gravar-import", "Importar").on_click(cx.listener(
                     |this, _, _, cx| {
                         if !cx.global::<GlobalAppModel>().0.read(cx).run_status.running {
                             this.import_script(cx);
@@ -904,7 +892,7 @@ impl Render for GravarPage {
                 div()
                     .w_full()
                     .min_w_0()
-                    .px(page_pad_x(vp_w))
+                    .px(px(32.0))
                     .py(px(28.0))
                     .flex()
                     .flex_col()

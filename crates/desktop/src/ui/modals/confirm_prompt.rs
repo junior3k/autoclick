@@ -141,7 +141,6 @@ impl Render for ConfirmPromptModal {
                 .child(
                     div()
                         .flex()
-                        .flex_wrap()
                         .justify_end()
                         .gap(px(10.0))
                         .mt(px(4.0))
@@ -210,7 +209,6 @@ impl Render for ConfirmPromptModal {
                 .child(
                     div()
                         .flex()
-                        .flex_wrap()
                         .justify_end()
                         .gap(px(10.0))
                         .mt(px(4.0))

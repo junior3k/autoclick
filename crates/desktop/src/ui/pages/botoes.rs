@@ -4,9 +4,8 @@ use crate::dialogs::open_buttons_folder;
 use crate::state::GlobalAppModel;
 use crate::theme::AppPalette;
 use crate::ui::widgets::{
-    BtnSize, BtnVariant, alert_banner, btn, card_box, deferred_dropdown, form_row, is_form_stacked,
-    modal_overlay, page_pad_x, section_heading, segmented_buttons, styled_input, thumbnail_box,
-    toggle_switch,
+    BtnSize, BtnVariant, alert_banner, btn, card_box, deferred_dropdown, form_row, modal_overlay,
+    section_heading, segmented_buttons, styled_input, thumbnail_box, toggle_switch,
 };
 use autoclick_application::button_service::{
     ButtonsOverview, delete_button_rule, get_button_fields, get_buttons_overview,
@@ -464,8 +463,6 @@ impl BotoesPage {
 impl Render for BotoesPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let vp = window.viewport_size();
-        let vp_w = vp.width;
-        let stack_form = is_form_stacked(vp_w);
         let model = cx.global::<GlobalAppModel>().0.clone();
         let (pal, parado, game_seq) = {
             let m = model.read(cx);
@@ -642,7 +639,6 @@ impl Render for BotoesPage {
             .child(
                 div()
                     .flex()
-                    .flex_wrap()
                     .items_center()
                     .gap(px(8.0))
                     .child(
@@ -674,11 +670,11 @@ impl Render for BotoesPage {
         let mut content = div()
             .w_full()
             .min_w_0()
-            .px(page_pad_x(vp_w))
+            .px(px(32.0))
             .py(px(28.0))
             .flex()
             .flex_col()
-            .gap(px(14.0))
+            .gap(px(16.0))
             .child(header);
 
         if self.editing_name.is_none() {
@@ -812,6 +808,8 @@ impl Render for BotoesPage {
             );
 
             let mut editor_col = div()
+                .w_full()
+                .min_w_0()
                 .flex()
                 .flex_col()
                 .gap(px(14.0))
@@ -862,8 +860,7 @@ impl Render for BotoesPage {
                         .child(form_row(
                             "Ação",
                             Some(acao_cur.desc()),
-                            seg_acao.into_any_element(),
-                            stack_form,
+                            seg_acao.flex_wrap().into_any_element(),
                             pal,
                         )),
                 )
@@ -873,8 +870,7 @@ impl Render for BotoesPage {
                         .child(form_row(
                             "Clicar sozinho",
                             Some("“sim” = clica assim que aparece, até durante a reprodução."),
-                            seg_auto.into_any_element(),
-                            stack_form,
+                            seg_auto.flex_wrap().into_any_element(),
                             pal,
                         ))
                         .child(form_row(
@@ -884,7 +880,6 @@ impl Render for BotoesPage {
                                 .w(px(90.0))
                                 .child(styled_input(&self.vezes_in, pal))
                                 .into_any_element(),
-                            stack_form,
                             pal,
                         ))
                         .child(form_row(
@@ -901,7 +896,6 @@ impl Render for BotoesPage {
                                 )
                                 .child(div().text_color(pal.mudo).child("s"))
                                 .into_any_element(),
-                            stack_form,
                             pal,
                         ))
                         .child(form_row(
@@ -916,21 +910,18 @@ impl Render for BotoesPage {
                                 .child(div().text_color(pal.mudo).child("×"))
                                 .child(div().w(px(80.0)).child(styled_input(&self.off_y_in, pal)))
                                 .into_any_element(),
-                            stack_form,
                             pal,
                         ))
                         .child(form_row(
                             "Reinicia o ciclo",
                             Some("Ex.: o botão “Jogar novamente”."),
                             sw_reiniciar.into_any_element(),
-                            stack_form,
                             pal,
                         ))
                         .child(form_row(
                             "Escolher UM entre vários",
                             None,
-                            seg_escolha.into_any_element(),
-                            stack_form,
+                            seg_escolha.flex_wrap().into_any_element(),
                             pal,
                         ))
                         .child(form_row(
@@ -940,7 +931,6 @@ impl Render for BotoesPage {
                                 .w(px(180.0))
                                 .child(styled_input(&self.grupo_in, pal))
                                 .into_any_element(),
-                            stack_form,
                             pal,
                         )),
                 );
@@ -969,8 +959,7 @@ impl Render for BotoesPage {
                     .child(form_row(
                         "Tipo de destino",
                         None,
-                        seg_dest.into_any_element(),
-                        stack_form,
+                        seg_dest.flex_wrap().into_any_element(),
                         pal,
                     ));
 
@@ -988,7 +977,6 @@ impl Render for BotoesPage {
                                 .child(div().text_color(pal.mudo).child(","))
                                 .child(div().w(px(90.0)).child(styled_input(&self.dest_y_in, pal)))
                                 .into_any_element(),
-                            stack_form,
                             pal,
                         ));
                     }
@@ -1016,7 +1004,6 @@ impl Render for BotoesPage {
                                 .child(div().text_color(pal.mudo).child(","))
                                 .child(div().w(px(76.0)).child(styled_input(&self.dest_dy_in, pal)))
                                 .into_any_element(),
-                            stack_form,
                             pal,
                         ));
                     }
@@ -1039,7 +1026,6 @@ impl Render for BotoesPage {
                                         .child("(0 a 1: 0.5 = meio)"),
                                 )
                                 .into_any_element(),
-                            stack_form,
                             pal,
                         ));
                     }
@@ -1051,7 +1037,6 @@ impl Render for BotoesPage {
                         .w(px(90.0))
                         .child(styled_input(&self.queda_in, pal))
                         .into_any_element(),
-                    stack_form,
                     pal,
                 ));
                 editor_col = editor_col.child(drag_card);
@@ -1081,8 +1066,7 @@ impl Render for BotoesPage {
                     .child(form_row(
                         "Ação ao ver",
                         None,
-                        seg_av.into_any_element(),
-                        stack_form,
+                        seg_av.flex_wrap().into_any_element(),
                         pal,
                     ));
                 if ao_ver_cur == AoVerOpt::Reconectar {
@@ -1094,7 +1078,6 @@ impl Render for BotoesPage {
                             .max_w(px(300.0))
                             .child(styled_input(&self.reconectar_in, pal))
                             .into_any_element(),
-                        stack_form,
                         pal,
                     ));
                 }
@@ -1112,7 +1095,6 @@ impl Render for BotoesPage {
                             .max_w(px(320.0))
                             .child(styled_input(&self.requer_in, pal))
                             .into_any_element(),
-                        stack_form,
                         pal,
                     ))
                     .child(form_row(
@@ -1123,7 +1105,6 @@ impl Render for BotoesPage {
                             .max_w(px(320.0))
                             .child(styled_input(&self.ignorar_in, pal))
                             .into_any_element(),
-                        stack_form,
                         pal,
                     ))
                     .child(form_row(
@@ -1133,7 +1114,6 @@ impl Render for BotoesPage {
                             .w(px(180.0))
                             .child(styled_input(&self.etapa_in, pal))
                             .into_any_element(),
-                        stack_form,
                         pal,
                     )),
             );
@@ -1147,7 +1127,6 @@ impl Render for BotoesPage {
             editor_col = editor_col.child(
                 div()
                     .flex()
-                    .flex_wrap()
                     .items_center()
                     .gap(px(10.0))
                     .pb(px(20.0))
@@ -1208,7 +1187,7 @@ impl Render for BotoesPage {
                             })),
                     )
                     .child(
-                        btn("bot-ed-cancel", "Cancelar", BtnVariant::SubtleBg, BtnSize::Normal, false, pal)
+                        btn("bot-ed-cancel", "Cancelar", BtnVariant::Subtle, BtnSize::Normal, false, pal)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.editing_name = None;
                                 cx.notify();
@@ -1219,13 +1198,15 @@ impl Render for BotoesPage {
         } else if self.overview.botoes.is_empty() {
             content = content.child(
                 div()
+                    .w_full()
+                    .min_w_0()
                     .text_size(px(13.0))
                     .text_color(pal.mudo)
                     .child("Nenhum botão ainda. Clique em “Recortar novo botão” para criar o primeiro a partir da tela do jogo (ou coloque PNGs em “Abrir pasta das imagens”, no menu Mais)."),
             );
         } else {
             let slug = self.overview.jogo.clone();
-            let mut list = div().flex().flex_col().gap(px(10.0));
+            let mut list = div().w_full().min_w_0().flex().flex_col().gap(px(10.0));
             for (idx, b) in self.overview.botoes.iter().enumerate() {
                 let thumb = if b.tem_imagem {
                     model.update(cx, |m, _| m.button_thumb(&slug, &b.nome))
@@ -1239,8 +1220,9 @@ impl Render for BotoesPage {
                 }
                 list = list.child(
                     div()
+                        .w_full()
+                        .min_w_0()
                         .flex()
-                        .flex_wrap()
                         .items_center()
                         .gap(px(14.0))
                         .bg(pal.cartao)
@@ -1429,7 +1411,6 @@ impl Render for BotoesPage {
                         .child(
                             div()
                                 .flex()
-                                .flex_wrap()
                                 .justify_end()
                                 .gap(px(10.0))
                                 .child(
@@ -1531,7 +1512,6 @@ impl Render for BotoesPage {
                         .child(
                             div()
                                 .flex()
-                                .flex_wrap()
                                 .justify_end()
                                 .gap(px(10.0))
                                 .child(
@@ -1644,7 +1624,6 @@ impl Render for BotoesPage {
                     d.child(
                         div()
                             .flex()
-                            .flex_wrap()
                             .justify_end()
                             .gap(px(10.0))
                             .child(

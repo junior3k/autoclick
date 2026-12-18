@@ -2,7 +2,7 @@
 
 use crate::state::GlobalAppModel;
 use crate::theme::AppPalette;
-use crate::ui::widgets::{left_accent_stripe, page_pad_x};
+use crate::ui::widgets::left_accent_stripe;
 use gpui_kit::{
     Context, CursorStyle, InteractiveElement as _, IntoElement, ParentElement as _, Render,
     StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -64,24 +64,20 @@ impl AjudaPage {
 }
 
 impl Render for AjudaPage {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let vp_w = window.viewport_size().width;
-        let narrow = vp_w < px(840.0);
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let model = cx.global::<GlobalAppModel>().0.clone();
         let pal = AppPalette::for_tema(model.read(cx).tema());
 
         let (title, body) = TOPICOS.get(self.active_idx).copied().unwrap_or(TOPICOS[0]);
 
-        let mut nav = if narrow {
-            div().w_full()
-        } else {
-            div().w(px(230.0)).flex_shrink_0()
-        }
-        .flex()
-        .flex_col()
-        .bg(pal.cartao)
-        .border_1()
-        .border_color(pal.borda);
+        let mut nav = div()
+            .w(px(230.0))
+            .flex_shrink_0()
+            .flex()
+            .flex_col()
+            .bg(pal.cartao)
+            .border_1()
+            .border_color(pal.borda);
 
         for (i, (t, _)) in TOPICOS.iter().enumerate() {
             let active = i == self.active_idx;
@@ -109,27 +105,25 @@ impl Render for AjudaPage {
             nav = nav.child(item);
         }
 
-        let mut reader = if narrow {
-            div().w_full().min_w_0()
-        } else {
-            div().flex_1().min_w_0()
-        }
-        .min_h(px(200.0))
-        .bg(pal.cartao)
-        .border_1()
-        .border_color(pal.borda)
-        .px(px(22.0))
-        .py(px(18.0))
-        .flex()
-        .flex_col()
-        .gap(px(12.0))
-        .child(
-            div()
-                .text_size(px(15.0))
-                .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                .text_color(pal.acento)
-                .child(title),
-        );
+        let mut reader = div()
+            .flex_1()
+            .min_w_0()
+            .min_h(px(200.0))
+            .bg(pal.cartao)
+            .border_1()
+            .border_color(pal.borda)
+            .px(px(22.0))
+            .py(px(18.0))
+            .flex()
+            .flex_col()
+            .gap(px(12.0))
+            .child(
+                div()
+                    .text_size(px(15.0))
+                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                    .text_color(pal.acento)
+                    .child(title),
+            );
 
         for para in body.split("\n\n") {
             reader = reader.child(
@@ -141,20 +135,19 @@ impl Render for AjudaPage {
             );
         }
 
-        let body_grid = if narrow {
-            div().flex().flex_col().gap(px(14.0))
-        } else {
-            div().flex().items_start().gap(px(14.0))
-        }
-        .w_full()
-        .min_w_0()
-        .child(nav)
-        .child(reader);
+        let body_grid = div()
+            .flex()
+            .items_start()
+            .gap(px(14.0))
+            .w_full()
+            .min_w_0()
+            .child(nav)
+            .child(reader);
 
         div()
             .w_full()
             .min_w_0()
-            .px(page_pad_x(vp_w))
+            .px(px(32.0))
             .py(px(28.0))
             .flex()
             .flex_col()

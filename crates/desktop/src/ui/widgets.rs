@@ -17,10 +17,8 @@ pub enum BtnVariant {
     Primary,
     Record,
     Danger,
-    /// Flat subtle button on card surface (`--cartao`), hover `--botao`, no border.
+    /// Flat subtle button (`.btn.leve { background: transparent }`).
     Subtle,
-    /// Flat subtle button on page surface (`--bg`), hover `--botao`, no border.
-    SubtleBg,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,26 +30,12 @@ pub enum BtnSize {
 
 #[must_use]
 pub fn is_auto_narrow(vp_width: Pixels) -> bool {
-    vp_width < px(1100.0)
-}
-
-#[must_use]
-pub fn is_form_stacked(vp_width: Pixels) -> bool {
-    vp_width < px(860.0)
+    vp_width <= px(1100.0)
 }
 
 #[must_use]
 pub fn is_kpi_compact(vp_width: Pixels) -> bool {
-    vp_width < px(1030.0)
-}
-
-#[must_use]
-pub fn page_pad_x(vp_width: Pixels) -> Pixels {
-    if vp_width < px(840.0) {
-        px(20.0)
-    } else {
-        px(32.0)
-    }
+    vp_width <= px(820.0)
 }
 
 fn btn_colors(
@@ -60,39 +44,46 @@ fn btn_colors(
     pal: AppPalette,
 ) -> (gpui_kit::Hsla, gpui_kit::Hsla, gpui_kit::Hsla) {
     let (base_bg, base_fg, surface, hover_bg) = match variant {
-        BtnVariant::Default => (
-            pal.botao,
-            pal.texto,
-            pal.cartao,
-            opaque_hover(pal.botao, pal.is_light),
-        ),
+        BtnVariant::Default => (pal.botao, pal.texto, pal.cartao, opaque_hover(pal.botao)),
         BtnVariant::Primary => (
             pal.acento,
             pal.sobre_acento,
             pal.cartao,
-            opaque_hover(pal.acento, pal.is_light),
+            opaque_hover(pal.acento),
         ),
         BtnVariant::Record => (
             pal.gravar,
             pal.sobre_gravar,
             pal.cartao,
-            opaque_hover(pal.gravar, pal.is_light),
+            opaque_hover(pal.gravar),
         ),
         BtnVariant::Danger => (
             pal.perigo_fundo,
             pal.perigo_texto,
             pal.cartao,
-            opaque_hover(pal.perigo_fundo, pal.is_light),
+            opaque_hover(pal.perigo_fundo),
         ),
-        BtnVariant::Subtle => (pal.cartao, pal.texto, pal.cartao, pal.botao),
-        BtnVariant::SubtleBg => (pal.bg, pal.texto, pal.bg, pal.botao),
+        BtnVariant::Subtle => (
+            gpui_kit::transparent_black(),
+            pal.texto,
+            pal.cartao,
+            gpui_kit::transparent_black(),
+        ),
     };
     if disabled {
-        (
-            opaque_blend(base_bg, surface, 0.45),
-            opaque_blend(base_fg, surface, 0.45),
-            base_bg,
-        )
+        if matches!(variant, BtnVariant::Subtle) {
+            (
+                gpui_kit::transparent_black(),
+                opaque_blend(base_fg, surface, 0.45),
+                gpui_kit::transparent_black(),
+            )
+        } else {
+            (
+                opaque_blend(base_bg, surface, 0.45),
+                opaque_blend(base_fg, surface, 0.45),
+                base_bg,
+            )
+        }
     } else {
         (base_bg, base_fg, hover_bg)
     }
@@ -236,18 +227,26 @@ pub fn card_box(pal: AppPalette) -> Div {
 }
 
 pub fn section_heading(title: impl Into<SharedString>, sub: Option<&str>, pal: AppPalette) -> Div {
-    let mut d = div().flex().flex_col().gap(px(4.0)).child(
-        div()
-            .text_size(px(14.0))
-            .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-            .text_color(pal.texto)
-            .child(title.into()),
-    );
+    let mut d = div()
+        .w_full()
+        .min_w_0()
+        .flex()
+        .flex_col()
+        .gap(px(4.0))
+        .child(
+            div()
+                .text_size(px(14.0))
+                .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                .text_color(pal.texto)
+                .child(title.into()),
+        );
     if let Some(s) = sub
         && !s.is_empty()
     {
         d = d.child(
             div()
+                .w_full()
+                .min_w_0()
                 .text_size(px(12.0))
                 .text_color(pal.mudo)
                 .child(s.to_string()),
@@ -260,13 +259,11 @@ pub fn form_row(
     label: impl Into<SharedString>,
     help: Option<&str>,
     control: AnyElement,
-    stacked: bool,
     pal: AppPalette,
 ) -> Div {
     let mut right = div()
         .flex()
         .flex_col()
-        .items_start()
         .gap(px(4.0))
         .flex_1()
         .min_w_0()
@@ -276,47 +273,31 @@ pub fn form_row(
     {
         right = right.child(
             div()
+                .w_full()
+                .min_w_0()
                 .text_size(px(11.5))
                 .text_color(pal.mudo)
                 .child(h.to_string()),
         );
     }
 
-    if stacked {
-        div()
-            .w_full()
-            .min_w_0()
-            .flex()
-            .flex_col()
-            .gap(px(6.0))
-            .mt(px(12.0))
-            .child(
-                div()
-                    .w_full()
-                    .text_size(px(13.0))
-                    .text_color(pal.mudo)
-                    .child(label.into()),
-            )
-            .child(right)
-    } else {
-        div()
-            .w_full()
-            .min_w_0()
-            .flex()
-            .items_start()
-            .gap(px(16.0))
-            .mt(px(14.0))
-            .child(
-                div()
-                    .w(px(190.0))
-                    .flex_shrink_0()
-                    .pt(px(6.0))
-                    .text_size(px(13.0))
-                    .text_color(pal.mudo)
-                    .child(label.into()),
-            )
-            .child(right)
-    }
+    div()
+        .w_full()
+        .min_w_0()
+        .flex()
+        .items_start()
+        .gap(px(16.0))
+        .mt(px(14.0))
+        .child(
+            div()
+                .w(px(190.0))
+                .flex_shrink_0()
+                .pt(px(6.0))
+                .text_size(px(13.0))
+                .text_color(pal.mudo)
+                .child(label.into()),
+        )
+        .child(right)
 }
 
 pub fn segmented_buttons<T: Clone + PartialEq + 'static>(
@@ -329,7 +310,6 @@ pub fn segmented_buttons<T: Clone + PartialEq + 'static>(
 ) -> Div {
     let mut row = div()
         .flex()
-        .flex_wrap()
         .items_center()
         .self_start()
         .border_1()
@@ -372,7 +352,7 @@ pub fn segmented_buttons<T: Clone + PartialEq + 'static>(
         if disabled {
             item = item.cursor(CursorStyle::Arrow);
         } else {
-            let hover_bg = opaque_hover(bg, pal.is_light);
+            let hover_bg = opaque_hover(bg);
             item = item
                 .cursor(CursorStyle::PointingHand)
                 .hover(move |s| s.bg(hover_bg))
@@ -497,9 +477,6 @@ pub fn alert_banner(msg: impl Into<SharedString>, is_error: bool, pal: AppPalett
     div()
         .w_full()
         .min_w_0()
-        .flex()
-        .items_center()
-        .gap(px(8.0))
         .px(px(12.0))
         .py(px(9.0))
         .bg(bg)
@@ -507,7 +484,7 @@ pub fn alert_banner(msg: impl Into<SharedString>, is_error: bool, pal: AppPalett
         .border_color(border_c)
         .text_size(px(12.0))
         .text_color(fg)
-        .child(msg.into())
+        .child(div().w_full().min_w_0().child(msg.into()))
 }
 
 pub fn left_accent_stripe(pal: AppPalette) -> Div {
@@ -572,17 +549,11 @@ mod tests {
     #[test]
     fn responsive_breakpoints_match_css_thresholds() {
         assert!(is_auto_narrow(px(960.0)));
-        assert!(is_auto_narrow(px(1099.0)));
-        assert!(!is_auto_narrow(px(1100.0)));
+        assert!(is_auto_narrow(px(1100.0)));
+        assert!(!is_auto_narrow(px(1101.0)));
 
-        assert!(is_form_stacked(px(859.0)));
-        assert!(!is_form_stacked(px(860.0)));
-        assert!(!is_form_stacked(px(960.0)));
-
-        assert!(is_kpi_compact(px(960.0)));
-        assert!(!is_kpi_compact(px(1030.0)));
-
-        assert_eq!(page_pad_x(px(800.0)), px(20.0));
-        assert_eq!(page_pad_x(px(960.0)), px(32.0));
+        assert!(is_kpi_compact(px(820.0)));
+        assert!(!is_kpi_compact(px(821.0)));
+        assert!(!is_kpi_compact(px(960.0)));
     }
 }

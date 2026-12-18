@@ -3,9 +3,7 @@
 use crate::dialogs::{ensure_utf8_bom, save_csv_dialog_sync};
 use crate::state::GlobalAppModel;
 use crate::theme::AppPalette;
-use crate::ui::widgets::{
-    BtnSize, BtnVariant, btn, card_box, is_kpi_compact, page_pad_x, section_heading,
-};
+use crate::ui::widgets::{BtnSize, BtnVariant, btn, card_box, is_kpi_compact, section_heading};
 use autoclick_application::history_service::{clear_all, export_csv, get_history};
 use autoclick_domain::history::HistoryAggregate;
 use gpui_kit::component::scroll::ScrollableElement as _;
@@ -235,7 +233,7 @@ impl Render for HistoricoPage {
         let mut page = div()
             .w_full()
             .min_w_0()
-            .px(page_pad_x(vp_w))
+            .px(px(32.0))
             .py(px(28.0))
             .flex()
             .flex_col()
@@ -512,7 +510,7 @@ impl Render for HistoricoPage {
                 btn(
                     "hist-clear",
                     "Limpar histórico",
-                    BtnVariant::SubtleBg,
+                    BtnVariant::Subtle,
                     BtnSize::Normal,
                     false,
                     pal,

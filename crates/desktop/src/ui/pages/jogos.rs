@@ -4,8 +4,8 @@ use crate::dialogs::{ensure_utf8_bom, save_csv_dialog_sync};
 use crate::state::{GlobalAppModel, LayoutMode};
 use crate::theme::AppPalette;
 use crate::ui::widgets::{
-    BtnSize, BtnVariant, btn, card_box, form_row, is_form_stacked, left_accent_stripe, page_pad_x,
-    section_heading, styled_input, toggle_switch,
+    BtnSize, BtnVariant, btn, card_box, form_row, left_accent_stripe, section_heading,
+    styled_input, toggle_switch,
 };
 use autoclick_application::game_service::{
     create_game, delete_game, detect_roblox_game, export_game_statistics_csv, get_game_statistics,
@@ -173,8 +173,6 @@ impl Render for JogosPage {
             self.refresh_all(window, cx);
         }
 
-        let vp_w = window.viewport_size().width;
-        let stack_form = is_form_stacked(vp_w);
         let selected_game = games
             .iter()
             .find(|g| g.slug == self.selected_slug)
@@ -192,7 +190,6 @@ impl Render for JogosPage {
 
         let top = div()
             .flex()
-            .flex_wrap()
             .items_center()
             .justify_between()
             .gap(px(12.0))
@@ -211,7 +208,7 @@ impl Render for JogosPage {
                     } else {
                         "Layout simples"
                     },
-                    BtnVariant::SubtleBg,
+                    BtnVariant::Subtle,
                     BtnSize::Normal,
                     false,
                     pal,
@@ -491,7 +488,6 @@ impl Render for JogosPage {
                         .max_w(px(360.0))
                         .child(styled_input(&self.assinatura_in, pal).disabled(is_geral))
                         .into_any_element(),
-                    stack_form,
                     pal,
                 ))
                 .child(
@@ -581,7 +577,6 @@ impl Render for JogosPage {
                             .max_w(px(360.0))
                             .child(styled_input(&self.ids_in, pal).disabled(is_geral))
                             .into_any_element(),
-                        stack_form,
                         pal,
                     ))
                     .child(
@@ -875,6 +870,6 @@ impl Render for JogosPage {
         }
 
         let _ = BTreeMap::<String, String>::new();
-        page.w_full().min_w_0().px(page_pad_x(vp_w))
+        page.w_full().min_w_0()
     }
 }

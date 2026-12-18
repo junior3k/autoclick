@@ -30,7 +30,6 @@ impl TemaId {
 
 #[derive(Debug, Clone, Copy)]
 pub struct AppPalette {
-    pub is_light: bool,
     pub bg: Hsla,
     pub lateral: Hsla,
     pub topo: Hsla,
@@ -62,7 +61,6 @@ impl AppPalette {
     pub fn for_tema(tema: TemaId) -> Self {
         match tema {
             TemaId::Escuro => Self {
-                is_light: false,
                 bg: c(0x0e1218),
                 lateral: c(0x0a0d12),
                 topo: c(0x0c1017),
@@ -85,7 +83,6 @@ impl AppPalette {
                 ponto: c(0x7c869a),
             },
             TemaId::Claro => Self {
-                is_light: true,
                 bg: c(0xf1f4f9),
                 lateral: c(0xffffff),
                 topo: c(0xffffff),
@@ -160,9 +157,15 @@ pub fn apply_theme(cx: &mut App, tema: TemaId) {
 }
 
 #[must_use]
-pub fn opaque_hover(color: Hsla, is_light: bool) -> Hsla {
-    let delta = if is_light { -0.05 } else { 0.06 };
-    gpui_kit::hsla(color.h, color.s, (color.l + delta).clamp(0.0, 1.0), 1.0)
+pub fn opaque_hover(color: Hsla) -> Hsla {
+    let c = gpui_kit::Rgba::from(color);
+    gpui_kit::Rgba {
+        r: (c.r * 1.12).min(1.0),
+        g: (c.g * 1.12).min(1.0),
+        b: (c.b * 1.12).min(1.0),
+        a: 1.0,
+    }
+    .into()
 }
 
 #[must_use]
@@ -197,7 +200,7 @@ mod tests {
     fn opaque_helpers_always_return_full_alpha() {
         for tema in [TemaId::Escuro, TemaId::Claro] {
             let pal = AppPalette::for_tema(tema);
-            let h = opaque_hover(pal.botao, pal.is_light);
+            let h = opaque_hover(pal.botao);
             assert!((h.a - 1.0).abs() < 1e-6);
             let b = opaque_blend(pal.acento, pal.cartao, 0.16);
             assert!((b.a - 1.0).abs() < 1e-6);

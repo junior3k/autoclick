@@ -159,8 +159,8 @@ fn open_main_window(cx: &mut App, model_entity: gpui_kit::Entity<AppModel>) {
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         window_min_size: Some(Size {
-            width: px(760.0),
-            height: px(520.0),
+            width: px(960.0),
+            height: px(640.0),
         }),
         is_resizable: true,
         titlebar: Some(TitlebarOptions {

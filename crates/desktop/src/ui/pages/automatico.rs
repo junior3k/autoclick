@@ -4,8 +4,8 @@ use crate::dialogs::test_auto_alert;
 use crate::state::{GlobalAppModel, LayoutMode};
 use crate::theme::AppPalette;
 use crate::ui::widgets::{
-    BtnSize, BtnVariant, alert_banner, btn, card_box, form_row, is_auto_narrow, is_form_stacked,
-    page_pad_x, section_heading, segmented_buttons, styled_input, toggle_switch,
+    BtnSize, BtnVariant, alert_banner, btn, card_box, form_row, is_auto_narrow, section_heading,
+    segmented_buttons, styled_input, toggle_switch,
 };
 use autoclick_application::auto_service::{AutoStartArgs, start_auto};
 use autoclick_application::tools_service::{capture_reference_screen, test_vision_on_reference};
@@ -448,14 +448,12 @@ impl Render for AutomaticoPage {
 
         let vp_w = window.viewport_size().width;
         let narrow = is_auto_narrow(vp_w);
-        let stack_form = is_form_stacked(vp_w);
 
         let modo = AutoMode::from_str(&modo_str);
         let ao_travar = AoTravar::from_str(&ao_travar_str);
 
         let top = div()
             .flex()
-            .flex_wrap()
             .items_center()
             .justify_between()
             .gap(px(12.0))
@@ -474,7 +472,7 @@ impl Render for AutomaticoPage {
                     } else {
                         "Layout simples"
                     },
-                    BtnVariant::SubtleBg,
+                    BtnVariant::Subtle,
                     BtnSize::Normal,
                     false,
                     pal,
@@ -532,16 +530,31 @@ impl Render for AutomaticoPage {
                 }))
                 .child(
                     div()
+                        .text_size(px(13.0))
                         .font_weight(gpui_kit::FontWeight::SEMIBOLD)
                         .text_color(pal.texto)
                         .child(*titulo),
                 )
-                .child(div().text_size(px(12.0)).text_color(pal.mudo).child(*desc));
+                .child(
+                    div()
+                        .w_full()
+                        .min_w_0()
+                        .text_size(px(11.5))
+                        .line_height(gpui_kit::relative(1.35))
+                        .text_color(pal.mudo)
+                        .child(*desc),
+                );
             card = if narrow { card.w_full() } else { card.flex_1() };
             card = if active {
-                card.border_2().border_color(pal.acento).p(px(11.0))
+                card.border_2()
+                    .border_color(pal.acento)
+                    .px(px(13.0))
+                    .py(px(11.0))
             } else {
-                card.border_1().border_color(pal.borda).p(px(12.0))
+                card.border_1()
+                    .border_color(pal.borda)
+                    .px(px(14.0))
+                    .py(px(12.0))
             };
             modes_row = modes_row.child(card);
         }
@@ -564,7 +577,6 @@ impl Render for AutomaticoPage {
                     .max_w(px(360.0))
                     .child(styled_input(&self.palavras_in, pal))
                     .into_any_element(),
-                stack_form,
                 pal,
             ));
         }
@@ -583,7 +595,6 @@ impl Render for AutomaticoPage {
                     )
                     .child(div().text_color(pal.mudo).child("s"))
                     .into_any_element(),
-                stack_form,
                 pal,
             ))
             .child(form_row(
@@ -600,7 +611,6 @@ impl Render for AutomaticoPage {
                     )
                     .child(div().text_color(pal.mudo).child("s"))
                     .into_any_element(),
-                stack_form,
                 pal,
             ));
 
@@ -658,7 +668,6 @@ impl Render for AutomaticoPage {
                         )
                         .child(div().text_color(pal.mudo).child("s"))
                         .into_any_element(),
-                    stack_form,
                     pal,
                 ))
                 .child(form_row(
@@ -675,7 +684,6 @@ impl Render for AutomaticoPage {
                         )
                         .child(div().text_color(pal.mudo).child("s"))
                         .into_any_element(),
-                    stack_form,
                     pal,
                 ))
                 .child(form_row(
@@ -692,14 +700,12 @@ impl Render for AutomaticoPage {
                         )
                         .child(div().text_color(pal.mudo).child("s"))
                         .into_any_element(),
-                    stack_form,
                     pal,
                 ))
                 .child(form_row(
                     "Ao travar",
                     None,
                     seg_travar.into_any_element(),
-                    stack_form,
                     pal,
                 ))
                 .child(form_row(
@@ -710,7 +716,6 @@ impl Render for AutomaticoPage {
                         .max_w(px(360.0))
                         .child(styled_input(&self.log_in, pal))
                         .into_any_element(),
-                    stack_form,
                     pal,
                 ))
                 .child(form_row(
@@ -721,14 +726,12 @@ impl Render for AutomaticoPage {
                         .max_w(px(360.0))
                         .child(styled_input(&self.relatorio_in, pal))
                         .into_any_element(),
-                    stack_form,
                     pal,
                 ))
                 .child(form_row(
                     "Avisar pelo Windows",
                     None,
                     sw_notif.into_any_element(),
-                    stack_form,
                     pal,
                 ))
                 .child(form_row(
@@ -739,7 +742,6 @@ impl Render for AutomaticoPage {
                         .max_w(px(360.0))
                         .child(styled_input(&self.webhook_in, pal))
                         .into_any_element(),
-                    stack_form,
                     pal,
                 ))
                 .child(form_row(
@@ -769,7 +771,6 @@ impl Render for AutomaticoPage {
                                 .child(self.alert_msg.clone()),
                         )
                         .into_any_element(),
-                    stack_form,
                     pal,
                 ));
             left_col = left_col.child(card_seg);
@@ -810,7 +811,6 @@ impl Render for AutomaticoPage {
                         .w(px(90.0))
                         .child(styled_input(&self.confianca_in, pal))
                         .into_any_element(),
-                    stack_form,
                     pal,
                 ));
             }
@@ -823,7 +823,6 @@ impl Render for AutomaticoPage {
                         .max_w(px(360.0))
                         .child(styled_input(&self.janela_in, pal))
                         .into_any_element(),
-                    stack_form,
                     pal,
                 ))
                 .child(form_row(
@@ -833,7 +832,6 @@ impl Render for AutomaticoPage {
                         .w(px(90.0))
                         .child(styled_input(&self.max_cliques_in, pal))
                         .into_any_element(),
-                    stack_form,
                     pal,
                 ));
             if layout == LayoutMode::Completo {
@@ -844,7 +842,6 @@ impl Render for AutomaticoPage {
                         .w(px(90.0))
                         .child(styled_input(&self.variacao_in, pal))
                         .into_any_element(),
-                    stack_form,
                     pal,
                 ));
                 if modo == AutoMode::Imagem {
@@ -855,7 +852,6 @@ impl Render for AutomaticoPage {
                             .w(px(90.0))
                             .child(styled_input(&self.escala_in, pal))
                             .into_any_element(),
-                        stack_form,
                         pal,
                     ));
                 }
@@ -869,7 +865,6 @@ impl Render for AutomaticoPage {
                         .child(div().w(px(90.0)).child(styled_input(&self.duracao_in, pal)))
                         .child(div().text_color(pal.mudo).child("s"))
                         .into_any_element(),
-                    stack_form,
                     pal,
                 ));
             }
@@ -959,7 +954,6 @@ impl Render for AutomaticoPage {
 
         let action_bar = div()
             .flex()
-            .flex_wrap()
             .items_center()
             .justify_end()
             .gap(px(10.0))
@@ -1001,11 +995,11 @@ impl Render for AutomaticoPage {
         let mut page = div()
             .w_full()
             .min_w_0()
-            .px(page_pad_x(vp_w))
+            .px(px(32.0))
             .py(px(28.0))
             .flex()
             .flex_col()
-            .gap(px(14.0))
+            .gap(px(16.0))
             .child(top)
             .child(
                 div()

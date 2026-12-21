@@ -14,23 +14,32 @@ pub const MOD_CTRL: i64 = 1 << 16;
 pub const MOD_ALT: i64 = 1 << 17;
 pub const MOD_SHIFT: i64 = 1 << 18;
 
+/// Cached slice of keys monitored during recording: letters, digits, arrows, F1–F24 (excluding default hotkeys), modifiers, etc.
+#[must_use]
+pub fn vks_teclado_slice() -> &'static [i64] {
+    static VKS: std::sync::LazyLock<Vec<i64>> = std::sync::LazyLock::new(|| {
+        let mut v: Vec<i64> = vec![0x08, 0x09, 0x0D, 0x13, 0x14, 0x1B];
+        v.extend(0x20..0x29);
+        v.extend([0x2C, 0x2D, 0x2E]);
+        v.extend(0x30..0x3A);
+        v.extend(0x41..0x5B);
+        v.extend([0x5B, 0x5C]);
+        v.extend(0x60..0x88);
+        v.extend([0x90, 0x91]);
+        v.extend(0xA0..0xA6);
+        v.extend(0xBA..0xC1);
+        v.extend(0xDB..0xE0);
+        v.push(0xE2);
+        v.retain(|x| ![VK_F9, VK_F8, VK_F10, VK_REPRODUZIR].contains(x));
+        v
+    });
+    VKS.as_slice()
+}
+
 /// Keys monitored during recording: letters, digits, arrows, F1–F24 (excluding default hotkeys), modifiers, etc.
 #[must_use]
 pub fn vks_teclado() -> Vec<i64> {
-    let mut v: Vec<i64> = vec![0x08, 0x09, 0x0D, 0x13, 0x14, 0x1B];
-    v.extend(0x20..0x29);
-    v.extend([0x2C, 0x2D, 0x2E]);
-    v.extend(0x30..0x3A);
-    v.extend(0x41..0x5B);
-    v.extend([0x5B, 0x5C]);
-    v.extend(0x60..0x88);
-    v.extend([0x90, 0x91]);
-    v.extend(0xA0..0xA6);
-    v.extend(0xBA..0xC1);
-    v.extend(0xDB..0xE0);
-    v.push(0xE2);
-    v.retain(|x| ![VK_F9, VK_F8, VK_F10, VK_REPRODUZIR].contains(x));
-    v
+    vks_teclado_slice().to_vec()
 }
 
 #[must_use]
@@ -42,7 +51,11 @@ pub fn proibida_como_atalho(vk: i64) -> bool {
 pub fn vk_de_nome(nome: &str) -> Option<i64> {
     let n = nome.trim();
     (0x08..=0xFEi64).find(|&vk| {
-        !proibida_como_atalho(vk) && !nome_tecla(vk).starts_with("VK_") && nome_tecla(vk) == n
+        if proibida_como_atalho(vk) {
+            return false;
+        }
+        let name = nome_tecla(vk);
+        !name.starts_with("VK_") && name == n
     })
 }
 
@@ -55,9 +68,11 @@ pub fn vk_de_nome_gravado(nome: &str) -> Option<i64> {
             .filter(|v| (1..=254).contains(v));
     }
     (0x08..=0xFEi64).find(|&vk| {
-        !matches!(vk, 0x10..=0x12)
-            && !nome_tecla(vk).starts_with("VK_")
-            && nome_tecla(vk).eq_ignore_ascii_case(n)
+        if matches!(vk, 0x10..=0x12) {
+            return false;
+        }
+        let name = nome_tecla(vk);
+        !name.starts_with("VK_") && name.eq_ignore_ascii_case(n)
     })
 }
 

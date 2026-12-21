@@ -5,7 +5,7 @@ use crate::state::AppContext;
 use autoclick_domain::config::{get_bool, get_free_text, get_hotkey, get_number};
 use autoclick_domain::history::SessionRecord;
 use autoclick_domain::hotkey::parse_combo;
-use autoclick_domain::py::{as_f64, round_n};
+use autoclick_domain::py::{as_f64, fmt_g, round_n};
 use autoclick_domain::recording::{
     RecordParams, RecordingInput, delete_events, duplicate_events, edit_event, editor_view,
     insert_events, insert_marker, inverse_event, merge_rules_from_events, parse_opposites,
@@ -17,15 +17,15 @@ use autoclick_storage::atomic::write_atomic_json;
 use autoclick_storage::buttons_store::{list_png_names, load_buttons_raw, save_buttons_raw};
 use autoclick_storage::history_store::{append_session, history_file_path};
 use autoclick_storage::scripts_store::{
-    ScriptInfo, create_script, delete_script, duplicate_script, import_script, list_scripts,
-    load_recording, rename_script, save_recording, script_path,
+    ScriptInfo, create_backup, create_script, delete_script, duplicate_script, import_script,
+    import_scripts, list_scripts, load_recording, rename_script, save_recording, script_path,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use specta::Type;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -68,9 +68,22 @@ impl PassiveRecordingInput {
                 stop_mods.insert(0xA1);
             }
         }
-        let prev_keys = (1..255)
-            .map(|vk| (vk, ctx.ports.input.key_down(vk)))
-            .collect();
+        let mut vks: Vec<i64> = Vec::with_capacity(120);
+        vks.extend([0x08, 0x09, 0x0D, 0x13, 0x14, 0x1B]);
+        vks.extend(0x20..0x29);
+        vks.extend([0x2C, 0x2D, 0x2E]);
+        vks.extend(0x30..0x3A);
+        vks.extend(0x41..0x5B);
+        vks.extend([0x5B, 0x5C]);
+        vks.extend(0x60..0x88);
+        vks.extend([0x90, 0x91]);
+        vks.extend(0xA0..0xA6);
+        vks.extend(0xBA..0xC1);
+        vks.extend(0xDB..0xE0);
+        vks.push(0xE2);
+        let mut states = vec![false; vks.len()];
+        ctx.ports.input.poll_key_states(&vks, &mut states);
+        let prev_keys = vks.into_iter().zip(states).collect();
         Self {
             ctx,
             t_epoch: Instant::now(),
@@ -119,9 +132,12 @@ impl RecordingInput for PassiveRecordingInput {
     }
 
     fn poll_keys(&mut self, _now: f64) -> Vec<(bool, i64)> {
+        let mut vks_buf: Vec<i64> = Vec::with_capacity(self.prev_keys.len());
+        vks_buf.extend(self.prev_keys.iter().map(|(vk, _)| *vk));
+        let mut states = vec![false; vks_buf.len()];
+        self.ctx.ports.input.poll_key_states(&vks_buf, &mut states);
         let mut changed = Vec::new();
-        for (vk, was_down) in &mut self.prev_keys {
-            let down = self.ctx.ports.input.key_down(*vk);
+        for ((vk, was_down), down) in self.prev_keys.iter_mut().zip(states) {
             if down != *was_down {
                 *was_down = down;
                 changed.push((down, *vk));
@@ -175,6 +191,7 @@ impl RecordingInput for PassiveRecordingInput {
     }
 
     fn mouse_hook_start(&mut self) -> bool {
+        let _ = self.ctx.ports.input.start_key_hook();
         self.ctx.ports.input.start_mouse_hook()
     }
 
@@ -187,6 +204,7 @@ impl RecordingInput for PassiveRecordingInput {
     }
 
     fn mouse_hook_stop(&mut self) {
+        self.ctx.ports.input.stop_key_hook();
         self.ctx.ports.input.stop_mouse_hook();
     }
 }
@@ -205,6 +223,9 @@ pub fn start_recording(ctx: &Arc<AppContext>, args: RecordStartArgs) -> Result<(
         .unwrap_or("principal")
         .to_string();
     let dest_path = script_path(&routine_p, &script_name);
+    if let Some(parent) = dest_path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
     let buttons_dir = ctx.game_dir(&slug).join("botoes");
     let n_pngs = list_png_names(&buttons_dir).len();
 
@@ -238,6 +259,7 @@ pub fn start_recording(ctx: &Arc<AppContext>, args: RecordStartArgs) -> Result<(
         .name("autoclick-record".into())
         .spawn(move || {
             let t0 = Instant::now();
+            create_backup(&dest_path);
             let mut input = PassiveRecordingInput::new(ctx_bg.clone());
             let data = autoclick_domain::recording::record_session(&params, &mut input);
             let n_events = data
@@ -312,17 +334,134 @@ pub fn import_game_script(ctx: &AppContext, src: &Path) -> Result<String, String
     import_script(&ctx.routine_path(&slug), src)
 }
 
+#[must_use]
+pub fn import_game_scripts(ctx: &AppContext, files: &[PathBuf]) -> (Vec<String>, Vec<String>) {
+    let slug = ctx.active_game_slug();
+    import_scripts(&ctx.routine_path(&slug), files)
+}
+
+#[must_use]
+pub fn game_script_path(ctx: &AppContext, script: &str) -> PathBuf {
+    let slug = ctx.active_game_slug();
+    script_path(&ctx.routine_path(&slug), script)
+}
+
+#[must_use]
+pub fn resolve_key_vk(ctx: &AppContext, name: &str) -> Option<i64> {
+    let n = name.trim();
+    if n.is_empty() {
+        return None;
+    }
+    if let Some(h) = n
+        .strip_prefix("VK_")
+        .or_else(|| n.strip_prefix("vk_"))
+    {
+        return i64::from_str_radix(h, 16)
+            .ok()
+            .filter(|v| (1..=254).contains(v));
+    }
+    for vk in 0x08..=0xFE_i64 {
+        if matches!(vk, 0x10..=0x12) {
+            continue;
+        }
+        let kn = ctx.ports.input.key_name(vk);
+        if !kn.is_empty() && !kn.starts_with("VK_") && kn.eq_ignore_ascii_case(n) {
+            return Some(vk);
+        }
+    }
+    if let Some(vk) = autoclick_domain::hotkey::parse_vk(n) {
+        return Some(i64::from(vk));
+    }
+    let lower = n.to_ascii_lowercase();
+    if let Some(rest) = lower.strip_prefix("num")
+        && rest.len() == 1
+        && let Some(d) = rest.chars().next().and_then(|c| c.to_digit(10))
+    {
+        return Some(0x60 + i64::from(d));
+    }
+    match lower.as_str() {
+        "shift" => Some(0xA0),
+        "ctrl" | "control" => Some(0xA2),
+        "alt" => Some(0xA4),
+        "win" | "meta" | "super" => Some(0x5B),
+        "capslock" => Some(0x14),
+        "printscreen" => Some(0x2C),
+        "numlock" => Some(0x90),
+        "scrolllock" => Some(0x91),
+        "num." => Some(0x6E),
+        _ => None,
+    }
+}
+
+fn resolve_key_payload(ctx: &AppContext, mut p: Value) -> Result<Value, String> {
+    let Some(o) = p.as_object_mut() else {
+        return Ok(p);
+    };
+    let nome = o
+        .get("tecla")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .map(String::from);
+    let vk = o.get("vk").and_then(as_f64).map(|v| v as i64);
+    match (vk, nome) {
+        (Some(vk), existing_name) => {
+            let kn = ctx.ports.input.key_name(vk);
+            let final_name = if kn.is_empty() {
+                existing_name.unwrap_or_else(|| format!("VK_{vk:02X}"))
+            } else {
+                kn
+            };
+            o.insert("tecla".into(), json!(final_name));
+        }
+        (None, Some(n)) => {
+            let vk = resolve_key_vk(ctx, &n).ok_or_else(|| {
+                format!(
+                    "Não conheço a tecla “{n}”. Use o botão Capturar ou um nome como A, 5, F3, Espaço, Shift."
+                )
+            })?;
+            let kn = ctx.ports.input.key_name(vk);
+            let final_name = if kn.is_empty() { n } else { kn };
+            o.insert("vk".into(), json!(vk));
+            o.insert("tecla".into(), json!(final_name));
+        }
+        (None, None) => {}
+    }
+    Ok(p)
+}
+
 pub fn load_editor_view(ctx: &AppContext, script: &str) -> Result<Value, String> {
     let slug = ctx.active_game_slug();
     let path = script_path(&ctx.routine_path(&slug), script);
     let (data, events) = load_recording(&path)?;
+    let cfg = ctx.load_config();
+    let botoes = list_png_names(&ctx.game_dir(&slug).join("botoes"));
     let mut view = editor_view(&events);
     if let Some(o) = view.as_object_mut() {
+        o.insert("nome".into(), json!(script));
+        o.insert("script".into(), json!(script));
+        o.insert("caminho".into(), json!(path.display().to_string()));
         o.insert(
             "cauda".into(),
             json!(data.get("cauda").and_then(as_f64).unwrap_or(0.0)),
         );
-        o.insert("script".into(), json!(script));
+        o.insert(
+            "janela".into(),
+            data.get("janela").cloned().unwrap_or(Value::Null),
+        );
+        o.insert(
+            "contagem".into(),
+            json!(get_number(&cfg, "passo_contagem", 3.0) as i64),
+        );
+        o.insert(
+            "esconder_passo".into(),
+            json!(get_bool(&cfg, "passo_esconder", true)),
+        );
+        o.insert(
+            "esconder_voltar".into(),
+            json!(get_bool(&cfg, "voltar_esconder", true)),
+        );
+        o.insert("botoes".into(), json!(botoes));
     }
     Ok(view)
 }
@@ -378,25 +517,126 @@ pub enum EditorOp {
 }
 
 pub fn apply_editor_op(ctx: &AppContext, events: &[Value], op: EditorOp) -> Result<Value, String> {
-    let new_events = match op {
-        EditorOp::Noop => events.to_vec(),
-        EditorOp::Delete { indices } => delete_events(events, &indices),
-        EditorOp::Duplicate { indices } => duplicate_events(events, &indices),
-        EditorOp::Shift { index, delta } => shift_events_wrap(events, index, delta),
-        EditorOp::SetTime { index, t } => set_event_time(events, index, t),
-        EditorOp::SetWait { index, gap, shift } => set_wait_before(events, index, gap, shift)?.0,
-        EditorOp::ShortenWaits { above, to } => shorten_waits(events, above, to).0,
-        EditorOp::TrimBefore { index } => autoclick_domain::recording::trim_before(events, index),
-        EditorOp::TrimAfter { index } => autoclick_domain::recording::trim_after(events, index),
+    let (new_events, selecao, aviso): (Vec<Value>, Vec<usize>, Option<String>) = match op {
+        EditorOp::Noop => (events.to_vec(), vec![], None),
+        EditorOp::Delete { indices } => {
+            let mut idx: Vec<usize> = indices
+                .into_iter()
+                .filter(|&i| i < events.len())
+                .collect();
+            idx.sort_unstable();
+            idx.dedup();
+            let first = *idx.first().ok_or("Marque os eventos a apagar.")?;
+            (delete_events(events, &idx), vec![first], None)
+        }
+        EditorOp::Duplicate { indices } => {
+            let mut idx: Vec<usize> = indices
+                .into_iter()
+                .filter(|&i| i < events.len())
+                .collect();
+            idx.sort_unstable();
+            idx.dedup();
+            if idx.is_empty() {
+                return Err("Marque os eventos a duplicar.".into());
+            }
+            (duplicate_events(events, &idx), vec![], None)
+        }
+        EditorOp::Shift { index, delta } => {
+            if index >= events.len() {
+                return Err("Selecione o evento ANTES do qual a espera entra.".into());
+            }
+            let (novos, ap) = autoclick_domain::recording::shift_events(events, index, delta);
+            let aviso = ((ap - delta).abs() > 1e-6).then(|| {
+                format!(
+                    "Encurtei só {}s (não dá para passar do evento anterior).",
+                    fmt_g(ap.abs())
+                )
+            });
+            (novos, vec![index], aviso)
+        }
+        EditorOp::SetTime { index, t } => {
+            if index >= events.len() {
+                return Err("Selecione o evento a ajustar.".into());
+            }
+            (set_event_time(events, index, t), vec![index], None)
+        }
+        EditorOp::SetWait { index, gap, shift } => {
+            let (novos, onde) = set_wait_before(events, index, gap, shift)?;
+            (novos, vec![onde], None)
+        }
+        EditorOp::ShortenWaits { above, to } => {
+            let above = above.max(0.0);
+            let to = to.max(0.0);
+            if to >= above {
+                return Err("O novo valor precisa ser menor que o limite.".into());
+            }
+            let (novos, n, ganho) = shorten_waits(events, above, to);
+            if n == 0 {
+                return Err(format!("Não há esperas acima de {} s.", fmt_g(above)));
+            }
+            let aviso = Some(format!(
+                "{n} espera(s) encurtada(s); o script ficou {} s mais curto.",
+                fmt_g(round_n(ganho, 2))
+            ));
+            (novos, vec![], aviso)
+        }
+        EditorOp::TrimBefore { index } => {
+            if index == 0 || index >= events.len() {
+                return Err("Selecione um evento que não seja o primeiro.".into());
+            }
+            (
+                autoclick_domain::recording::trim_before(events, index),
+                vec![0],
+                None,
+            )
+        }
+        EditorOp::TrimAfter { index } => {
+            if index + 1 >= events.len() {
+                return Err("Selecione um evento que não seja o último.".into());
+            }
+            (
+                autoclick_domain::recording::trim_after(events, index),
+                vec![],
+                None,
+            )
+        }
         EditorOp::InsertMarker {
             index,
             botao,
             timeout,
             ate,
             ao_estourar,
-        } => insert_marker(events, index, &botao, timeout, &ate, &ao_estourar)?,
-        EditorOp::Insert { after, payload } => insert_events(events, after, &payload)?.0,
-        EditorOp::Edit { index, payload } => edit_event(events, index, &payload)?.0,
+        } => {
+            let b = botao.trim();
+            if b.is_empty() {
+                return Err("Escolha o botão a verificar.".into());
+            }
+            let pos = index.min(events.len());
+            let novos = insert_marker(events, pos, b, timeout.max(1.0), &ate, &ao_estourar)?;
+            (novos, vec![pos], None)
+        }
+        EditorOp::Insert { after, payload } => {
+            let resolved = if payload.get("tipo").and_then(Value::as_str) == Some("tecla") {
+                resolve_key_payload(ctx, payload)?
+            } else {
+                payload
+            };
+            let (novos, criados) = insert_events(events, after, &resolved)?;
+            (novos, criados, None)
+        }
+        EditorOp::Edit { index, payload } => {
+            let ev_kind = events
+                .get(index)
+                .and_then(|e| e.get("tipo"))
+                .and_then(Value::as_str);
+            let resolved = if ev_kind == Some("tecla") {
+                resolve_key_payload(ctx, payload)?
+            } else {
+                payload
+            };
+            let (novos, onde) = edit_event(events, index, &resolved)?;
+            (novos, vec![onde], None)
+        }
     };
     let mut view = editor_view(&new_events);
     if let Some(o) = view.as_object_mut() {
@@ -404,12 +644,10 @@ pub fn apply_editor_op(ctx: &AppContext, events: &[Value], op: EditorOp) -> Resu
         let opp_txt = get_free_text(&cfg, "teclas_opostas");
         let _ = parse_opposites(opp_txt);
         o.insert("stop_key".into(), json!(get_hotkey(&cfg, "parar")));
+        o.insert("selecao".into(), json!(selecao));
+        o.insert("aviso".into(), json!(aviso));
     }
     Ok(view)
-}
-
-fn shift_events_wrap(events: &[Value], index: usize, delta: f64) -> Vec<Value> {
-    autoclick_domain::recording::shift_events(events, index, delta).0
 }
 
 pub fn save_editor_events(
@@ -461,25 +699,24 @@ pub fn compute_inverse_for_event(
 ) -> Result<(Vec<Value>, Option<String>), String> {
     let cfg = ctx.load_config();
     let raw = get_free_text(&cfg, "teclas_opostas");
-    let pairs = parse_opposites(if raw.is_empty() {
+    let pairs: Vec<(i64, String, i64, String)> = parse_opposites(if raw.is_empty() {
         autoclick_domain::recording::DEFAULT_OPPOSITES
     } else {
         raw
-    });
+    })
+    .into_iter()
+    .filter_map(|(a, b)| Some((resolve_key_vk(ctx, &a)?, a, resolve_key_vk(ctx, &b)?, b)))
+    .collect();
     inverse_event(events, index, &|vk| {
-        let name = ctx.ports.input.key_name(vk).to_lowercase();
-        for (a, b) in &pairs {
-            if a.to_lowercase() == name {
-                if let Some(ovk) = autoclick_domain::hotkey::parse_vk(b) {
-                    return Some((i64::from(ovk), b.clone()));
-                }
-            } else if b.to_lowercase() == name
-                && let Some(ovk) = autoclick_domain::hotkey::parse_vk(a)
-            {
-                return Some((i64::from(ovk), a.clone()));
+        pairs.iter().find_map(|(va, na, vb, nb)| {
+            if vk == *va {
+                Some((*vb, nb.clone()))
+            } else if vk == *vb {
+                Some((*va, na.clone()))
+            } else {
+                None
             }
-        }
-        None
+        })
     })
 }
 
@@ -496,4 +733,207 @@ pub fn recording_adjustments(ctx: &AppContext) -> Map<String, Value> {
         json!(round_n(get_number(&cfg, "pausa_loop", 1.0), 2)),
     );
     m
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ports::{
+        EventSink, HotkeyConflict, HotkeyPort, HttpPort, HttpResponse, InputPort, NotifierPort,
+        OcrPort, PlatformPorts, ScreenCapturePort, SoundPort, SystemDiagnostics, SystemInfoPort,
+        WindowInfo, WindowPort,
+    };
+    use autoclick_domain::hotkey::Combo;
+    use autoclick_domain::text::OcrWord;
+    use autoclick_domain::update::UpdateOffer;
+    use autoclick_domain::vision_types::CaptureMode;
+    use autoclick_vision::image_io::BgrImage;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    struct DummyCapture;
+    impl ScreenCapturePort for DummyCapture {
+        fn capture(&self, _: Option<Region>, _: CaptureMode) -> Result<(BgrImage, (i64, i64)), String> {
+            Err("noop".into())
+        }
+        fn virtual_screen_rect(&self) -> Region { (0, 0, 1920, 1080) }
+    }
+    struct DummyInput;
+    impl InputPort for DummyInput {
+        fn cursor_pos(&self) -> (i64, i64) { (0, 0) }
+        fn mouse_button_down(&self, _: bool) -> bool { false }
+        fn key_down(&self, _: i64) -> bool { false }
+        fn pressed_keys(&self) -> Vec<i64> { Vec::new() }
+        fn key_name(&self, vk: i64) -> String {
+            match vk {
+                0x20 => "Espaço".into(),
+                0x45 => "E".into(),
+                0xA0 => "Shift".into(),
+                _ => String::new(),
+            }
+        }
+        fn move_smooth(&self, _: i64, _: i64, _: f64, _: i64) {}
+        fn mouse(&self, _: bool, _: bool) {}
+        fn key(&self, _: i64, _: bool) {}
+        fn wheel(&self, _: i64) {}
+        fn start_mouse_hook(&self) -> bool { false }
+        fn stop_mouse_hook(&self) {}
+        fn take_exact_click(&self, _: bool, _: bool) -> Option<(i64, i64)> { None }
+        fn drain_wheel(&self) -> Vec<(i64, i64, i64)> { Vec::new() }
+    }
+    struct DummyWindow;
+    impl WindowPort for DummyWindow {
+        fn list_windows(&self) -> Vec<WindowInfo> { Vec::new() }
+        fn active_window_title(&self) -> Option<String> { None }
+        fn window_title_at(&self, _: i64, _: i64) -> Option<String> { None }
+        fn is_window_active(&self, _: &str) -> bool { true }
+        fn find_window(&self, _: &str) -> bool { false }
+        fn focus_window(&self, _: &str) -> bool { false }
+        fn window_rect(&self, _: Option<&str>) -> Option<Region> { None }
+    }
+    struct DummyOcr;
+    impl OcrPort for DummyOcr {
+        fn read_lines(&self, _: &BgrImage) -> Result<Vec<Vec<OcrWord>>, String> { Ok(Vec::new()) }
+    }
+    struct DummyHttp;
+    impl HttpPort for DummyHttp {
+        fn get(&self, _: &str) -> Result<HttpResponse, String> { Err("noop".into()) }
+        fn post_json(&self, _: &str, _: &str) -> Result<HttpResponse, String> { Err("noop".into()) }
+    }
+    struct DummySound;
+    impl SoundPort for DummySound {
+        fn play_wav(&self, _: &[u8]) {}
+    }
+    struct DummyHotkeys;
+    impl HotkeyPort for DummyHotkeys {
+        fn register_hotkeys(&self, _: Vec<(String, Combo)>) -> Vec<HotkeyConflict> { Vec::new() }
+        fn unregister_all(&self) {}
+    }
+    struct DummyNotifier;
+    impl NotifierPort for DummyNotifier {
+        fn notify(&self, _: &str, _: &str) {}
+    }
+    struct DummySysInfo;
+    impl SystemInfoPort for DummySysInfo {
+        fn diagnostics(&self) -> SystemDiagnostics {
+            SystemDiagnostics {
+                windows_version: "11".into(),
+                build_number: 22631,
+                wgc_supported: true,
+                webview2_version: None,
+            }
+        }
+        fn install_update(&self, _: &Path, _: &[u8], _: &UpdateOffer) -> Result<(), String> { Ok(()) }
+    }
+    struct DummySink;
+    impl EventSink for DummySink {
+        fn emit(&self, _: AppEvent) {}
+    }
+
+    fn make_ctx(tag: &str) -> (Arc<AppContext>, PathBuf) {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        let dir = std::env::temp_dir().join(format!("ac_rec_{tag}_{nanos}"));
+        let _ = std::fs::create_dir_all(&dir);
+        let ports = PlatformPorts {
+            capture: Arc::new(DummyCapture),
+            input: Arc::new(DummyInput),
+            window: Arc::new(DummyWindow),
+            ocr: Arc::new(DummyOcr),
+            http: Arc::new(DummyHttp),
+            sound: Arc::new(DummySound),
+            hotkeys: Arc::new(DummyHotkeys),
+            notifier: Arc::new(DummyNotifier),
+            sysinfo: Arc::new(DummySysInfo),
+        };
+        let ctx = Arc::new(AppContext::new(
+            dir.clone(),
+            dir.join("autoclick.exe"),
+            "0.43.2".into(),
+            String::new(),
+            String::new(),
+            ports,
+            Arc::new(DummySink),
+        ));
+        (ctx, dir)
+    }
+
+    #[test]
+    fn editor_view_and_ops_return_v042_3_fields_and_resolve_keys() {
+        let (ctx, dir) = make_ctx("ed_ops");
+        create_game_script(&ctx, "demo").unwrap();
+        let evs = vec![
+            json!({"t": 0.5, "tipo": "clique", "x": 10, "y": 20}),
+            json!({"t": 8.0, "tipo": "clique", "x": 30, "y": 40}),
+        ];
+        save_editor_events(&ctx, "demo", &evs, Some(1.25)).unwrap();
+
+        let view = load_editor_view(&ctx, "demo").unwrap();
+        assert_eq!(view["nome"], json!("demo"));
+        assert_eq!(view["cauda"], json!(1.25));
+        assert_eq!(view["contagem"], json!(3));
+        assert_eq!(view["esconder_passo"], json!(true));
+        assert_eq!(view["esconder_voltar"], json!(true));
+        assert_eq!(view["longas"], json!(1));
+        assert_eq!(view["linhas"][1]["longa"], json!(true));
+        assert_eq!(view["linhas"][1]["espera"], json!("7.50"));
+
+        // Insert key by typed name ("Espaço") resolves vk + canonical name
+        let ins = apply_editor_op(
+            &ctx,
+            &evs,
+            EditorOp::Insert {
+                after: Some(0),
+                payload: json!({"tipo": "tecla", "tecla": "Espaço", "modo": "apertar_soltar", "intervalo": 0.1, "t": 1.0}),
+            },
+        )
+        .unwrap();
+        assert_eq!(ins["eventos"].as_array().unwrap().len(), 4);
+        assert_eq!(ins["eventos"][1]["vk"], json!(0x20));
+        assert_eq!(ins["selecao"], json!([1, 2]));
+
+        // Insert marker validates ao_estourar values
+        assert!(apply_editor_op(
+            &ctx,
+            &evs,
+            EditorOp::InsertMarker {
+                index: 0,
+                botao: "jogar".into(),
+                timeout: 30.0,
+                ate: "aparecer".into(),
+                ao_estourar: "avisar".into(),
+            },
+        )
+        .is_ok());
+        assert!(apply_editor_op(
+            &ctx,
+            &evs,
+            EditorOp::InsertMarker {
+                index: 0,
+                botao: "jogar".into(),
+                timeout: 30.0,
+                ate: "aparecer".into(),
+                ao_estourar: "continuar".into(),
+            },
+        )
+        .is_err());
+
+        // Shorten waits emits aviso
+        let sh = apply_editor_op(
+            &ctx,
+            &evs,
+            EditorOp::ShortenWaits {
+                above: 5.0,
+                to: 1.0,
+            },
+        )
+        .unwrap();
+        assert!(
+            sh["aviso"]
+                .as_str()
+                .is_some_and(|s| s.contains("1 espera(s) encurtada(s)"))
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

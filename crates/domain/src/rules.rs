@@ -374,30 +374,36 @@ impl GroupPicker {
                 Some(g) => by_group.entry(g).or_default().push(h.clone()),
             }
         }
-        let groups: Vec<String> = self.locked.keys().cloned().collect();
-        for g in groups {
-            let locked_at = self.locked[&g];
-            let visible = by_group.contains_key(&g);
+        let mut to_remove = Vec::new();
+        for (g, &locked_at) in &self.locked {
+            let visible = by_group.contains_key(g);
             let gone_long_enough =
-                !visible && now - self.seen.get(&g).copied().unwrap_or(0.0) >= self.rearm_sec;
+                !visible && now - self.seen.get(g).copied().unwrap_or(0.0) >= self.rearm_sec;
             let no_response = visible && now - locked_at >= self.retry_after_sec;
             if gone_long_enough || no_response {
-                self.locked.shift_remove(&g);
+                to_remove.push(g.clone());
             }
         }
-        for (g, list) in &by_group {
-            self.seen.insert(g.clone(), now);
-            if self.locked.contains_key(g) {
+        for g in to_remove {
+            self.locked.shift_remove(&g);
+        }
+        for (g, mut list) in by_group {
+            if let Some(slot) = self.seen.get_mut(&g) {
+                *slot = now;
+            } else {
+                self.seen.insert(g.clone(), now);
+            }
+            if self.locked.contains_key(&g) {
                 continue;
             }
             let mode = rules[&list[0].label].escolha.as_deref();
-            let mut ord = list.clone();
-            ord.sort_by_key(|k| (k.x, k.y));
-            free.push(match mode {
-                Some("ultimo") => ord[ord.len() - 1].clone(),
-                Some("aleatorio") => ord[(self.rng)(ord.len())].clone(),
-                _ => ord[0].clone(),
-            });
+            list.sort_by_key(|k| (k.x, k.y));
+            let pick_idx = match mode {
+                Some("ultimo") => list.len() - 1,
+                Some("aleatorio") => (self.rng)(list.len()),
+                _ => 0,
+            };
+            free.push(list.swap_remove(pick_idx));
         }
         free
     }

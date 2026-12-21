@@ -5,7 +5,9 @@ use crate::state::AppContext;
 use crate::tools_service::load_active_templates;
 use autoclick_domain::config::{get_bool, get_free_text, get_hotkey, get_number};
 use autoclick_domain::history::SessionRecord;
-use autoclick_domain::playback::{PlaybackOptions, PlaybackWorld, play_recording, play_slice};
+use autoclick_domain::playback::{
+    PlaybackOptions, PlaybackWorld, RunOutcome, event_point, play_recording, play_slice,
+};
 use autoclick_domain::py::{as_f64, py_str, truthy};
 use autoclick_domain::vision_types::{LabeledHit, Region};
 use autoclick_storage::buttons_store::load_merged_rules;
@@ -15,10 +17,37 @@ use autoclick_vision::matcher::{ScaleConfig, detect_with_pool};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use specta::Type;
-use std::collections::BTreeMap;
-use std::sync::Arc;
-use std::sync::atomic::Ordering;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+
+/// Keys held down by step-by-step editor playback (released on stop, failure, or closing the editor).
+static EDITOR_HELD_KEYS: Mutex<BTreeSet<i64>> = Mutex::new(BTreeSet::new());
+
+/// Releases all keys that step-by-step editor playback left pressed.
+pub fn release_editor_held_keys(ctx: &AppContext) {
+    let vks: Vec<i64> = EDITOR_HELD_KEYS
+        .lock()
+        .map_or_default(|mut p| std::mem::take(&mut *p).into_iter().collect());
+    for vk in vks {
+        ctx.ports.input.key(vk, false);
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct EditorStepResult {
+    pub ok: bool,
+    pub motivo: String,
+    pub de: usize,
+    pub ate: usize,
+    pub esperado: Option<(i64, i64)>,
+    pub cursor: (i64, i64),
+    pub janela_ativa: bool,
+    pub voltar: bool,
+    pub aviso: Option<String>,
+    pub sem_acao: bool,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct PlaybackStartArgs {
@@ -33,6 +62,26 @@ pub struct PlaybackStartArgs {
     pub auto_detect: Option<bool>,
 }
 
+struct WatcherShared {
+    busy: AtomicBool,
+    stop: AtomicBool,
+    clicks: std::sync::atomic::AtomicI64,
+    restart: std::sync::Mutex<Option<String>>,
+    wake: (std::sync::Mutex<bool>, std::sync::Condvar),
+}
+
+impl Default for WatcherShared {
+    fn default() -> Self {
+        Self {
+            busy: AtomicBool::new(false),
+            stop: AtomicBool::new(false),
+            clicks: std::sync::atomic::AtomicI64::new(0),
+            restart: std::sync::Mutex::new(None),
+            wake: (std::sync::Mutex::new(false), std::sync::Condvar::new()),
+        }
+    }
+}
+
 pub struct LivePlaybackWorld {
     pub ctx: Arc<AppContext>,
     pub t_epoch: Instant,
@@ -45,9 +94,31 @@ pub struct LivePlaybackWorld {
     pub matches: i64,
     pub paused_sec: f64,
     pub confidence: f64,
+    watcher_shared: Option<Arc<WatcherShared>>,
+    watcher_thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Drop for LivePlaybackWorld {
+    fn drop(&mut self) {
+        self.stop_watcher_thread();
+    }
 }
 
 impl LivePlaybackWorld {
+    fn stop_watcher_thread(&mut self) {
+        if let Some(ref s) = self.watcher_shared {
+            s.stop.store(true, Ordering::SeqCst);
+            if let Ok(mut g) = s.wake.0.lock() {
+                *g = true;
+                s.wake.1.notify_all();
+            }
+        }
+        if let Some(h) = self.watcher_thread.take() {
+            let _ = h.join();
+        }
+        self.watcher_shared = None;
+    }
+
     pub fn new(ctx: Arc<AppContext>, slug: &str) -> Self {
         let cfg = ctx.load_config();
         let (cfg_path, gen_path) = ctx.buttons_config_paths(slug);
@@ -74,7 +145,8 @@ impl LivePlaybackWorld {
             drags: BTreeMap::new(),
             matches: 1,
             paused_sec: 0.0,
-            // watcher_labels populated from rules with auto_detect: true
+            watcher_shared: None,
+            watcher_thread: None,
         }
     }
 
@@ -264,60 +336,116 @@ impl PlaybackWorld for LivePlaybackWorld {
         self.watcher_labels.clone()
     }
 
-    fn watcher_wait_free(&mut self) -> Option<f64> {
+    fn watcher_start(&mut self) {
+        self.stop_watcher_thread();
         if self.watcher_labels.is_empty() {
+            return;
+        }
+        let shared = Arc::new(WatcherShared::default());
+        let s_bg = Arc::clone(&shared);
+        let ctx_bg = self.ctx.clone();
+        let filter = self.watcher_labels.clone();
+        let restart_labels = self.restart_labels.clone();
+        let confidence = self.confidence;
+        let capture_mode = self.ctx.capture_mode();
+        let t_epoch = self.t_epoch;
+
+        let handle = std::thread::Builder::new()
+            .name("autoclick-watcher".into())
+            .spawn(move || {
+                let mut scale_cfg = ScaleConfig::default();
+                while !s_bg.stop.load(Ordering::Relaxed)
+                    && !ctx_bg.run.stop_requested.load(Ordering::Relaxed)
+                {
+                    let all_tpls = load_active_templates(&ctx_bg);
+                    let tpls: Vec<_> = all_tpls
+                        .iter()
+                        .filter(|(n, _)| filter.contains(n))
+                        .cloned()
+                        .collect();
+                    if !tpls.is_empty()
+                        && let Ok((img, origin)) = ctx_bg.ports.capture.capture(None, capture_mode)
+                    {
+                        let hits = detect_with_pool(
+                            &ctx_bg.vision_pool,
+                            img,
+                            &tpls,
+                            confidence,
+                            &mut scale_cfg,
+                            t_epoch.elapsed().as_secs_f64(),
+                        );
+                        if let Some(hit) = hits.into_iter().next() {
+                            s_bg.busy.store(true, Ordering::SeqCst);
+                            let (cx, cy) = hit.center();
+                            ctx_bg
+                                .ports
+                                .input
+                                .move_smooth(origin.0 + cx, origin.1 + cy, 0.12, 8);
+                            ctx_bg.ports.input.mouse(false, true);
+                            std::thread::sleep(Duration::from_millis(60));
+                            ctx_bg.ports.input.mouse(false, false);
+                            s_bg.clicks.fetch_add(1, Ordering::Relaxed);
+                            if restart_labels.contains(&hit.label)
+                                && let Ok(mut rg) = s_bg.restart.lock()
+                            {
+                                *rg = Some(hit.label);
+                            }
+                            s_bg.busy.store(false, Ordering::SeqCst);
+                            s_bg.wake.1.notify_all();
+                        }
+                    }
+                    if let Ok(g) = s_bg.wake.0.lock() {
+                        if !*g {
+                            let _ = s_bg.wake.1.wait_timeout(g, Duration::from_millis(350));
+                        }
+                    } else {
+                        std::thread::sleep(Duration::from_millis(350));
+                    }
+                }
+                s_bg.busy.store(false, Ordering::SeqCst);
+                s_bg.wake.1.notify_all();
+            })
+            .ok();
+        self.watcher_shared = Some(shared);
+        self.watcher_thread = handle;
+    }
+
+    fn watcher_stop(&mut self) {
+        self.stop_watcher_thread();
+    }
+
+    fn watcher_wait_free(&mut self) -> Option<f64> {
+        let Some(shared) = self.watcher_shared.clone() else {
+            return Some(0.0);
+        };
+        if !shared.busy.load(Ordering::Relaxed) {
             return Some(0.0);
         }
         let start = Instant::now();
-        let filter = self.watcher_labels.clone();
-        loop {
+        while shared.busy.load(Ordering::Relaxed) {
             if self.abort() {
                 return None;
             }
-            let hits = self.detect_buttons(None, &filter);
-            if hits.is_empty() {
-                return Some(start.elapsed().as_secs_f64());
+            if let Ok(g) = shared.wake.0.lock() {
+                let _ = shared.wake.1.wait_timeout(g, Duration::from_millis(50));
+            } else {
+                std::thread::sleep(Duration::from_millis(25));
             }
-            if let Some((hit, origin)) = hits.first() {
-                let (cx, cy) = hit.center();
-                self.ctx
-                    .ports
-                    .input
-                    .move_smooth(origin.0 + cx, origin.1 + cy, 0.12, 8);
-                self.ctx.ports.input.mouse(false, true);
-                std::thread::sleep(Duration::from_millis(60));
-                self.ctx.ports.input.mouse(false, false);
-                self.watcher_clicks += 1;
-                *self.clicks.entry(hit.label.clone()).or_insert(0) += 1;
-                if self.restart_labels.contains(&hit.label) {
-                    return Some(start.elapsed().as_secs_f64());
-                }
-            }
-            std::thread::sleep(Duration::from_millis(250));
         }
+        Some(start.elapsed().as_secs_f64())
     }
 
     fn watcher_take_restart(&mut self) -> Option<String> {
-        if self.restart_labels.is_empty() {
-            return None;
-        }
-        let filter = self.restart_labels.clone();
-        let hits = self.detect_buttons(None, &filter);
-        let (hit, origin) = hits.into_iter().next()?;
-        let (cx, cy) = hit.center();
-        self.ctx
-            .ports
-            .input
-            .move_smooth(origin.0 + cx, origin.1 + cy, 0.12, 8);
-        self.ctx.ports.input.mouse(false, true);
-        std::thread::sleep(Duration::from_millis(60));
-        self.ctx.ports.input.mouse(false, false);
-        self.watcher_clicks += 1;
-        Some(hit.label)
+        let shared = self.watcher_shared.as_ref()?;
+        shared.restart.lock().ok().and_then(|mut g| g.take())
     }
 
     fn watcher_clicks(&mut self) -> i64 {
-        self.watcher_clicks
+        let bg = self
+            .watcher_shared
+            .as_ref()
+            .map_or(0, |s| s.clicks.load(Ordering::Relaxed));
+        self.watcher_clicks + bg
     }
 }
 
@@ -391,8 +519,8 @@ pub fn start_playback(ctx: &Arc<AppContext>, args: PlaybackStartArgs) -> Result<
                     pausado_seg: world.paused_sec,
                     acoes: total_actions,
                     partidas: world.matches,
-                    cliques: world.clicks,
-                    arrastos: world.drags,
+                    cliques: std::mem::take(&mut world.clicks),
+                    arrastos: std::mem::take(&mut world.drags),
                     falhas: BTreeMap::default(),
                 },
             ) {
@@ -434,4 +562,226 @@ pub fn play_editor_slice_sync(
     let _ = play_slice(&d, from, to, &op, &mut world)?;
     let _ = truthy(&Value::Null);
     Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_editor_batch_sync(
+    ctx: &Arc<AppContext>,
+    mut dados: Map<String, Value>,
+    lista: &[Value],
+    de: usize,
+    ate: usize,
+    countdown: i64,
+    on_hide: Option<Box<dyn FnOnce() + Send>>,
+    on_show: Option<Box<dyn FnOnce() + Send>>,
+    voltar: bool,
+    report_de: usize,
+    report_ate: usize,
+    aviso: Option<String>,
+) -> Result<EditorStepResult, String> {
+    ctx.run
+        .try_start("reproduzir")
+        .map_err(|_| "Já há uma gravação ou reprodução em andamento.".to_string())?;
+    ctx.emit_run_state("reproduzir", true, false);
+    if let Some(hide) = on_hide {
+        hide();
+    }
+
+    let cfg = ctx.load_config();
+    let slug = ctx.active_game_slug();
+    let botoes_dir = ctx.game_dir(&slug).join("botoes");
+    let cfg_janela = {
+        let j = get_free_text(&cfg, "janela").trim().to_string();
+        (!j.is_empty()).then_some(j)
+    };
+    let op = PlaybackOptions {
+        velocidade: get_number(&cfg, "velocidade", 1.0),
+        atraso: countdown.clamp(0, 60) as f64,
+        loop_: None,
+        pausa_loop: 0.0,
+        janela: cfg_janela.clone(),
+        checar_janela: get_bool(&cfg, "checar_janela", true),
+        espera_janela: 60.0,
+        teclas: true,
+        pasta: botoes_dir.display().to_string(),
+        auto_detect: false,
+        som: false,
+        nome_parar: get_hotkey(&cfg, "parar").to_string(),
+        manter_teclas: true,
+    };
+    dados.insert("eventos".into(), Value::Array(lista.to_vec()));
+
+    let titulo = cfg_janela.or_else(|| {
+        dados
+            .get("janela")
+            .and_then(|j| j.get("titulo"))
+            .and_then(Value::as_str)
+            .map(String::from)
+    });
+
+    let mut world = LivePlaybackWorld::new(ctx.clone(), &slug);
+    let r = play_slice(&dados, de, ate, &op, &mut world);
+    let (ok, motivo) = match &r {
+        Ok(RunOutcome::Completed) => (true, String::new()),
+        Ok(RunOutcome::Interrupted) => (false, "interrompido".to_string()),
+        Ok(RunOutcome::Failed) => (false, "falhou".to_string()),
+        Err(x) => (false, x.clone()),
+    };
+
+    if ok {
+        if let Ok(mut p) = EDITOR_HELD_KEYS.lock() {
+            for ev in &lista[de..=ate] {
+                if ev.get("tipo").and_then(Value::as_str) == Some("tecla") {
+                    let vk = ev.get("vk").and_then(as_f64).unwrap_or(0.0) as i64;
+                    if ev.get("estado").and_then(Value::as_str) == Some("baixo") {
+                        p.insert(vk);
+                    } else {
+                        p.remove(&vk);
+                    }
+                }
+            }
+        }
+    } else {
+        release_editor_held_keys(ctx);
+    }
+
+    let rect = titulo
+        .as_deref()
+        .and_then(|t| ctx.ports.window.window_rect(Some(t)));
+    let esperado = lista[de..=ate]
+        .iter()
+        .find(|ev| {
+            matches!(
+                ev.get("tipo").and_then(Value::as_str),
+                Some("clique" | "arrasto" | "roda")
+            )
+        })
+        .map(|ev| event_point(ev, "", rect));
+    let cursor = ctx.ports.input.cursor_pos();
+    let janela_ativa = titulo
+        .as_deref()
+        .is_none_or(|t| ctx.ports.window.is_window_active(t));
+
+    if let Some(show) = on_show {
+        show();
+    }
+    ctx.run.finish();
+    ctx.events.emit(AppEvent::Finished {
+        modo: "reproduzir".into(),
+        motivo: motivo.clone(),
+    });
+    if !ok && !motivo.is_empty() {
+        ctx.emit_log("reproduzir", format!("⚠ Passo a passo: {motivo}"));
+    }
+    Ok(EditorStepResult {
+        ok,
+        motivo,
+        de: report_de,
+        ate: report_ate,
+        esperado,
+        cursor,
+        janela_ativa,
+        voltar,
+        aviso,
+        sem_acao: false,
+    })
+}
+
+/// Runs `de..=ate` of the in-memory event list in the live game window, preserving script `"janela"`,
+/// hiding/restoring the app window via callbacks, and tracking held keys.
+#[allow(clippy::too_many_arguments)]
+pub fn run_editor_step_sync(
+    ctx: &Arc<AppContext>,
+    script_name: &str,
+    events: &[Value],
+    de: usize,
+    ate: usize,
+    countdown: i64,
+    on_hide: Option<Box<dyn FnOnce() + Send>>,
+    on_show: Option<Box<dyn FnOnce() + Send>>,
+) -> Result<EditorStepResult, String> {
+    let slug = ctx.active_game_slug();
+    let path = script_path(&ctx.routine_path(&slug), script_name);
+    let (dados, _) = load_recording(&path)?;
+    if events.is_empty() || de >= events.len() || ate < de {
+        return Err("Selecione o evento a executar.".into());
+    }
+    let ate = ate.min(events.len() - 1);
+    run_editor_batch_sync(
+        ctx,
+        dados,
+        events,
+        de,
+        ate,
+        countdown,
+        on_hide,
+        on_show,
+        false,
+        de,
+        ate,
+        None,
+    )
+}
+
+/// Executes the real inverse of `events[index]` in the live game window (opposite key for same
+/// duration, inverted mouse wheel; clicks/presses return an informative `aviso` without running).
+pub fn run_editor_undo_step_sync(
+    ctx: &Arc<AppContext>,
+    script_name: &str,
+    events: &[Value],
+    index: usize,
+    countdown: i64,
+    on_hide: Option<Box<dyn FnOnce() + Send>>,
+    on_show: Option<Box<dyn FnOnce() + Send>>,
+) -> Result<EditorStepResult, String> {
+    let slug = ctx.active_game_slug();
+    let path = script_path(&ctx.routine_path(&slug), script_name);
+    let (dados, _) = load_recording(&path)?;
+    let (inv_list, aviso) =
+        crate::recording_service::compute_inverse_for_event(ctx, events, index)?;
+    if inv_list.is_empty() {
+        let cfg = ctx.load_config();
+        let cfg_janela = {
+            let j = get_free_text(&cfg, "janela").trim().to_string();
+            (!j.is_empty()).then_some(j)
+        };
+        let titulo = cfg_janela.or_else(|| {
+            dados
+                .get("janela")
+                .and_then(|j| j.get("titulo"))
+                .and_then(Value::as_str)
+                .map(String::from)
+        });
+        let cursor = ctx.ports.input.cursor_pos();
+        let janela_ativa = titulo
+            .as_deref()
+            .is_none_or(|t| ctx.ports.window.is_window_active(t));
+        return Ok(EditorStepResult {
+            ok: true,
+            motivo: String::new(),
+            de: index,
+            ate: index,
+            esperado: None,
+            cursor,
+            janela_ativa,
+            voltar: true,
+            aviso,
+            sem_acao: true,
+        });
+    }
+    let ate = inv_list.len() - 1;
+    run_editor_batch_sync(
+        ctx,
+        dados,
+        &inv_list,
+        0,
+        ate,
+        countdown,
+        on_hide,
+        on_show,
+        true,
+        index,
+        index,
+        aviso,
+    )
 }

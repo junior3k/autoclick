@@ -25,12 +25,26 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
+pub const SIMULATE_HORIZON_SEC: f64 = 3600.0;
+pub const SIMULATE_MAX_LINES: usize = 70;
+
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct RoutineOverview {
     #[specta(skip)]
     pub rotina: RoutineMap,
     pub problemas: Vec<String>,
     pub previa: Vec<(f64, String)>,
+}
+
+#[must_use]
+pub fn simulate_active_routine(ctx: &AppContext, rot: &RoutineMap) -> Vec<(f64, String)> {
+    let slug = ctx.active_game_slug();
+    let path = ctx.routine_path(&slug);
+    let durations: BTreeMap<String, f64> = list_scripts(&path)
+        .into_iter()
+        .map(|s| (s.nome, s.segundos as f64))
+        .collect();
+    simulate_routine(rot, &durations, SIMULATE_HORIZON_SEC, SIMULATE_MAX_LINES)
 }
 
 #[must_use]
@@ -45,12 +59,26 @@ pub fn get_routine_overview(ctx: &AppContext) -> RoutineOverview {
         .map(|s| (s.nome, s.segundos as f64))
         .collect();
     let problemas = validate_routine(&rot, Some(&names));
-    let previa = simulate_routine(&rot, &durations, 300.0, 60);
+    let previa = simulate_routine(&rot, &durations, SIMULATE_HORIZON_SEC, SIMULATE_MAX_LINES);
     RoutineOverview {
         rotina: rot,
         problemas,
         previa,
     }
+}
+
+pub fn save_active_routine_only(
+    ctx: &AppContext,
+    rot: &RoutineMap,
+) -> Result<Vec<String>, String> {
+    let slug = ctx.active_game_slug();
+    let path = ctx.routine_path(&slug);
+    save_routine(&path, rot).map_err(|e| e.to_string())?;
+    let names: HashSet<String> = autoclick_storage::scripts_store::list_script_paths(&path)
+        .into_iter()
+        .map(|(n, _)| n)
+        .collect();
+    Ok(validate_routine(rot, Some(&names)))
 }
 
 pub fn save_active_routine(ctx: &AppContext, rot: &RoutineMap) -> Result<RoutineOverview, String> {
@@ -63,6 +91,7 @@ pub fn save_active_routine(ctx: &AppContext, rot: &RoutineMap) -> Result<Routine
 struct LiveRoutineStage {
     ctx: Arc<AppContext>,
     slug: String,
+    janela: Option<String>,
     t_epoch: Instant,
     scale_cfg: ScaleConfig,
     confidence: f64,
@@ -95,11 +124,15 @@ impl RoutineEnv for LiveRoutineStage {
             if tpls.is_empty() {
                 return Some(false);
             }
+            let region = self
+                .janela
+                .as_deref()
+                .and_then(|t| self.ctx.ports.window.window_rect(Some(t)));
             if let Ok((img, _)) = self
                 .ctx
                 .ports
                 .capture
-                .capture(None, self.ctx.capture_mode())
+                .capture(region, self.ctx.capture_mode())
             {
                 let now = self.now();
                 let hits = detect_with_pool(
@@ -165,6 +198,9 @@ impl RoutineStage for LiveRoutineStage {
     }
 
     fn ensure_window(&mut self, title: &str, wait_sec: f64) -> bool {
+        if self.janela.is_none() && !title.trim().is_empty() {
+            self.janela = Some(title.trim().to_string());
+        }
         let start = Instant::now();
         while !self.aborted() {
             if self.ctx.ports.window.is_window_active(title) {
@@ -205,10 +241,10 @@ impl RoutineStage for LiveRoutineStage {
         };
         let mut world = LivePlaybackWorld::new(self.ctx.clone(), &self.slug);
         let res = play_recording(&data, &op, &mut world)?;
-        for (k, v) in world.clicks {
+        for (k, v) in std::mem::take(&mut world.clicks) {
             *self.total_clicks.entry(k).or_insert(0) += v;
         }
-        for (k, v) in world.drags {
+        for (k, v) in std::mem::take(&mut world.drags) {
             *self.total_drags.entry(k).or_insert(0) += v;
         }
         self.paused_sec += world.paused_sec;
@@ -244,6 +280,13 @@ pub fn start_routine(ctx: &Arc<AppContext>) -> Result<(), String> {
     };
     let stop_key = get_hotkey(&cfg, "parar").to_string();
     let confidence = get_number(&cfg, "confianca", 0.8);
+    let janela = op.janela.clone().or_else(|| {
+        rot.get("janela")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+    });
 
     let ctx_bg = ctx.clone();
     std::thread::Builder::new()
@@ -253,6 +296,7 @@ pub fn start_routine(ctx: &Arc<AppContext>) -> Result<(), String> {
             let mut stage = LiveRoutineStage {
                 ctx: ctx_bg.clone(),
                 slug: slug.clone(),
+                janela,
                 t_epoch: Instant::now(),
                 scale_cfg: ScaleConfig::default(),
                 confidence,
@@ -299,4 +343,315 @@ pub fn start_routine(ctx: &Arc<AppContext>) -> Result<(), String> {
             format!("Falha ao iniciar thread de rotina: {e}")
         })?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ports::{
+        EventSink, HotkeyConflict, HotkeyPort, HttpPort, HttpResponse, InputPort, NotifierPort,
+        OcrPort, PlatformPorts, ScreenCapturePort, SoundPort, SystemDiagnostics, SystemInfoPort,
+        WindowInfo, WindowPort,
+    };
+    use autoclick_domain::games::GENERAL_SLUG;
+    use autoclick_domain::hotkey::Combo;
+    use autoclick_domain::routine::default_routine;
+    use autoclick_domain::text::OcrWord;
+    use autoclick_domain::update::UpdateOffer;
+    use autoclick_domain::vision_types::{CaptureMode, Region};
+    use autoclick_storage::buttons_store::save_buttons_raw;
+    use autoclick_vision::image_io::BgrImage;
+    use serde_json::json;
+    use std::sync::Mutex;
+
+    struct RecordingCapture {
+        frame: BgrImage,
+        regions: Mutex<Vec<Option<Region>>>,
+    }
+    impl ScreenCapturePort for RecordingCapture {
+        fn capture(
+            &self,
+            region: Option<Region>,
+            _mode: CaptureMode,
+        ) -> Result<(BgrImage, (i64, i64)), String> {
+            self.regions.lock().unwrap().push(region);
+            let origin = region.map_or((0, 0), |r| (r.0, r.1));
+            Ok((self.frame.clone(), origin))
+        }
+        fn virtual_screen_rect(&self) -> Region {
+            (0, 0, self.frame.w as i64, self.frame.h as i64)
+        }
+    }
+
+    struct FixedWindow {
+        rect: Region,
+        queried: Mutex<Vec<Option<String>>>,
+    }
+    impl WindowPort for FixedWindow {
+        fn list_windows(&self) -> Vec<WindowInfo> {
+            vec![]
+        }
+        fn active_window_title(&self) -> Option<String> {
+            Some("JogoAlvo".into())
+        }
+        fn window_title_at(&self, _: i64, _: i64) -> Option<String> {
+            None
+        }
+        fn is_window_active(&self, _: &str) -> bool {
+            true
+        }
+        fn find_window(&self, _: &str) -> bool {
+            true
+        }
+        fn focus_window(&self, _: &str) -> bool {
+            true
+        }
+        fn window_rect(&self, target: Option<&str>) -> Option<Region> {
+            self.queried
+                .lock()
+                .unwrap()
+                .push(target.map(str::to_string));
+            if target == Some("JogoAlvo") {
+                Some(self.rect)
+            } else {
+                None
+            }
+        }
+    }
+
+    struct DummyInput;
+    impl InputPort for DummyInput {
+        fn cursor_pos(&self) -> (i64, i64) {
+            (0, 0)
+        }
+        fn mouse_button_down(&self, _: bool) -> bool {
+            false
+        }
+        fn key_down(&self, _: i64) -> bool {
+            false
+        }
+        fn pressed_keys(&self) -> Vec<i64> {
+            vec![]
+        }
+        fn key_name(&self, _: i64) -> String {
+            String::new()
+        }
+        fn move_smooth(&self, _: i64, _: i64, _: f64, _: i64) {}
+        fn mouse(&self, _: bool, _: bool) {}
+        fn key(&self, _: i64, _: bool) {}
+        fn wheel(&self, _: i64) {}
+        fn start_mouse_hook(&self) -> bool {
+            true
+        }
+        fn stop_mouse_hook(&self) {}
+        fn take_exact_click(&self, _: bool, _: bool) -> Option<(i64, i64)> {
+            None
+        }
+        fn drain_wheel(&self) -> Vec<(i64, i64, i64)> {
+            vec![]
+        }
+    }
+
+    struct DummyOcr;
+    impl OcrPort for DummyOcr {
+        fn read_lines(&self, _: &BgrImage) -> Result<Vec<Vec<OcrWord>>, String> {
+            Ok(vec![])
+        }
+    }
+    struct DummyHttp;
+    impl HttpPort for DummyHttp {
+        fn get(&self, _: &str) -> Result<HttpResponse, String> {
+            Err("offline".into())
+        }
+        fn post_json(&self, _: &str, _: &str) -> Result<HttpResponse, String> {
+            Err("offline".into())
+        }
+    }
+    struct DummySound;
+    impl SoundPort for DummySound {
+        fn play_wav(&self, _: &[u8]) {}
+    }
+    struct DummyHotkeys;
+    impl HotkeyPort for DummyHotkeys {
+        fn register_hotkeys(&self, _: Vec<(String, Combo)>) -> Vec<HotkeyConflict> {
+            vec![]
+        }
+        fn unregister_all(&self) {}
+    }
+    struct DummyNotifier;
+    impl NotifierPort for DummyNotifier {
+        fn notify(&self, _: &str, _: &str) {}
+    }
+    struct DummySysInfo;
+    impl SystemInfoPort for DummySysInfo {
+        fn diagnostics(&self) -> SystemDiagnostics {
+            SystemDiagnostics {
+                windows_version: "test".into(),
+                build_number: 0,
+                wgc_supported: false,
+                webview2_version: None,
+            }
+        }
+        fn install_update(&self, _: &Path, _: &[u8], _: &UpdateOffer) -> Result<(), String> {
+            Ok(())
+        }
+    }
+    struct DummyEvents;
+    impl EventSink for DummyEvents {
+        fn emit(&self, _: AppEvent) {}
+    }
+
+    fn textured_bgr(w: usize, h: usize) -> BgrImage {
+        let mut bgr = vec![0u8; w * h * 3];
+        for y in 0..h {
+            for x in 0..w {
+                let i = (y * w + x) * 3;
+                bgr[i] = ((x * 17 + y * 31) % 256) as u8;
+                bgr[i + 1] = ((x * 43 + y * 13) % 256) as u8;
+                bgr[i + 2] = ((x * 7 + y * 59) % 256) as u8;
+            }
+        }
+        BgrImage { w, h, bgr }
+    }
+
+    fn temp_test_dir(tag: &str) -> std::path::PathBuf {
+        let n = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("autoclick_routine_svc_{tag}_{n}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn simulation_uses_3600s_horizon_and_70_line_cap() {
+        let dir = temp_test_dir("sim_horizon");
+        let cap = Arc::new(RecordingCapture {
+            frame: BgrImage::new(16, 16),
+            regions: Mutex::new(vec![]),
+        });
+        let win = Arc::new(FixedWindow {
+            rect: (10, 20, 100, 100),
+            queried: Mutex::new(vec![]),
+        });
+        let ports = PlatformPorts {
+            capture: cap,
+            input: Arc::new(DummyInput),
+            window: win,
+            ocr: Arc::new(DummyOcr),
+            http: Arc::new(DummyHttp),
+            sound: Arc::new(DummySound),
+            hotkeys: Arc::new(DummyHotkeys),
+            notifier: Arc::new(DummyNotifier),
+            sysinfo: Arc::new(DummySysInfo),
+        };
+        let ctx = AppContext::new(
+            dir.clone(),
+            dir.join("app.exe"),
+            "0.43.2".into(),
+            String::new(),
+            String::new(),
+            ports,
+            Arc::new(DummyEvents),
+        );
+
+        let mut rot = default_routine();
+        rot.insert(
+            "itens".into(),
+            json!([{"tipo": "esperar", "segundos": 100.0}]),
+        );
+        rot.insert("voltas".into(), json!(0));
+        let lines = simulate_active_routine(&ctx, &rot);
+        assert!(
+            lines.iter().any(|(t, _)| *t > 300.0),
+            "expected simulation horizon > 300s, got last t = {:?}",
+            lines.last()
+        );
+        assert!(
+            lines.len() >= 65 && lines.len() <= 71,
+            "expected ~70 lines (+ continuation line), got {}",
+            lines.len()
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn wait_button_respects_configured_janela_rect() {
+        let dir = temp_test_dir("wait_btn_win");
+        let tmpl = textured_bgr(20, 20);
+        let mut frame = BgrImage::new(80, 80);
+        for y in 0..20 {
+            for x in 0..20 {
+                let s = (y * 20 + x) * 3;
+                let d = ((y + 10) * 80 + (x + 10)) * 3;
+                frame.bgr[d..d + 3].copy_from_slice(&tmpl.bgr[s..s + 3]);
+            }
+        }
+        let expected_rect = (100, 200, 80, 80);
+        let cap = Arc::new(RecordingCapture {
+            frame,
+            regions: Mutex::new(vec![]),
+        });
+        let win = Arc::new(FixedWindow {
+            rect: expected_rect,
+            queried: Mutex::new(vec![]),
+        });
+        let ports = PlatformPorts {
+            capture: cap.clone(),
+            input: Arc::new(DummyInput),
+            window: win.clone(),
+            ocr: Arc::new(DummyOcr),
+            http: Arc::new(DummyHttp),
+            sound: Arc::new(DummySound),
+            hotkeys: Arc::new(DummyHotkeys),
+            notifier: Arc::new(DummyNotifier),
+            sysinfo: Arc::new(DummySysInfo),
+        };
+        let ctx = AppContext::new(
+            dir.clone(),
+            dir.join("app.exe"),
+            "0.43.2".into(),
+            String::new(),
+            String::new(),
+            ports,
+            Arc::new(DummyEvents),
+        );
+
+        let png_path = ctx.game_dir(GENERAL_SLUG).join("botoes").join("ok.png");
+        std::fs::create_dir_all(png_path.parent().unwrap()).unwrap();
+        let mut rgb = vec![0u8; 20 * 20 * 3];
+        for i in (0..tmpl.bgr.len()).step_by(3) {
+            rgb[i] = tmpl.bgr[i + 2];
+            rgb[i + 1] = tmpl.bgr[i + 1];
+            rgb[i + 2] = tmpl.bgr[i];
+        }
+        image::save_buffer(&png_path, &rgb, 20, 20, image::ColorType::Rgb8).unwrap();
+        let (cfg_path, _) = ctx.buttons_config_paths(GENERAL_SLUG);
+        let mut raw = serde_json::Map::new();
+        raw.insert("ok".into(), json!({"imagem": "ok.png", "acao": "clicar"}));
+        save_buttons_raw(&cfg_path, &raw).unwrap();
+
+        let mut stage = LiveRoutineStage {
+            ctx: Arc::new(ctx),
+            slug: GENERAL_SLUG.into(),
+            janela: Some("JogoAlvo".into()),
+            t_epoch: Instant::now(),
+            scale_cfg: ScaleConfig::default(),
+            confidence: 0.8,
+            total_clicks: BTreeMap::new(),
+            total_drags: BTreeMap::new(),
+            rounds: 0,
+            paused_sec: 0.0,
+            stop_key: "F9".into(),
+        };
+
+        let found = stage.wait_button("ok", 1.0, "aparecer");
+        assert_eq!(found, Some(true));
+        let queried = win.queried.lock().unwrap().clone();
+        assert_eq!(queried, vec![Some("JogoAlvo".to_string())]);
+        let regions = cap.regions.lock().unwrap().clone();
+        assert_eq!(regions, vec![Some(expected_rect)]);
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

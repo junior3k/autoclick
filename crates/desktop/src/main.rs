@@ -27,9 +27,9 @@ use gpui_kit::{
     size,
 };
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-use state::{AppModel, GlobalAppModel};
+use state::{AppModel, GlobalAppModel, GlobalMouseCoord, MouseCoordState};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::Duration;
 use theme::apply_theme;
@@ -45,6 +45,16 @@ static ICON_PNG: &[u8] = include_bytes!("../icons/icon.png");
 struct GpuiEventSink {
     tray: OnceLock<Arc<TrayController>>,
     tx: async_channel::Sender<AppEvent>,
+    last_tray_state: AtomicU8,
+}
+
+fn tray_state_code(state: &str) -> u8 {
+    match state {
+        "reproduzindo" | "automatico" | "rotina" => 1,
+        "pausado" => 2,
+        "gravando" | "gravar" => 3,
+        _ => 0,
+    }
 }
 
 impl GpuiEventSink {
@@ -52,6 +62,7 @@ impl GpuiEventSink {
         Self {
             tray: OnceLock::new(),
             tx,
+            last_tray_state: AtomicU8::new(u8::MAX),
         }
     }
 
@@ -63,23 +74,27 @@ impl GpuiEventSink {
 impl EventSink for GpuiEventSink {
     fn emit(&self, event: AppEvent) {
         if let Some(tray) = self.tray.get() {
-            if let AppEvent::Status {
-                modo,
-                pausado,
-                rodando,
-                ..
-            } = &event
-            {
-                let tray_st = if !*rodando {
+            let next_st = match &event {
+                AppEvent::Status {
+                    modo,
+                    pausado,
+                    rodando,
+                    ..
+                } => Some(if !*rodando {
                     "parado"
                 } else if *pausado {
                     "pausado"
                 } else {
                     modo.as_str()
-                };
-                tray.set_state(tray_st);
-            } else if matches!(event, AppEvent::Finished { .. }) {
-                tray.set_state("parado");
+                }),
+                AppEvent::Finished { .. } => Some("parado"),
+                _ => None,
+            };
+            if let Some(tray_st) = next_st {
+                let code = tray_state_code(tray_st);
+                if self.last_tray_state.swap(code, Ordering::Relaxed) != code {
+                    tray.set_state(tray_st);
+                }
             }
         }
         let _ = self.tx.send_blocking(event);
@@ -133,6 +148,57 @@ fn parse_confirm_arg() -> Option<PathBuf> {
 }
 
 #[cfg(windows)]
+fn extract_native_hwnd(window: &gpui_kit::Window) -> isize {
+    if let Ok(handle) = HasWindowHandle::window_handle(window)
+        && let RawWindowHandle::Win32(win32) = handle.as_raw()
+    {
+        return win32.hwnd.get();
+    }
+    0
+}
+
+#[cfg(not(windows))]
+fn extract_native_hwnd(_window: &gpui_kit::Window) -> isize {
+    0
+}
+
+#[cfg(windows)]
+pub fn hide_native_hwnd(hwnd_raw: isize) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SW_HIDE, ShowWindow};
+    if hwnd_raw != 0 {
+        let hwnd = hwnd_raw as windows_sys::Win32::Foundation::HWND;
+        // SAFETY: `hwnd` is the live Win32 handle owned by GPUI's window.
+        unsafe {
+            ShowWindow(hwnd, SW_HIDE);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+pub fn hide_native_hwnd(_hwnd_raw: isize) {}
+
+#[cfg(windows)]
+pub fn show_native_hwnd(hwnd_raw: isize) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        IsIconic, SW_RESTORE, SW_SHOW, SetForegroundWindow, ShowWindow,
+    };
+    if hwnd_raw != 0 {
+        let hwnd = hwnd_raw as windows_sys::Win32::Foundation::HWND;
+        // SAFETY: `hwnd` is the live Win32 handle owned by GPUI's window.
+        unsafe {
+            ShowWindow(hwnd, SW_SHOW);
+            if IsIconic(hwnd) != 0 {
+                ShowWindow(hwnd, SW_RESTORE);
+            }
+            SetForegroundWindow(hwnd);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+pub fn show_native_hwnd(_hwnd_raw: isize) {}
+
+#[cfg(windows)]
 fn focus_native_hwnd(window: &gpui_kit::Window) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         IsIconic, SW_RESTORE, SetForegroundWindow, ShowWindow,
@@ -154,7 +220,11 @@ fn focus_native_hwnd(window: &gpui_kit::Window) {
 #[cfg(not(windows))]
 fn focus_native_hwnd(_window: &gpui_kit::Window) {}
 
-fn open_main_window(cx: &mut App, model_entity: gpui_kit::Entity<AppModel>) {
+fn open_main_window(
+    cx: &mut App,
+    model_entity: gpui_kit::Entity<AppModel>,
+    confirm_path: Option<PathBuf>,
+) {
     let bounds = Bounds::centered(None, size(px(960.0), px(640.0)), cx);
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
@@ -172,33 +242,47 @@ fn open_main_window(cx: &mut App, model_entity: gpui_kit::Entity<AppModel>) {
 
     let model_for_build = model_entity.clone();
     let task = gpui_kit::open_window(options, cx, move |window, cx| {
+        let hwnd_raw = extract_native_hwnd(window);
+        model_for_build.update(cx, |m, cx| {
+            m.main_hwnd.store(hwnd_raw, Ordering::SeqCst);
+            m.set_window_visible(true);
+            cx.notify();
+        });
+
         let model_close = model_for_build.clone();
         window.on_window_should_close(cx, move |_window, cx| {
-            let (tray_on, explicit, ctx_clone) = {
+            let (tray_on, explicit, ctx_clone, hwnd) = {
                 let m = model_close.read(cx);
-                (is_tray_enabled(&m.ctx), m.explicit_quit, m.ctx.clone())
+                (
+                    is_tray_enabled(&m.ctx),
+                    m.explicit_quit,
+                    m.ctx.clone(),
+                    m.main_hwnd.load(Ordering::SeqCst),
+                )
             };
             if explicit || !tray_on {
                 ctx_clone.run.request_stop();
                 model_close.update(cx, |m, _| {
                     m.set_window_visible(false);
                     m.active_window = None;
+                    m.main_hwnd.store(0, Ordering::SeqCst);
                 });
                 cx.quit();
                 true
             } else {
+                hide_native_hwnd(hwnd);
                 model_close.update(cx, |m, cx| {
                     m.set_window_visible(false);
-                    m.active_window = None;
                     cx.notify();
                 });
-                true
+                std::thread::spawn(move || {
+                    ctx_clone.ports.notifier.notify(
+                        "Enviado para a bandeja",
+                        "Para abrir de novo, clique no ícone perto do relógio.",
+                    );
+                });
+                false
             }
-        });
-
-        model_for_build.update(cx, |m, cx| {
-            m.set_window_visible(true);
-            cx.notify();
         });
 
         let model_shell = model_for_build.clone();
@@ -215,6 +299,9 @@ fn open_main_window(cx: &mut App, model_entity: gpui_kit::Entity<AppModel>) {
                     window.activate_window();
                     focus_native_hwnd(window);
                 });
+                if let Some(ref p) = confirm_path {
+                    let _ = std::fs::write(p, "ok");
+                }
             });
         }
     })
@@ -231,6 +318,7 @@ fn main() {
     let confirm_path = parse_confirm_arg();
     let exe_path = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("autoclick.exe"));
     let base_dir = resolve_base_dir(&exe_path);
+    let _ = autoclick_storage::paths::migrate_legacy_layout(&base_dir);
 
     let (ev_tx, ev_rx) = async_channel::unbounded::<AppEvent>();
     let (tray_tx, tray_rx) = async_channel::unbounded::<TrayCommand>();
@@ -290,6 +378,12 @@ fn main() {
         .with_quit_mode(QuitMode::Explicit)
         .run(move |cx| {
             gpui_kit::init(cx);
+            let _ = cx.text_system().add_fonts(
+                assets::INTER_FONTS
+                    .iter()
+                    .map(|bytes| std::borrow::Cow::Borrowed(*bytes))
+                    .collect(),
+            );
 
             let model_entity = cx.new(|_| {
                 AppModel::new(
@@ -300,15 +394,13 @@ fn main() {
                 )
             });
             cx.set_global(GlobalAppModel(model_entity.clone()));
+            let mouse_entity = cx.new(|_| MouseCoordState::default());
+            cx.set_global(GlobalMouseCoord(mouse_entity.clone()));
 
             let initial_tema = model_entity.read(cx).tema();
             apply_theme(cx, initial_tema);
 
-            open_main_window(cx, model_entity.clone());
-
-            if let Some(ref p) = confirm_path {
-                let _ = std::fs::write(p, "ok");
-            }
+            open_main_window(cx, model_entity.clone(), confirm_path.clone());
 
             if ctx_app.mouse_coord_enabled.load(Ordering::SeqCst) {
                 let pos = ctx_app.ports.input.cursor_pos();
@@ -334,17 +426,41 @@ fn main() {
                 });
             }
 
-            // Event loop bridge: backend AppEvent -> AppModel (0 repaints when hidden in tray)
+            // Event loop bridge: coalesced backend AppEvent -> AppModel (0 repaints when hidden in tray)
             let model_ev = model_entity.clone();
+            let mouse_ev = mouse_entity.clone();
             cx.spawn(async move |cx| {
-                while let Ok(ev) = ev_rx.recv().await {
+                while let Ok(first_ev) = ev_rx.recv().await {
+                    let mut batch = vec![first_ev];
+                    while let Ok(more) = ev_rx.try_recv() {
+                        batch.push(more);
+                    }
                     let () = cx.update(|cx| {
+                        let mut latest_mouse = None;
+                        let mut notify_model = false;
                         model_ev.update(cx, |m, cx| {
-                            m.handle_app_event(ev, cx);
-                            if m.window_visible.load(Ordering::Relaxed) {
+                            for ev in batch {
+                                if let AppEvent::Mouse { x, y } = ev {
+                                    latest_mouse = Some((x, y));
+                                    m.mouse_coord = Some((x, y));
+                                } else if m.handle_app_event(ev, cx) {
+                                    notify_model = true;
+                                }
+                            }
+                            if notify_model && m.window_visible.load(Ordering::Relaxed) {
                                 cx.notify();
                             }
                         });
+                        if let Some(pos) = latest_mouse
+                            && window_visible.load(Ordering::Relaxed)
+                        {
+                            mouse_ev.update(cx, |ms, cx| {
+                                if ms.coord != Some(pos) {
+                                    ms.coord = Some(pos);
+                                    cx.notify();
+                                }
+                            });
+                        }
                     });
                 }
             })
@@ -356,14 +472,22 @@ fn main() {
                 while let Ok(cmd) = tray_rx.recv().await {
                     let () = cx.update(|cx| match cmd {
                         TrayCommand::Show => {
-                            let existing = model_tray.read(cx).active_window;
+                            let (existing, hwnd) = {
+                                let m = model_tray.read(cx);
+                                (m.active_window, m.main_hwnd.load(Ordering::SeqCst))
+                            };
                             if let Some(handle) = existing {
+                                show_native_hwnd(hwnd);
+                                model_tray.update(cx, |m, cx| {
+                                    m.set_window_visible(true);
+                                    cx.notify();
+                                });
                                 let _ = handle.update(cx, |_, window, _| {
                                     window.activate_window();
                                     focus_native_hwnd(window);
                                 });
                             } else {
-                                open_main_window(cx, model_tray.clone());
+                                open_main_window(cx, model_tray.clone(), None);
                             }
                         }
                         TrayCommand::ConfigChanged => {
@@ -387,14 +511,15 @@ fn main() {
             })
             .detach();
 
-            // Conditional 250ms countdown ticker (only wakes UI when countdown is active and window is visible)
+            // Conditional countdown ticker (250ms while waiting, 1000ms idle)
             let model_tick = model_entity;
             cx.spawn(async move |cx| {
+                let mut sleep_ms = 1000u64;
                 loop {
                     cx.background_executor()
-                        .timer(Duration::from_millis(250))
+                        .timer(Duration::from_millis(sleep_ms))
                         .await;
-                    let should_stop = cx.update(|cx| {
+                    let next_ms = cx.update(|cx| {
                         let (visible, has_wait) = {
                             let m = model_tick.read(cx);
                             (
@@ -409,12 +534,12 @@ fn main() {
                                 }
                                 cx.notify();
                             });
+                            250u64
+                        } else {
+                            1000u64
                         }
-                        false
                     });
-                    if should_stop {
-                        break;
-                    }
+                    sleep_ms = next_ms;
                 }
             })
             .detach();

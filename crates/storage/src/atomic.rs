@@ -5,14 +5,19 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::Path;
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
+
 pub fn write_atomic_bytes(path: &Path, data: &[u8]) -> io::Result<()> {
     if let Some(parent) = path.parent()
         && !parent.as_os_str().is_empty()
     {
         fs::create_dir_all(parent)?;
     }
+    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
     let tmp_name = format!(
-        ".{}.{}.tmp",
+        ".{}.{}.{seq}.tmp",
         path.file_name()
             .and_then(|n| n.to_str())
             .unwrap_or("autoclick"),
@@ -23,7 +28,6 @@ pub fn write_atomic_bytes(path: &Path, data: &[u8]) -> io::Result<()> {
         let mut f = fs::File::create(&tmp)?;
         f.write_all(data)?;
         f.flush()?;
-        let _ = f.sync_all();
     }
     if let Err(err) = fs::rename(&tmp, path) {
         // On Windows, rename over an existing file can occasionally hit transient sharing locks.

@@ -1,9 +1,11 @@
 //! Win32 window enumeration, matching, client rect lookup, and focus helpers.
 
 use autoclick_application::ports::WindowInfo;
-use autoclick_domain::target::{WindowTarget, program_filename};
+use autoclick_domain::target::{WindowTarget, format_program_target, program_filename};
 use autoclick_domain::vision_types::Region;
-use std::time::Duration;
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant};
 use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM, POINT, RECT};
 use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
 use windows_sys::Win32::System::Console::GetConsoleWindow;
@@ -13,9 +15,14 @@ use windows_sys::Win32::System::Threading::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GA_ROOT, GWL_EXSTYLE, GetAncestor, GetClientRect, GetForegroundWindow,
-    GetWindowLongW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
+    GetWindowLongW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
     SW_RESTORE, SetForegroundWindow, ShowWindow, WS_EX_TOOLWINDOW, WindowFromPoint,
 };
+
+static HWND_CACHE: LazyLock<Mutex<HashMap<String, (isize, Instant)>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+static EXE_CACHE: LazyLock<Mutex<HashMap<u32, (String, Instant)>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
 pub type Janela = isize;
 
@@ -103,6 +110,12 @@ fn exe_of(h: HWND) -> String {
         if pid == 0 {
             return String::new();
         }
+        if let Ok(g) = EXE_CACHE.lock()
+            && let Some((cached, at)) = g.get(&pid)
+            && at.elapsed() < Duration::from_secs(5)
+        {
+            return cached.clone();
+        }
         let proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
         if proc.is_null() {
             return String::new();
@@ -114,7 +127,14 @@ fn exe_of(h: HWND) -> String {
         if ok == 0 {
             return String::new();
         }
-        program_filename(&String::from_utf16_lossy(&buf[..n as usize]))
+        let name = program_filename(&String::from_utf16_lossy(&buf[..n as usize]));
+        if let Ok(mut g) = EXE_CACHE.lock() {
+            if g.len() >= 256 {
+                g.clear();
+            }
+            g.insert(pid, (name.clone(), Instant::now()));
+        }
+        name
     }
 }
 
@@ -133,8 +153,7 @@ unsafe extern "system" fn enum_find_proc(h: HWND, lp: LPARAM) -> i32 {
         return 1;
     }
     let title = title_of(h);
-    let t = title.to_lowercase();
-    if t.is_empty() {
+    if title.is_empty() {
         return 1;
     }
     let prio = if let Some(p) = &b.program {
@@ -143,6 +162,7 @@ unsafe extern "system" fn enum_find_proc(h: HWND, lp: LPARAM) -> i32 {
         }
         i32::from(h != b.foreground)
     } else {
+        let t = title.to_lowercase();
         if !t.contains(&b.target) {
             return 1;
         }
@@ -161,8 +181,20 @@ unsafe extern "system" fn enum_find_proc(h: HWND, lp: LPARAM) -> i32 {
 
 #[must_use]
 pub fn find_window_handle(target: &str) -> Option<Janela> {
-    if target.trim().is_empty() {
+    let trimmed = target.trim();
+    if trimmed.is_empty() {
         return None;
+    }
+    let cache_key = trimmed.to_lowercase();
+    if let Ok(g) = HWND_CACHE.lock()
+        && let Some(&(h_raw, at)) = g.get(&cache_key)
+        && at.elapsed() < Duration::from_millis(1500)
+    {
+        let h = h_raw as HWND;
+        // SAFETY: Validating cached HWND before returning.
+        if unsafe { IsWindow(h) != 0 && IsWindowVisible(h) != 0 } {
+            return Some(h_raw);
+        }
     }
     let program = match WindowTarget::parse(target) {
         WindowTarget::Program(p) => Some(program_filename(p)),
@@ -171,15 +203,23 @@ pub fn find_window_handle(target: &str) -> Option<Janela> {
     // SAFETY: `GetForegroundWindow` and `GetConsoleWindow` are safe; `b` outlives `EnumWindows`.
     unsafe {
         let fg = GetForegroundWindow();
+        let fg_root = if fg.is_null() { fg } else { root_of(fg) };
         let mut b = SearchState {
-            target: target.trim().to_lowercase(),
+            target: cache_key.clone(),
             program,
-            foreground: if fg.is_null() { fg } else { root_of(fg) },
+            foreground: fg_root,
             console: GetConsoleWindow(),
             found: vec![],
         };
         EnumWindows(Some(enum_find_proc), (&raw mut b) as LPARAM);
-        b.found.into_iter().min().map(|(_, _, h)| h)
+        let found = b.found.into_iter().min().map(|(_, _, h)| h);
+        if let (Some(h), Ok(mut g)) = (found, HWND_CACHE.lock()) {
+            if g.len() >= 64 {
+                g.clear();
+            }
+            g.insert(cache_key, (h, Instant::now()));
+        }
+        found
     }
 }
 
@@ -217,7 +257,17 @@ unsafe extern "system" fn enum_list_proc(h: HWND, lp: LPARAM) -> i32 {
     }
     let rect = window_client_rect(h as Janela).unwrap_or((0, 0, 0, 0));
     let active = h == v.1;
-    v.0.push((active, WindowInfo { title, exe, rect }));
+    let valor_programa = format_program_target(&exe);
+    v.0.push((
+        active,
+        WindowInfo {
+            title,
+            exe,
+            rect,
+            ativa: active,
+            valor_programa,
+        },
+    ));
     1
 }
 
@@ -258,7 +308,12 @@ pub fn focus_window_handle(janela: Janela) -> bool {
         if attached {
             AttachThreadInput(tid_cur, tid_our, 0);
         }
-        std::thread::sleep(Duration::from_millis(200));
+        for _ in 0..20 {
+            if GetForegroundWindow() == h {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
         GetForegroundWindow() == h
     }
 }

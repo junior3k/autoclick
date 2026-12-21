@@ -4,8 +4,9 @@ use crate::atomic::{read_json, write_atomic_json};
 use autoclick_domain::py::{as_f64, py_str, truthy};
 use autoclick_domain::rules::{Rules, parse_rules_from_value, split_names, stage_to_fields};
 use serde_json::{Map, Value};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::fs;
+use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 pub fn load_buttons_raw(config: &Path) -> Result<Map<String, Value>, String> {
@@ -75,6 +76,14 @@ pub fn png_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
 }
 
 #[must_use]
+pub fn png_dimensions_from_path(path: &Path) -> Option<(u32, u32)> {
+    let mut f = fs::File::open(path).ok()?;
+    let mut buf = [0u8; 24];
+    f.read_exact(&mut buf).ok()?;
+    png_dimensions(&buf)
+}
+
+#[must_use]
 pub fn list_png_names(dir: &Path) -> Vec<String> {
     let Ok(rd) = fs::read_dir(dir) else {
         return vec![];
@@ -103,26 +112,37 @@ pub fn find_png_path(dir: &Path, name: &str) -> Option<PathBuf> {
 #[must_use]
 pub fn validate_buttons_config(config: &Path, dir: &Path) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = Vec::new();
-    let mut add = |level: &str, msg: String| out.push((level.to_string(), msg));
     if !config.is_file() {
-        add(
-            "aviso",
+        out.push((
+            "aviso".to_string(),
             format!(
                 "'{}' não existe (sem regras: tudo será clicado).",
                 config.display()
             ),
-        );
+        ));
         return out;
     }
     if let Err(e) = load_merged_rules(config, None) {
-        add("erro", e);
+        out.push(("erro".to_string(), e));
         return out;
     }
     let Ok(data) = load_buttons_raw(config) else {
         return out;
     };
     let pngs: BTreeSet<String> = list_png_names(dir).into_iter().collect();
-    if !dir.is_dir() {
+    validate_buttons_config_loaded(&data, &pngs, dir)
+}
+
+#[must_use]
+pub fn validate_buttons_config_loaded(
+    data: &Map<String, Value>,
+    pngs: &BTreeSet<String>,
+    dir: &Path,
+) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    let mut add = |level: &str, msg: String| out.push((level.to_string(), msg));
+    let dir_exists = dir.is_dir();
+    if !dir_exists {
         add(
             "aviso",
             format!("a pasta de imagens '{}' não existe.", dir.display()),
@@ -145,7 +165,7 @@ pub fn validate_buttons_config(config: &Path, dir: &Path) -> Vec<(String, String
             });
 
     for (name, r) in &rules_raw {
-        if !pngs.contains(name.as_str()) && dir.is_dir() {
+        if dir_exists && !pngs.contains(name.as_str()) {
             add(
                 "aviso",
                 format!("'{name}' tem regra mas não há imagem com esse nome na pasta."),
@@ -219,10 +239,11 @@ pub fn validate_buttons_config(config: &Path, dir: &Path) -> Vec<(String, String
     out
 }
 
-/// Per-game undo stack for `botoes.json` edits (fixes global shared undo bug).
+/// Per-game undo/redo stack for `botoes.json` edits (isolated per game config path).
 #[derive(Default)]
 pub struct PerGameUndoStack {
-    stacks: HashMap<PathBuf, Vec<Map<String, Value>>>,
+    stacks: HashMap<PathBuf, VecDeque<Map<String, Value>>>,
+    redo_stacks: HashMap<PathBuf, VecDeque<Map<String, Value>>>,
     max_depth: usize,
 }
 
@@ -231,24 +252,129 @@ impl PerGameUndoStack {
     pub fn new(max_depth: usize) -> Self {
         Self {
             stacks: HashMap::new(),
+            redo_stacks: HashMap::new(),
             max_depth: max_depth.max(1),
         }
     }
 
     pub fn push(&mut self, config_path: &Path, snapshot: Map<String, Value>) {
         let stack = self.stacks.entry(config_path.to_path_buf()).or_default();
-        stack.push(snapshot);
+        stack.push_back(snapshot);
         if stack.len() > self.max_depth {
-            stack.remove(0);
+            stack.pop_front();
+        }
+        if let Some(redo) = self.redo_stacks.get_mut(config_path) {
+            redo.clear();
         }
     }
 
     pub fn pop(&mut self, config_path: &Path) -> Option<Map<String, Value>> {
-        self.stacks.get_mut(config_path)?.pop()
+        self.stacks.get_mut(config_path)?.pop_back()
+    }
+
+    pub fn undo(
+        &mut self,
+        config_path: &Path,
+        current: Map<String, Value>,
+    ) -> Option<Map<String, Value>> {
+        let prev = self.stacks.get_mut(config_path)?.pop_back()?;
+        let redo = self
+            .redo_stacks
+            .entry(config_path.to_path_buf())
+            .or_default();
+        redo.push_back(current);
+        if redo.len() > self.max_depth {
+            redo.pop_front();
+        }
+        Some(prev)
+    }
+
+    pub fn redo(
+        &mut self,
+        config_path: &Path,
+        current: Map<String, Value>,
+    ) -> Option<Map<String, Value>> {
+        let next = self.redo_stacks.get_mut(config_path)?.pop_back()?;
+        let undo = self.stacks.entry(config_path.to_path_buf()).or_default();
+        undo.push_back(current);
+        if undo.len() > self.max_depth {
+            undo.pop_front();
+        }
+        Some(next)
     }
 
     #[must_use]
     pub fn can_undo(&self, config_path: &Path) -> bool {
         self.stacks.get(config_path).is_some_and(|s| !s.is_empty())
+    }
+
+    #[must_use]
+    pub fn can_redo(&self, config_path: &Path) -> bool {
+        self.redo_stacks
+            .get(config_path)
+            .is_some_and(|s| !s.is_empty())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn snap(label: &str) -> Map<String, Value> {
+        let mut m = Map::new();
+        m.insert(label.into(), json!({"acao": "clicar"}));
+        m
+    }
+
+    #[test]
+    fn undo_redo_stack_is_isolated_per_game_and_clears_redo_on_new_push() {
+        let game_a = PathBuf::from("jogos/a/botoes.json");
+        let game_b = PathBuf::from("jogos/b/botoes.json");
+        let mut hist = PerGameUndoStack::new(2);
+
+        let a0 = Map::new();
+        let a1 = snap("play");
+        let a2 = snap("start");
+        let b0 = Map::new();
+        let b1 = snap("skip");
+
+        hist.push(&game_a, a0.clone());
+        hist.push(&game_a, a1.clone());
+        hist.push(&game_b, b0.clone());
+
+        assert!(hist.can_undo(&game_a));
+        assert!(!hist.can_redo(&game_a));
+        assert!(hist.can_undo(&game_b));
+        assert!(!hist.can_redo(&game_b));
+
+        // Undo A twice: A2 -> A1 -> A0, without affecting B
+        let cur_a = hist.undo(&game_a, a2.clone()).unwrap();
+        assert_eq!(cur_a, a1);
+        assert!(hist.can_redo(&game_a));
+        assert!(!hist.can_redo(&game_b));
+
+        let cur_a = hist.undo(&game_a, cur_a).unwrap();
+        assert_eq!(cur_a, a0);
+        assert!(!hist.can_undo(&game_a));
+        assert!(hist.can_redo(&game_a));
+
+        // Redo A once: A0 -> A1
+        let cur_a = hist.redo(&game_a, cur_a).unwrap();
+        assert_eq!(cur_a, a1);
+        assert!(hist.can_undo(&game_a));
+        assert!(hist.can_redo(&game_a));
+
+        // New edit on A clears A's redo stack, while B remains untouched
+        hist.push(&game_a, cur_a);
+        assert!(!hist.can_redo(&game_a));
+        assert!(hist.can_undo(&game_b));
+
+        // Undo and redo B independently
+        let cur_b = hist.undo(&game_b, b1.clone()).unwrap();
+        assert_eq!(cur_b, b0);
+        assert!(hist.can_redo(&game_b));
+        assert_eq!(hist.redo(&game_b, cur_b).unwrap(), b1);
+        assert!(!hist.can_redo(&game_b));
     }
 }

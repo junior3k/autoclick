@@ -1,7 +1,7 @@
 //! PNG decoding/encoding backed by `image` crate with OpenCV-compatible BGR8 layout.
 
 use autoclick_domain::scanner::FrameImage;
-use image::codecs::png::PngEncoder;
+use image::codecs::png::{CompressionType, FilterType, PngEncoder};
 use image::{ColorType, DynamicImage, ImageEncoder, ImageFormat};
 use std::fmt;
 use std::io::Cursor;
@@ -54,11 +54,29 @@ impl BgrImage {
     }
 
     #[must_use]
+    pub fn into_frame_image(self) -> FrameImage {
+        FrameImage {
+            w: self.w,
+            h: self.h,
+            bgr: self.bgr,
+        }
+    }
+
+    #[must_use]
     pub fn to_frame_image(&self) -> FrameImage {
         FrameImage {
             w: self.w,
             h: self.h,
             bgr: self.bgr.clone(),
+        }
+    }
+
+    #[must_use]
+    pub fn from_frame_image_owned(frame: FrameImage) -> Self {
+        Self {
+            w: frame.w,
+            h: frame.h,
+            bgr: frame.bgr,
         }
     }
 
@@ -78,18 +96,17 @@ pub fn decode_png(data: &[u8]) -> Result<BgrImage, String> {
     }
     let dyn_img = image::load_from_memory_with_format(data, ImageFormat::Png)
         .map_err(|e| format!("falha ao ler PNG: {e}"))?;
-    Ok(dynamic_to_bgr(&dyn_img))
+    Ok(dynamic_to_bgr(dyn_img))
 }
 
-fn dynamic_to_bgr(img: &DynamicImage) -> BgrImage {
-    let rgb = img.to_rgb8();
+fn dynamic_to_bgr(img: DynamicImage) -> BgrImage {
+    let rgb = img.into_rgb8();
     let (w, h) = (rgb.width() as usize, rgb.height() as usize);
-    let raw = rgb.into_raw();
-    let mut bgr = Vec::with_capacity(w * h * 3);
-    for px in raw.as_chunks::<3>().0 {
-        bgr.extend_from_slice(&[px[2], px[1], px[0]]);
+    let mut raw = rgb.into_raw();
+    for px in raw.as_chunks_mut::<3>().0 {
+        px.swap(0, 2);
     }
-    BgrImage { w, h, bgr }
+    BgrImage { w, h, bgr: raw }
 }
 
 pub fn encode_png(img: &BgrImage) -> Result<Vec<u8>, String> {
@@ -98,7 +115,11 @@ pub fn encode_png(img: &BgrImage) -> Result<Vec<u8>, String> {
         rgb.extend_from_slice(&[px[2], px[1], px[0]]);
     }
     let mut out = Vec::new();
-    let encoder = PngEncoder::new(Cursor::new(&mut out));
+    let encoder = PngEncoder::new_with_quality(
+        Cursor::new(&mut out),
+        CompressionType::Fast,
+        FilterType::Sub,
+    );
     encoder
         .write_image(&rgb, img.w as u32, img.h as u32, ColorType::Rgb8.into())
         .map_err(|e| format!("falha ao gravar PNG: {e}"))?;

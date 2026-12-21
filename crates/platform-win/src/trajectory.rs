@@ -15,12 +15,7 @@ pub fn pontos_suaves(de: (i64, i64), para: (i64, i64), passos: i64) -> Vec<(i64,
 }
 
 fn arred(x: f64) -> i64 {
-    let r = x.round();
-    if ((x - x.trunc()).abs() - 0.5).abs() < f64::EPSILON && (r as i64) % 2 != 0 {
-        (r - x.signum()) as i64
-    } else {
-        r as i64
-    }
+    x.round_ties_even() as i64
 }
 
 #[must_use]

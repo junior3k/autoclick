@@ -675,10 +675,11 @@ pub fn sort_events(mut e: Vec<Event>) -> Vec<Event> {
 
 #[must_use]
 pub fn delete_events(events: &[Event], indices: &[usize]) -> Vec<Event> {
+    let drop_set: std::collections::HashSet<usize> = indices.iter().copied().collect();
     events
         .iter()
         .enumerate()
-        .filter(|(i, _)| !indices.contains(i))
+        .filter(|(i, _)| !drop_set.contains(i))
         .map(|(_, e)| e.clone())
         .collect()
 }

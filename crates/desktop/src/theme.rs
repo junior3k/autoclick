@@ -1,7 +1,7 @@
 //! Dark and light color palettes matching `ui/src/css/tema.css` and syncing `gpui-component` Theme.
 
 use gpui_kit::component::theme::{Theme, ThemeMode};
-use gpui_kit::{App, Hsla, px, rgb};
+use gpui_kit::{App, BoxShadow, Hsla, point, px, rgb, rgba};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TemaId {
@@ -50,6 +50,7 @@ pub struct AppPalette {
     pub ok: Hsla,
     pub aviso: Hsla,
     pub ponto: Hsla,
+    pub shadow_color: Hsla,
 }
 
 fn c(hex: u32) -> Hsla {
@@ -81,6 +82,7 @@ impl AppPalette {
                 ok: c(0x3ecf8e),
                 aviso: c(0xf2b441),
                 ponto: c(0x7c869a),
+                shadow_color: rgba(0x0000_0073).into(),
             },
             TemaId::Claro => Self {
                 bg: c(0xf1f4f9),
@@ -103,8 +105,31 @@ impl AppPalette {
                 ok: c(0x12a36b),
                 aviso: c(0xb97d00),
                 ponto: c(0x9aa5ba),
+                shadow_color: rgba(0x141e_3c2e).into(),
             },
         }
+    }
+
+    #[must_use]
+    pub fn menu_shadow(self) -> Vec<BoxShadow> {
+        vec![BoxShadow {
+            color: self.shadow_color,
+            offset: point(px(0.0), px(10.0)),
+            blur_radius: px(30.0),
+            spread_radius: px(0.0),
+            inset: false,
+        }]
+    }
+
+    #[must_use]
+    pub fn modal_shadow() -> Vec<BoxShadow> {
+        vec![BoxShadow {
+            color: rgba(0x0000_0066).into(),
+            offset: point(px(0.0), px(12.0)),
+            blur_radius: px(40.0),
+            spread_radius: px(0.0),
+            inset: false,
+        }]
     }
 }
 
@@ -116,7 +141,7 @@ pub fn apply_theme(cx: &mut App, tema: TemaId) {
     Theme::change(mode, None, cx);
     let pal = AppPalette::for_tema(tema);
     Theme::update(cx, |theme| {
-        theme.font_family = "Segoe UI".into();
+        theme.font_family = "Inter".into();
         theme.mono_font_family = "Consolas".into();
         theme.font_size = px(13.0);
         theme.mono_font_size = px(12.0);
@@ -128,11 +153,11 @@ pub fn apply_theme(cx: &mut App, tema: TemaId) {
         theme.colors.input = pal.borda;
         theme.colors.primary = pal.acento;
         theme.colors.primary_foreground = pal.sobre_acento;
-        theme.colors.primary_hover = pal.acento;
+        theme.colors.primary_hover = opaque_hover(pal.acento);
         theme.colors.primary_active = pal.acento;
         theme.colors.secondary = pal.botao;
         theme.colors.secondary_foreground = pal.texto;
-        theme.colors.secondary_hover = pal.botao;
+        theme.colors.secondary_hover = opaque_hover(pal.botao);
         theme.colors.muted = pal.campo;
         theme.colors.muted_foreground = pal.mudo;
         theme.colors.accent = pal.cartao;

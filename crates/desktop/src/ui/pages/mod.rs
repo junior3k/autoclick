@@ -2,6 +2,7 @@ pub mod ajuda;
 pub mod automatico;
 pub mod botoes;
 pub mod config;
+pub mod crop_box;
 pub mod ferramentas;
 pub mod gravar;
 pub mod historico;

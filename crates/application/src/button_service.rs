@@ -5,14 +5,13 @@ use autoclick_domain::rules::{
     FormFields, fields_to_rule, fields_to_stage, rule_to_fields, stage_to_fields, summarize_rule,
 };
 use autoclick_storage::buttons_store::{
-    find_png_path, list_png_names, load_buttons_raw, png_dimensions, save_buttons_raw,
+    find_png_path, list_png_names, load_buttons_raw, save_buttons_raw,
     validate_buttons_config,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use specta::Type;
 use std::collections::BTreeSet;
-use std::fs;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct ButtonItem {
@@ -28,38 +27,76 @@ pub struct ButtonItem {
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct ButtonsOverview {
     pub jogo: String,
+    pub jogo_nome: String,
+    pub pasta_relativa: String,
+    pub erro: Option<String>,
     pub botoes: Vec<ButtonItem>,
     pub etapas: Vec<FormFields>,
     pub problemas: Vec<(String, String)>,
     pub pode_desfazer: bool,
+    pub pode_refazer: bool,
 }
 
 #[must_use]
 pub fn get_buttons_overview(ctx: &AppContext) -> ButtonsOverview {
     let slug = ctx.active_game_slug();
+    let jogo_nome = {
+        let n = ctx.active_game().nome;
+        if n.trim().is_empty() { slug.clone() } else { n }
+    };
     let (cfg_path, _) = ctx.buttons_config_paths(&slug);
     let img_dir = ctx.game_dir(&slug).join("botoes");
-    let raw = load_buttons_raw(&cfg_path).unwrap_or_default();
-    let pngs = list_png_names(&img_dir);
+    let pasta_relativa = img_dir
+        .strip_prefix(&ctx.base_dir)
+        .map_or_else(|_| img_dir.display().to_string(), |p| p.display().to_string());
 
-    let mut all_names: BTreeSet<String> = pngs.iter().cloned().collect();
-    for k in raw.keys() {
-        if !k.starts_with('_') {
-            all_names.insert(k.clone());
+    let raw = match load_buttons_raw(&cfg_path) {
+        Ok(r) => r,
+        Err(e) => {
+            let problemas = validate_buttons_config(&cfg_path, &img_dir);
+            return ButtonsOverview {
+                jogo: slug,
+                jogo_nome,
+                pasta_relativa,
+                erro: Some(e),
+                botoes: vec![],
+                etapas: vec![],
+                problemas,
+                pode_desfazer: false,
+                pode_refazer: false,
+            };
+        }
+    };
+    let pngs = list_png_names(&img_dir);
+    let png_set: BTreeSet<&str> = pngs.iter().map(String::as_str).collect();
+
+    let mut ordered_names: Vec<String> = Vec::new();
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    for (k, v) in &raw {
+        if !k.starts_with('_') && v.is_object() {
+            ordered_names.push(k.clone());
+            seen.insert(k.clone());
+        }
+    }
+    for p in &pngs {
+        if !seen.contains(p) {
+            ordered_names.push(p.clone());
+            seen.insert(p.clone());
         }
     }
 
-    let png_set: BTreeSet<&str> = pngs.iter().map(String::as_str).collect();
-    let mut botoes = Vec::with_capacity(all_names.len());
-    for nome in all_names {
+    let mut botoes = Vec::with_capacity(ordered_names.len());
+    for nome in ordered_names {
         let tem_imagem = png_set.contains(nome.as_str());
         let rule_obj = raw.get(&nome).and_then(Value::as_object);
         let tem_regra = rule_obj.is_some();
-        let resumo = rule_obj.map_or_else(|| "clicar (padrão)".into(), summarize_rule);
+        let resumo = rule_obj.map_or_else(
+            || "sem regra: é clicado sempre que aparece".into(),
+            summarize_rule,
+        );
         let (largura, altura) = if tem_imagem
             && let Some(p) = find_png_path(&img_dir, &nome)
-            && let Ok(bytes) = fs::read(&p)
-            && let Some((w, h)) = png_dimensions(&bytes)
+            && let Some((w, h)) = autoclick_storage::buttons_store::png_dimensions_from_path(&p)
         {
             (Some(w), Some(h))
         } else {
@@ -88,15 +125,24 @@ pub fn get_buttons_overview(ctx: &AppContext) -> ButtonsOverview {
                 .collect()
         });
 
-    let problemas = validate_buttons_config(&cfg_path, &img_dir);
-    let pode_desfazer = ctx.undo_stack.lock().is_ok_and(|s| s.can_undo(&cfg_path));
+    let png_owned_set: BTreeSet<String> = pngs.into_iter().collect();
+    let problemas =
+        autoclick_storage::buttons_store::validate_buttons_config_loaded(&raw, &png_owned_set, &img_dir);
+    let (pode_desfazer, pode_refazer) = ctx
+        .undo_stack
+        .lock()
+        .map_or((false, false), |s| (s.can_undo(&cfg_path), s.can_redo(&cfg_path)));
 
     ButtonsOverview {
         jogo: slug,
+        jogo_nome,
+        pasta_relativa,
+        erro: None,
         botoes,
         etapas,
         problemas,
         pode_desfazer,
+        pode_refazer,
     }
 }
 
@@ -185,14 +231,31 @@ pub fn save_stages(ctx: &AppContext, stages: &[FormFields]) -> Result<Vec<String
 pub fn undo_buttons_edit(ctx: &AppContext) -> Result<bool, String> {
     let slug = ctx.active_game_slug();
     let (cfg_path, _) = ctx.buttons_config_paths(&slug);
+    let current = load_buttons_raw(&cfg_path).unwrap_or_default();
     let snapshot = ctx
         .undo_stack
         .lock()
         .map_err(|_| "erro interno".to_string())?
-        .pop(&cfg_path);
+        .undo(&cfg_path, current);
     let Some(prev) = snapshot else {
         return Ok(false);
     };
     save_buttons_raw(&cfg_path, &prev)?;
+    Ok(true)
+}
+
+pub fn redo_buttons(ctx: &AppContext) -> Result<bool, String> {
+    let slug = ctx.active_game_slug();
+    let (cfg_path, _) = ctx.buttons_config_paths(&slug);
+    let current = load_buttons_raw(&cfg_path).unwrap_or_default();
+    let snapshot = ctx
+        .undo_stack
+        .lock()
+        .map_err(|_| "erro interno".to_string())?
+        .redo(&cfg_path, current);
+    let Some(next) = snapshot else {
+        return Ok(false);
+    };
+    save_buttons_raw(&cfg_path, &next)?;
     Ok(true)
 }

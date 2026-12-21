@@ -239,13 +239,17 @@ impl HealthMonitor {
             self.emit(&mut out, "nada", m, 120.0, now);
         }
         for (name, sc) in scores {
-            let q = self.scores.entry((*name).to_string()).or_default();
-            q.push_back(*sc);
-            if q.len() > 20 {
-                q.pop_front();
-            }
-            let avg = q.iter().sum::<f64>() / q.len() as f64;
-            let n = q.len();
+            let (avg, n) = if let Some(q) = self.scores.get_mut(*name) {
+                q.push_back(*sc);
+                if q.len() > 20 {
+                    q.pop_front();
+                }
+                (q.iter().sum::<f64>() / q.len() as f64, q.len())
+            } else {
+                let q = self.scores.entry((*name).to_string()).or_default();
+                q.push_back(*sc);
+                (*sc, 1)
+            };
             match self.baseline.get(*name).copied() {
                 None if n >= 5 => {
                     self.baseline.insert((*name).to_string(), avg);
@@ -1120,6 +1124,10 @@ impl AutoScanner {
             );
             self.tel.record_failure(&h.label);
             return true;
+        }
+        if self.recentes.len() > 512 {
+            let cutoff = now - self.op.cooldown.max(60.0) * 4.0;
+            self.recentes.retain(|_, t| *t >= cutoff);
         }
         self.recentes.insert(key, now);
         self.vig.action(now);

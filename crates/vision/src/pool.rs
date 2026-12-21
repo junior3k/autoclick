@@ -9,7 +9,7 @@ pub type ThreadInitHook = Arc<dyn Fn() + Send + Sync>;
 struct PoolState {
     profile: CpuProfile,
     thread_init: Option<ThreadInitHook>,
-    pool: Arc<ThreadPool>,
+    pool: Option<Arc<ThreadPool>>,
 }
 
 pub struct VisionPool {
@@ -19,12 +19,11 @@ pub struct VisionPool {
 impl VisionPool {
     #[must_use]
     pub fn new(profile: CpuProfile) -> Self {
-        let pool = build_pool(profile, None);
         Self {
             inner: Mutex::new(PoolState {
                 profile,
                 thread_init: None,
-                pool: Arc::new(pool),
+                pool: None,
             }),
         }
     }
@@ -32,15 +31,19 @@ impl VisionPool {
     pub fn set_thread_init(&self, init: ThreadInitHook) {
         let mut guard = self.inner.lock().expect("vision pool mutex poisoned");
         guard.thread_init = Some(init.clone());
-        guard.pool = Arc::new(build_pool(guard.profile, Some(init)));
+        if guard.pool.is_some() {
+            guard.pool = Some(Arc::new(build_pool(guard.profile, Some(init))));
+        }
     }
 
     pub fn set_profile(&self, profile: CpuProfile) {
         let mut guard = self.inner.lock().expect("vision pool mutex poisoned");
         if guard.profile != profile {
             guard.profile = profile;
-            let hook = guard.thread_init.clone();
-            guard.pool = Arc::new(build_pool(profile, hook));
+            if guard.pool.is_some() {
+                let hook = guard.thread_init.clone();
+                guard.pool = Some(Arc::new(build_pool(profile, hook)));
+            }
         }
     }
 
@@ -52,21 +55,23 @@ impl VisionPool {
             .profile
     }
 
+    fn get_or_build(&self) -> Arc<ThreadPool> {
+        let mut guard = self.inner.lock().expect("vision pool mutex poisoned");
+        if let Some(ref p) = guard.pool {
+            return Arc::clone(p);
+        }
+        let p = Arc::new(build_pool(guard.profile, guard.thread_init.clone()));
+        guard.pool = Some(Arc::clone(&p));
+        p
+    }
+
     #[must_use]
     pub fn current_threads(&self) -> usize {
-        self.inner
-            .lock()
-            .expect("vision pool mutex poisoned")
-            .pool
-            .current_num_threads()
+        self.get_or_build().current_num_threads()
     }
 
     pub fn install<R: Send>(&self, f: impl FnOnce() -> R + Send) -> R {
-        let pool = {
-            let guard = self.inner.lock().expect("vision pool mutex poisoned");
-            guard.pool.clone()
-        };
-        pool.install(f)
+        self.get_or_build().install(f)
     }
 }
 

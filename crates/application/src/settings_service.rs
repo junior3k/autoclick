@@ -45,6 +45,7 @@ pub fn save_config_batch(
     }
 
     let changed = update_many(&ctx.config_path(), updates).map_err(|e| e.to_string())?;
+    ctx.invalidate_config_cache();
     if let Some(enabled) = coord_changed {
         ctx.mouse_coord_enabled
             .store(enabled, std::sync::atomic::Ordering::SeqCst);
@@ -62,6 +63,10 @@ pub fn save_config_batch(
         Vec::new()
     };
     Ok(SaveConfigResult { changed, conflicts })
+}
+
+pub fn suspend_hotkeys(ctx: &AppContext) {
+    ctx.ports.hotkeys.unregister_all();
 }
 
 pub fn apply_hotkeys(ctx: &AppContext) -> Vec<HotkeyConflict> {

@@ -101,15 +101,20 @@ impl Default for PlaybackOptions {
 
 #[must_use]
 pub fn event_point(ev: &Value, suf: &str, rect: Option<Region>) -> (i64, i64) {
-    let g = |k: String| ev.get(&k).filter(|v| !v.is_null()).and_then(as_f64);
-    if let (Some(r), Some(fx), Some(fy)) = (rect, g(format!("fx{suf}")), g(format!("fy{suf}"))) {
+    let (kx, ky, kfx, kfy) = if suf == "2" {
+        ("x2", "y2", "fx2", "fy2")
+    } else {
+        ("x", "y", "fx", "fy")
+    };
+    let g = |k: &str| ev.get(k).filter(|v| !v.is_null()).and_then(as_f64);
+    if let (Some(r), Some(fx), Some(fy)) = (rect, g(kfx), g(kfy)) {
         return (
             round_ties_even(r.0 as f64 + fx * r.2 as f64),
             round_ties_even(r.1 as f64 + fy * r.3 as f64),
         );
     }
-    let i = |k: String| ev.get(&k).and_then(as_i64).unwrap_or(0);
-    (i(format!("x{suf}")), i(format!("y{suf}")))
+    let i = |k: &str| ev.get(k).and_then(as_i64).unwrap_or(0);
+    (i(kx), i(ky))
 }
 
 fn num(ev: &Value, k: &str, def: f64) -> f64 {
@@ -369,10 +374,9 @@ impl Runner<'_> {
                 self.skip_restart.insert(p);
             }
             self.t0 = self.w.now();
-            let events = self.events.clone();
-            for (i, ev) in events.iter().enumerate() {
+            for i in 0..self.events.len() {
                 let n = i + 1;
-                let target = num(ev, "t", 0.0) / self.vel;
+                let target = num(&self.events[i], "t", 0.0) / self.vel;
                 if let Err(r) = self.wait_until(target, 0.005) {
                     return r;
                 }
@@ -386,8 +390,11 @@ impl Runner<'_> {
                     return self.interrupted();
                 };
                 self.t0 += dt;
-                if let (Some(t), true) = (self.title.clone(), self.op.checar_janela) {
-                    let Some(dt) = self.ensure_window(&t) else {
+                if self.op.checar_janela
+                    && let Some(t) = self.title.as_deref()
+                {
+                    let t_owned = t.to_string();
+                    let Some(dt) = self.ensure_window(&t_owned) else {
                         return self.interrupted();
                     };
                     self.t0 += dt;
@@ -401,12 +408,14 @@ impl Runner<'_> {
                         break;
                     }
                 }
-                if kind_of(ev) == "aguardar" {
-                    if let Err(r) = self.run_marker(n, ev) {
+                let ev = self.events[i].clone();
+                if kind_of(&ev) == "aguardar" {
+                    if let Err(r) = self.run_marker(n, &ev) {
                         return r;
                     }
                     continue;
                 }
+                let ev = &ev;
                 if kind_of(ev) != "tecla"
                     && let Some(b) = ev.get("botao").and_then(Value::as_str)
                     && self.skip_restart.remove(b)
@@ -532,7 +541,13 @@ pub fn play_recording(
         if op.som {
             world.sound("tique");
         }
-        world.sleep(1.0);
+        for _ in 0..20 {
+            if world.abort() {
+                world.log(MSG_INTERRUPTED);
+                return Ok(RunOutcome::Interrupted);
+            }
+            world.sleep(0.05);
+        }
     }
     if world.abort() {
         world.log(MSG_INTERRUPTED);

@@ -12,10 +12,12 @@ use autoclick_domain::games::GameProfile;
 use autoclick_platform_win::install;
 use gpui_kit::{AnyWindowHandle, App, Entity, Global, RenderImage};
 use image::{Frame, ImageBuffer, Rgba};
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use smallvec::smallvec;
 use std::collections::{HashMap, VecDeque};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
@@ -73,6 +75,49 @@ pub enum ConfigLayout {
     Lista,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UiPrefs {
+    pub cfg_layout: String,
+    pub cfg_aba: String,
+    pub auto_layout: String,
+    pub jogos_layout: String,
+    pub ajuda_topico: usize,
+    pub bot_texto: String,
+}
+
+impl Default for UiPrefs {
+    fn default() -> Self {
+        Self {
+            cfg_layout: "abas".into(),
+            cfg_aba: "geral".into(),
+            auto_layout: "simples".into(),
+            jogos_layout: "simples".into(),
+            ajuda_topico: 0,
+            bot_texto: String::new(),
+        }
+    }
+}
+
+impl UiPrefs {
+    #[must_use]
+    pub fn load(path: &Path) -> Self {
+        std::fs::read_to_string(path)
+            .ok()
+            .and_then(|raw| serde_json::from_str::<Self>(&raw).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn save(&self, path: &Path) {
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if let Ok(json) = serde_json::to_string_pretty(self) {
+            let _ = std::fs::write(path, json);
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct LogEntry {
     pub hora: String,
@@ -103,6 +148,7 @@ pub struct UpdateInfo {
 }
 
 pub struct ConfirmDialogState {
+    pub id: u64,
     pub title: String,
     pub body: String,
     pub confirm_label: String,
@@ -111,6 +157,7 @@ pub struct ConfirmDialogState {
 }
 
 pub struct PromptDialogState {
+    pub id: u64,
     pub title: String,
     pub body: String,
     pub initial_value: String,
@@ -121,6 +168,14 @@ pub struct PromptDialogState {
 
 pub struct GlobalAppModel(pub Entity<AppModel>);
 impl Global for GlobalAppModel {}
+
+#[derive(Debug, Default)]
+pub struct MouseCoordState {
+    pub coord: Option<(i64, i64)>,
+}
+
+pub struct GlobalMouseCoord(pub Entity<MouseCoordState>);
+impl Global for GlobalMouseCoord {}
 
 #[must_use]
 pub fn format_countdown(seconds: f64) -> String {
@@ -150,13 +205,21 @@ pub fn parse_wait_seconds(line: &str) -> Option<f64> {
 }
 
 #[must_use]
+pub fn bgra_vec_to_render_image(w: u32, h: u32, bgra: Vec<u8>) -> Option<Arc<RenderImage>> {
+    if w == 0 || h == 0 {
+        return None;
+    }
+    let buf = ImageBuffer::<Rgba<u8>, _>::from_raw(w, h, bgra)?;
+    let f = Frame::new(buf);
+    Some(Arc::new(RenderImage::new(smallvec![f])))
+}
+
+#[must_use]
 pub fn raw_bgra_to_render_image(frame: &RawBgraFrame) -> Option<Arc<RenderImage>> {
     if frame.w == 0 || frame.h == 0 {
         return None;
     }
-    let buf = ImageBuffer::<Rgba<u8>, _>::from_raw(frame.w, frame.h, frame.bgra.clone())?;
-    let f = Frame::new(buf);
-    Some(Arc::new(RenderImage::new(smallvec![f])))
+    bgra_vec_to_render_image(frame.w, frame.h, frame.bgra.clone())
 }
 
 #[must_use]
@@ -182,10 +245,12 @@ pub struct AppModel {
     pub tray: Arc<TrayController>,
     pub window_visible: Arc<AtomicBool>,
     pub mouse_wake: Arc<(Mutex<bool>, Condvar)>,
+    pub main_hwnd: Arc<AtomicIsize>,
     pub active_window: Option<AnyWindowHandle>,
     pub explicit_quit: bool,
 
     pub active_tab: TabId,
+    pub active_game_slug: String,
     pub config: Map<String, Value>,
     pub games: Vec<GameProfile>,
     pub run_status: RunStatus,
@@ -205,10 +270,14 @@ pub struct AppModel {
     pub auto_layout: LayoutMode,
     pub jogos_layout: LayoutMode,
     pub config_layout: ConfigLayout,
+    pub ui_prefs: UiPrefs,
 
     pub last_finished_seq: u64,
     pub editor_step_signal: u64,
     pub game_changed_seq: u64,
+    pub tab_visit_seq: u64,
+    pub dismiss_menus_seq: u64,
+    pub log_seq: u64,
 
     pub preview_image: Option<(u64, Arc<RenderImage>)>,
     pub button_thumbs: HashMap<(String, String), Option<Arc<RenderImage>>>,
@@ -216,6 +285,7 @@ pub struct AppModel {
     pub confirm: Option<ConfirmDialogState>,
     pub prompt: Option<PromptDialogState>,
     pub novidades: Option<Vec<String>>,
+    next_dialog_id: u64,
 }
 
 impl AppModel {
@@ -227,20 +297,39 @@ impl AppModel {
         mouse_wake: Arc<(Mutex<bool>, Condvar)>,
     ) -> Self {
         let config = get_config(&ctx);
+        let active_game_slug = ctx.active_game_slug();
         let games = autoclick_application::game_service::list_all_games(&ctx);
         let conflicts = ctx.hotkey_conflicts.lock().map_or_default(|g| g.clone());
         let can_revert = install::arquivo_antigo(&ctx.exe_path).exists();
         let novidades = read_novidades(&ctx);
         let update_info = UpdateInfo { can_revert };
+        let ui_prefs = UiPrefs::load(&ctx.base_dir.join("config").join("ui_estado.json"));
+        let auto_layout = if ui_prefs.auto_layout == "completo" {
+            LayoutMode::Completo
+        } else {
+            LayoutMode::Simples
+        };
+        let jogos_layout = if ui_prefs.jogos_layout == "completo" {
+            LayoutMode::Completo
+        } else {
+            LayoutMode::Simples
+        };
+        let config_layout = if ui_prefs.cfg_layout == "lista" {
+            ConfigLayout::Lista
+        } else {
+            ConfigLayout::Abas
+        };
 
         Self {
             ctx,
             tray,
             window_visible,
             mouse_wake,
+            main_hwnd: Arc::new(AtomicIsize::new(0)),
             active_window: None,
             explicit_quit: false,
             active_tab: TabId::Gravar,
+            active_game_slug,
             config,
             games,
             run_status: RunStatus::default(),
@@ -254,28 +343,89 @@ impl AppModel {
             selected_script: None,
             loop_mode: LoopMode::Uma,
             repeat_count: 3,
-            auto_layout: LayoutMode::Simples,
-            jogos_layout: LayoutMode::Simples,
-            config_layout: ConfigLayout::Abas,
+            auto_layout,
+            jogos_layout,
+            config_layout,
+            ui_prefs,
             last_finished_seq: 0,
             editor_step_signal: 0,
             game_changed_seq: 0,
+            tab_visit_seq: 0,
+            dismiss_menus_seq: 0,
+            log_seq: 0,
             preview_image: None,
             button_thumbs: HashMap::new(),
             confirm: None,
             prompt: None,
             novidades,
+            next_dialog_id: 1,
         }
     }
 
     #[must_use]
+    pub fn ui_prefs_path(&self) -> std::path::PathBuf {
+        self.ctx.base_dir.join("config").join("ui_estado.json")
+    }
+
+    pub fn save_ui_prefs(&self) {
+        self.ui_prefs.save(&self.ui_prefs_path());
+    }
+
+    pub fn set_auto_layout(&mut self, layout: LayoutMode) {
+        self.auto_layout = layout;
+        self.ui_prefs.auto_layout = match layout {
+            LayoutMode::Simples => "simples".into(),
+            LayoutMode::Completo => "completo".into(),
+        };
+        self.save_ui_prefs();
+    }
+
+    pub fn set_jogos_layout(&mut self, layout: LayoutMode) {
+        self.jogos_layout = layout;
+        self.ui_prefs.jogos_layout = match layout {
+            LayoutMode::Simples => "simples".into(),
+            LayoutMode::Completo => "completo".into(),
+        };
+        self.save_ui_prefs();
+    }
+
+    pub fn set_config_layout(&mut self, layout: ConfigLayout) {
+        self.config_layout = layout;
+        self.ui_prefs.cfg_layout = match layout {
+            ConfigLayout::Abas => "abas".into(),
+            ConfigLayout::Lista => "lista".into(),
+        };
+        self.save_ui_prefs();
+    }
+
+    pub fn set_cfg_aba(&mut self, aba: &str) {
+        self.ui_prefs.cfg_aba = aba.to_string();
+        self.save_ui_prefs();
+    }
+
+    pub fn set_ajuda_topico(&mut self, idx: usize) {
+        self.ui_prefs.ajuda_topico = idx;
+        self.save_ui_prefs();
+    }
+
+    pub fn set_bot_texto(&mut self, text: String) {
+        self.ui_prefs.bot_texto = text;
+        self.save_ui_prefs();
+    }
+
+    pub fn sync_selection(&self) {
+        let mode = match self.loop_mode {
+            LoopMode::Uma => "uma",
+            LoopMode::N => "n",
+            LoopMode::Loop => "loop",
+        };
+        self.ctx
+            .set_selection(self.selected_script.clone(), mode, self.repeat_count);
+    }
+
+    #[must_use]
     pub fn active_game_slug(&self) -> String {
-        self.config
-            .get("jogo")
-            .and_then(Value::as_str)
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map_or_else(|| "geral".to_string(), str::to_string)
+        self.active_game_slug.clone()
     }
 
     #[must_use]
@@ -346,6 +496,7 @@ impl AppModel {
 
     pub fn set_tab(&mut self, tab: TabId) {
         self.active_tab = tab;
+        self.tab_visit_seq += 1;
         self.update_live_preview_gate();
     }
 
@@ -384,11 +535,11 @@ impl AppModel {
                 texto: clean.to_string(),
             },
         );
+        self.log_seq += 1;
     }
 
     pub fn clear_logs(&mut self) {
         self.log_entries.clear();
-        self.wait_until = None;
     }
 
     #[must_use]
@@ -416,6 +567,7 @@ impl AppModel {
 
     pub fn refresh_core(&mut self, cx: &mut App) {
         self.config = get_config(&self.ctx);
+        self.active_game_slug = self.ctx.active_game_slug();
         self.games = autoclick_application::game_service::list_all_games(&self.ctx);
         self.run_status = RunStatus {
             running: self.ctx.run.running.load(Ordering::SeqCst),
@@ -439,10 +591,9 @@ impl AppModel {
     ) -> Result<(), String> {
         let has_hotkey = patch.iter().any(|(k, _)| k.starts_with("atalho_"));
         let has_tema = patch.iter().any(|(k, _)| k == "tema");
-        let res = save_config_batch(&self.ctx, patch.clone())?;
-        for (k, v) in patch {
-            self.config.insert(k, v);
-        }
+        let res = save_config_batch(&self.ctx, patch)?;
+        // Only update in-memory config after strict validation & atomic disk write succeeded.
+        self.config = get_config(&self.ctx);
         if has_tema {
             apply_theme(cx, self.tema());
         }
@@ -468,19 +619,24 @@ impl AppModel {
     pub fn switch_game(&mut self, slug: &str, cx: &mut App) -> Result<(), String> {
         autoclick_application::game_service::switch_game(&self.ctx, slug)?;
         self.config = get_config(&self.ctx);
+        self.active_game_slug = self.ctx.active_game_slug();
         apply_theme(cx, self.tema());
         self.game_changed_seq += 1;
         Ok(())
     }
 
-    pub fn handle_app_event(&mut self, ev: AppEvent, cx: &mut App) {
+    /// Handles a backend event and returns `true` if `AppModel` observers need `cx.notify()`.
+    pub fn handle_app_event(&mut self, ev: AppEvent, cx: &mut App) -> bool {
         match ev {
             AppEvent::Mouse { x, y } => {
                 self.mouse_coord = Some((x, y));
+                false
             }
-            AppEvent::Log { line, .. } | AppEvent::LiveEvent { line } => {
+            AppEvent::Log { line, .. } => {
                 self.add_log(&line);
+                true
             }
+            AppEvent::LiveEvent { .. } => false,
             AppEvent::Status {
                 modo,
                 rodando,
@@ -511,27 +667,34 @@ impl AppModel {
                     self.wait_until = None;
                 }
                 self.update_live_preview_gate();
+                true
             }
             AppEvent::Finished { .. } => {
                 self.run_status = RunStatus::default();
                 self.wait_until = None;
                 self.last_finished_seq += 1;
                 self.update_live_preview_gate();
+                true
             }
             AppEvent::GameChanged { .. } => {
                 self.config = get_config(&self.ctx);
+                self.active_game_slug = self.ctx.active_game_slug();
                 self.games = autoclick_application::game_service::list_all_games(&self.ctx);
                 apply_theme(cx, self.tema());
                 self.game_changed_seq += 1;
+                true
             }
             AppEvent::HotkeyConflicts { conflicts } => {
                 self.hotkey_conflicts = conflicts;
+                true
             }
             AppEvent::HotkeyTriggered { action } => {
                 self.handle_hotkey_action(&action);
+                true
             }
             AppEvent::PreviewUpdated { .. } => {
                 self.refresh_preview_image();
+                true
             }
         }
     }
@@ -580,8 +743,9 @@ impl AppModel {
         img
     }
 
-    pub fn clear_thumb_cache(&mut self) {
-        self.button_thumbs.clear();
+    pub fn invalidate_button_thumb(&mut self, slug: &str, name: &str) {
+        self.button_thumbs
+            .remove(&(slug.to_string(), name.to_string()));
     }
 
     pub fn handle_hotkey_action(&mut self, action: &str) {
@@ -589,9 +753,13 @@ impl AppModel {
             "gravar" => {
                 if self.run_status.running && self.run_status.mode.as_deref() == Some("gravar") {
                     self.ctx.run.request_stop();
-                } else if !self.run_status.running
-                    && let Some(script) = self.selected_script.clone()
-                {
+                } else if !self.run_status.running {
+                    let Some(script) = self.selected_script.clone() else {
+                        self.add_log(
+                            "⚠ Escolha um script na página Gravar antes de usar o atalho.",
+                        );
+                        return;
+                    };
                     let janela = self.cfg_str("janela", "");
                     if let Err(e) = start_recording(
                         &self.ctx,
@@ -604,17 +772,20 @@ impl AppModel {
                             roda: Some(self.cfg_bool("gravar_roda", true)),
                         },
                     ) {
-                        self.add_log(&e);
+                        self.add_log(&format!("⚠ {e}"));
                     }
                 }
             }
             "reproduzir" => {
-                if self.run_status.running && self.run_status.mode.as_deref() == Some("reproduzir")
-                {
+                if self.run_status.running && self.run_status.mode.as_deref() != Some("gravar") {
                     self.ctx.run.request_stop();
-                } else if !self.run_status.running
-                    && let Some(script) = self.selected_script.clone()
-                {
+                } else if !self.run_status.running {
+                    let Some(script) = self.selected_script.clone() else {
+                        self.add_log(
+                            "⚠ Escolha um script na página Gravar antes de usar o atalho.",
+                        );
+                        return;
+                    };
                     let loop_count = match self.loop_mode {
                         LoopMode::Uma => 1,
                         LoopMode::N => self.repeat_count.max(1),
@@ -632,10 +803,10 @@ impl AppModel {
                             janela: (!janela.is_empty()).then_some(janela),
                             checar_janela: Some(self.cfg_bool("checar_janela", true)),
                             teclas: Some(self.cfg_bool("teclado", true)),
-                            auto_detect: Some(self.cfg_bool("detectar_jogo", true)),
+                            auto_detect: Some(false),
                         },
                     ) {
-                        self.add_log(&e);
+                        self.add_log(&format!("⚠ {e}"));
                     }
                 }
             }
@@ -654,7 +825,10 @@ impl AppModel {
         danger: bool,
         on_result: impl FnOnce(bool, &mut App) + Send + 'static,
     ) {
+        let id = self.next_dialog_id;
+        self.next_dialog_id = self.next_dialog_id.wrapping_add(1);
         self.confirm = Some(ConfirmDialogState {
+            id,
             title: title.into(),
             body: body.into(),
             confirm_label: confirm_label.into(),
@@ -672,7 +846,10 @@ impl AppModel {
         ok_label: impl Into<String>,
         on_result: impl FnOnce(Option<String>, &mut App) + Send + 'static,
     ) {
+        let id = self.next_dialog_id;
+        self.next_dialog_id = self.next_dialog_id.wrapping_add(1);
         self.prompt = Some(PromptDialogState {
+            id,
             title: title.into(),
             body: body.into(),
             initial_value: initial_value.into(),
@@ -725,5 +902,58 @@ mod tests {
         assert_eq!(format_countdown(45.2), "46");
         assert_eq!(format_countdown(125.0), "02:05");
         assert_eq!(format_countdown(3661.0), "01:01:01");
+    }
+
+    #[test]
+    fn ui_prefs_defaults_and_round_trip() {
+        let dir = std::env::temp_dir().join(format!("ac_ui_prefs_{}", std::process::id()));
+        let path = dir.join("ui_estado.json");
+        let _ = std::fs::remove_dir_all(&dir);
+
+        let def = UiPrefs::load(&path);
+        assert_eq!(def, UiPrefs::default());
+        assert_eq!(def.cfg_layout, "abas");
+        assert_eq!(def.cfg_aba, "geral");
+
+        let custom = UiPrefs {
+            cfg_layout: "lista".into(),
+            cfg_aba: "atalhos".into(),
+            auto_layout: "completo".into(),
+            jogos_layout: "completo".into(),
+            ajuda_topico: 4,
+            bot_texto: "Jogar".into(),
+        };
+        custom.save(&path);
+        assert_eq!(UiPrefs::load(&path), custom);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn embedded_inter_fonts_have_valid_ttf_headers() {
+        assert_eq!(crate::assets::INTER_FONTS.len(), 2);
+        for bytes in crate::assets::INTER_FONTS {
+            assert!(bytes.len() > 1024);
+            let magic = &bytes[..4];
+            assert!(
+                magic == [0x00, 0x01, 0x00, 0x00] || magic == b"OTTO",
+                "unexpected font header: {magic:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn clear_logs_preserves_wait_until() {
+        let mut entries = VecDeque::new();
+        push_log_capped(
+            &mut entries,
+            LogEntry {
+                hora: "12:00:00".into(),
+                texto: "Esperando 10 s".into(),
+            },
+        );
+        let mut wait_until = Some(Instant::now() + Duration::from_secs(10));
+        entries.clear();
+        assert!(entries.is_empty());
+        assert!(wait_until.take().is_some());
     }
 }

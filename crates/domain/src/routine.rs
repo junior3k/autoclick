@@ -656,7 +656,13 @@ sem isso a rotina clicaria em qualquer janela que estiver na frente."
             stage.stop_key_name()
         ));
         stage.sound("tique");
-        stage.sleep(1.0);
+        for _ in 0..20 {
+            if stage.aborted() {
+                stage.log("Rotina interrompida.");
+                return Ok(RunOutcome::Interrupted);
+            }
+            stage.sleep(0.05);
+        }
     }
     if stage.aborted() {
         stage.log("Rotina interrompida.");

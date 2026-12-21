@@ -71,6 +71,15 @@ mod adapters {
         fn key_down(&self, vk: i64) -> bool {
             input::key_down(vk)
         }
+        fn start_key_hook(&self) -> bool {
+            wheel_hook::start_key_hook()
+        }
+        fn stop_key_hook(&self) {
+            wheel_hook::stop_key_hook();
+        }
+        fn poll_key_states(&self, vks: &[i64], out: &mut [bool]) {
+            wheel_hook::poll_key_states(vks, out);
+        }
         fn pressed_keys(&self) -> Vec<i64> {
             input::pressed_keys()
         }
@@ -134,6 +143,13 @@ mod adapters {
     impl OcrPort for WinOcr {
         fn read_lines(&self, img: &BgrImage) -> Result<Vec<Vec<OcrWord>>, String> {
             ocr::read_lines(img)
+        }
+        fn read_lines_pass(
+            &self,
+            img: &BgrImage,
+            inverted: bool,
+        ) -> Result<Vec<Vec<OcrWord>>, String> {
+            ocr::read_lines_pass(img, inverted)
         }
     }
 

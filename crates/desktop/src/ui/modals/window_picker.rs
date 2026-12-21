@@ -7,16 +7,35 @@ use crate::ui::widgets::{
 };
 use autoclick_application::ports::WindowInfo;
 use autoclick_application::settings_service::list_windows;
+use autoclick_domain::target::format_program_target;
 use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    App, Context, CursorStyle, FocusHandle, InteractiveElement as _, IntoElement,
+    App, Context, CursorStyle, FocusHandle, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Window, div, px,
+    relative, rgb,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MatchMode {
     Programa,
     Titulo,
+}
+
+#[must_use]
+pub fn find_preselected_window_index(windows: &[WindowInfo], current_target: &str) -> Option<usize> {
+    if windows.is_empty() {
+        return None;
+    }
+    let trimmed_lower = current_target.trim().to_lowercase();
+    if !trimmed_lower.is_empty()
+        && let Some(idx) = windows
+            .iter()
+            .position(|w| w.valor_programa == trimmed_lower || w.title == current_target)
+    {
+        return Some(idx);
+    }
+    Some(0)
 }
 
 pub struct WindowPickerModal {
@@ -42,11 +61,16 @@ impl WindowPickerModal {
         }
     }
 
-    pub fn open_modal(&mut self, cx: &mut App, on_choose: impl Fn(String, &mut App) + 'static) {
+    pub fn open_modal(
+        &mut self,
+        current_target: &str,
+        cx: &mut App,
+        on_choose: impl Fn(String, &mut App) + 'static,
+    ) {
         let model = cx.global::<GlobalAppModel>().0.clone();
         let ctx = model.read(cx).ctx.clone();
         self.windows = list_windows(&ctx);
-        self.selected_idx = (!self.windows.is_empty()).then_some(0);
+        self.selected_idx = find_preselected_window_index(&self.windows, current_target);
         self.modo = MatchMode::Programa;
         self.on_choose = Some(Box::new(on_choose));
         self.open = true;
@@ -60,7 +84,13 @@ impl WindowPickerModal {
             return;
         };
         let val = match self.modo {
-            MatchMode::Programa => format!("exe:{}", w.exe),
+            MatchMode::Programa => {
+                if w.valor_programa.is_empty() {
+                    format_program_target(&w.exe)
+                } else {
+                    w.valor_programa.clone()
+                }
+            }
             MatchMode::Titulo => w.title.clone(),
         };
         self.open = false;
@@ -83,27 +113,21 @@ impl Render for WindowPickerModal {
         let vp = window.viewport_size();
         let max_mw = (vp.width - px(32.0)).max(px(300.0));
         let max_mh = (vp.height - px(32.0)).max(px(240.0));
+        let target_w = px(760.0).min(vp.width * 0.94).min(max_mw);
         let model = cx.global::<GlobalAppModel>().0.clone();
         let pal = AppPalette::for_tema(model.read(cx).tema());
         let selected_win = self.selected_idx.and_then(|i| self.windows.get(i)).cloned();
 
         let list_el = if self.windows.is_empty() {
             div()
-                .py(px(12.0))
-                .text_size(px(13.0))
+                .mb(px(16.0))
+                .text_size(px(12.0))
+                .line_height(relative(1.5))
                 .text_color(pal.mudo)
                 .child("Nenhuma janela encontrada. Abra o programa e tente de novo.")
                 .into_any_element()
         } else {
-            let mut list = div()
-                .flex_1()
-                .min_h_0()
-                .max_h(px(260.0))
-                .overflow_y_scrollbar()
-                .border_1()
-                .border_color(pal.borda)
-                .flex()
-                .flex_col();
+            let mut inner_rows = div().flex().flex_col();
 
             for (i, w) in self.windows.iter().enumerate() {
                 let active = self.selected_idx == Some(i);
@@ -116,7 +140,7 @@ impl Render for WindowPickerModal {
                     .px(px(12.0))
                     .py(px(10.0))
                     .cursor(CursorStyle::PointingHand)
-                    .hover(move |s| s.bg(pal.campo))
+                    .when(!active, |el| el.hover(move |s| s.bg(pal.campo)))
                     .on_click(cx.listener(move |this, ev: &gpui_kit::ClickEvent, _, cx| {
                         this.selected_idx = Some(i);
                         if ev.click_count() >= 2 {
@@ -130,7 +154,7 @@ impl Render for WindowPickerModal {
                 }
                 if active {
                     row = row
-                        .bg(opaque_blend(pal.acento, pal.cartao, 0.18))
+                        .bg(opaque_blend(rgb(0x004d_7cff).into(), pal.cartao, 0.18))
                         .child(left_accent_stripe(pal));
                 }
 
@@ -139,22 +163,26 @@ impl Render for WindowPickerModal {
                         div()
                             .w(px(200.0))
                             .flex_shrink_0()
-                            .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                            .text_size(px(13.0))
+                            .font_weight(FontWeight::BOLD)
                             .text_color(pal.texto)
                             .overflow_hidden()
                             .whitespace_nowrap()
+                            .text_ellipsis()
                             .child(w.exe.clone()),
                     )
                     .child(
                         div()
                             .flex_1()
                             .min_w_0()
+                            .text_size(px(13.0))
                             .text_color(pal.suave)
                             .overflow_hidden()
                             .whitespace_nowrap()
+                            .text_ellipsis()
                             .child(w.title.clone()),
                     );
-                if i == 0 {
+                if w.ativa {
                     row = row.child(
                         div()
                             .flex_shrink_0()
@@ -162,16 +190,32 @@ impl Render for WindowPickerModal {
                             .text_color(pal.acento)
                             .child("ativa"),
                     );
+                } else {
+                    row = row.child(div().w_0());
                 }
-                list = list.child(row);
+                inner_rows = inner_rows.child(row);
             }
-            list.into_any_element()
+            div()
+                .w_full()
+                .max_h(px(260.0))
+                .mb(px(16.0))
+                .border_1()
+                .border_color(pal.borda)
+                .overflow_hidden()
+                .flex()
+                .flex_col()
+                .child(inner_rows.flex_1().min_h_0().overflow_y_scrollbar())
+                .into_any_element()
         };
 
-        let prog_label: &'static str = "Pelo programa";
+        let prog_label = if let Some(ref w) = selected_win {
+            format!("Pelo programa ({})", w.exe)
+        } else {
+            "Pelo programa".to_string()
+        };
         let hint = match self.modo {
             MatchMode::Programa => {
-                "Acha a janela mesmo se o título mudar (navegador, documento, aba)."
+                "Acha a janela mesmo se o título mudar (navegador, documento, aba). Se houver várias do mesmo programa, vale a que está na frente."
             }
             MatchMode::Titulo => {
                 "Usa o título que aparece agora; se ele mudar, a janela deixa de ser achada."
@@ -182,7 +226,7 @@ impl Render for WindowPickerModal {
             "win-pick-modo",
             &[
                 (MatchMode::Programa, prog_label),
-                (MatchMode::Titulo, "Pelo título"),
+                (MatchMode::Titulo, "Pelo título".to_string()),
             ],
             &self.modo,
             selected_win.is_none(),
@@ -196,9 +240,10 @@ impl Render for WindowPickerModal {
         );
 
         let dialog = div()
-            .w(px(720.0))
+            .w(target_w)
             .max_w(max_mw)
             .max_h(max_mh)
+            .shadow(pal.menu_shadow())
             .bg(pal.cartao)
             .border_1()
             .border_color(pal.borda)
@@ -206,47 +251,69 @@ impl Render for WindowPickerModal {
             .py(px(22.0))
             .flex()
             .flex_col()
-            .gap(px(12.0))
             .track_focus(&self.focus_handle)
             .on_key_down(cx.listener(|this, ev: &gpui_kit::KeyDownEvent, _, cx| {
-                if ev.keystroke.key == "escape" {
-                    this.open = false;
-                    cx.notify();
+                match ev.keystroke.key.as_str() {
+                    "escape" => {
+                        cx.stop_propagation();
+                        this.open = false;
+                        this.on_choose = None;
+                        cx.notify();
+                    }
+                    "up" if !this.windows.is_empty() => {
+                        cx.stop_propagation();
+                        let cur = this.selected_idx.unwrap_or(0);
+                        this.selected_idx = Some(cur.saturating_sub(1));
+                        cx.notify();
+                    }
+                    "down" if !this.windows.is_empty() => {
+                        cx.stop_propagation();
+                        let cur = this.selected_idx.unwrap_or(0);
+                        this.selected_idx = Some((cur + 1).min(this.windows.len() - 1));
+                        cx.notify();
+                    }
+                    "enter" => {
+                        cx.stop_propagation();
+                        this.confirm(cx);
+                        cx.notify();
+                    }
+                    _ => {}
                 }
             }))
             .child(
                 div()
+                    .mb(px(8.0))
                     .text_size(px(16.0))
-                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                    .font_weight(FontWeight::SEMIBOLD)
                     .text_color(pal.texto)
                     .child("Escolher a janela"),
             )
-            .child(div().text_size(px(13.0)).text_color(pal.suave).child(
-                "Mostra as janelas abertas agora. Clique na do programa ou jogo e confirme.",
-            ))
+            .child(
+                div()
+                    .mb(px(16.0))
+                    .text_size(px(13.0))
+                    .line_height(relative(1.5))
+                    .text_color(pal.suave)
+                    .child("Mostra as janelas abertas agora. Clique na do programa ou jogo e confirme."),
+            )
             .child(list_el)
             .child(
                 div()
-                    .flex()
-                    .flex_wrap()
-                    .items_center()
-                    .justify_between()
-                    .gap(px(12.0))
-                    .child(
-                        div()
-                            .min_w_0()
-                            .text_size(px(13.0))
-                            .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                            .text_color(pal.texto)
-                            .child(if let Some(ref w) = selected_win {
-                                format!("Como reconhecer a janela ({})", w.exe)
-                            } else {
-                                "Como reconhecer a janela".to_string()
-                            }),
-                    )
-                    .child(modo_seg),
+                    .text_size(px(13.0))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(pal.texto)
+                    .child("Como reconhecer a janela"),
             )
-            .child(div().text_size(px(12.0)).text_color(pal.mudo).child(hint))
+            .child(modo_seg.w_full())
+            .child(
+                div()
+                    .mt(px(10.0))
+                    .mb(px(16.0))
+                    .text_size(px(12.0))
+                    .line_height(relative(1.5))
+                    .text_color(pal.mudo)
+                    .child(hint),
+            )
             .child(
                 div()
                     .flex()
@@ -263,6 +330,7 @@ impl Render for WindowPickerModal {
                         )
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.open = false;
+                            this.on_choose = None;
                             cx.notify();
                         })),
                     )
@@ -283,5 +351,43 @@ impl Render for WindowPickerModal {
             );
 
         modal_overlay("win-picker-modal", window, dialog.into_any_element())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn mk_win(title: &str, exe: &str, ativa: bool) -> WindowInfo {
+        WindowInfo {
+            title: title.to_string(),
+            exe: exe.to_string(),
+            rect: (0, 0, 800, 600),
+            ativa,
+            valor_programa: format!("exe:{}", exe.to_lowercase()),
+        }
+    }
+
+    #[test]
+    fn find_preselected_window_index_matches_program_title_and_fallbacks() {
+        let empty: Vec<WindowInfo> = Vec::new();
+        assert_eq!(find_preselected_window_index(&empty, "exe:notepad.exe"), None);
+
+        let wins = vec![
+            mk_win("Sem título - Bloco de Notas", "notepad.exe", true),
+            mk_win("Roblox", "RobloxPlayerBeta.exe", false),
+            mk_win("Google Chrome", "chrome.exe", false),
+        ];
+
+        assert_eq!(
+            find_preselected_window_index(&wins, "  EXE:robloxplayerbeta.exe "),
+            Some(1)
+        );
+        assert_eq!(
+            find_preselected_window_index(&wins, "Google Chrome"),
+            Some(2)
+        );
+        assert_eq!(find_preselected_window_index(&wins, "naoexiste"), Some(0));
+        assert_eq!(find_preselected_window_index(&wins, ""), Some(0));
     }
 }

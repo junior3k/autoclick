@@ -3,15 +3,22 @@
 use crate::dialogs::{ensure_utf8_bom, save_csv_dialog_sync};
 use crate::state::GlobalAppModel;
 use crate::theme::AppPalette;
-use crate::ui::widgets::{BtnSize, BtnVariant, btn, card_box, is_kpi_compact, section_heading};
+use crate::ui::widgets::{BtnSize, BtnVariant, btn, is_kpi_compact};
 use autoclick_application::history_service::{clear_all, export_csv, get_history};
 use autoclick_domain::history::HistoryAggregate;
 use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    Context, IntoElement, ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _,
-    Window, div, px,
+    Context, FontFeatures, IntoElement, ParentElement as _, Render, Styled as _, Window, div, px,
 };
 use serde_json::{Map, Value};
+use std::sync::{Arc, LazyLock};
+
+fn tabular_nums() -> FontFeatures {
+    static TNUM: LazyLock<Arc<Vec<(String, u32)>>> =
+        LazyLock::new(|| Arc::new(vec![("tnum".to_string(), 1)]));
+    FontFeatures(TNUM.clone())
+}
 
 #[must_use]
 pub fn fmt_pt_br(n: i64) -> String {
@@ -81,7 +88,7 @@ fn fmt_motivo(m: &str) -> String {
         "concluído" | "concluido" => "Concluída".into(),
         "parado" => "Parada por você".into(),
         "encerrado" => "Encerrada".into(),
-        "" => "–".into(),
+        "" => String::new(),
         other if other.starts_with("erro") => format!("Erro{}", &other[4..]),
         other => other.to_string(),
     }
@@ -92,6 +99,7 @@ pub struct HistoricoPage {
     sessoes: Vec<Map<String, Value>>,
     confirming_clear: bool,
     aviso: String,
+    last_tab_seq: u64,
     last_finished_seq: u64,
 }
 
@@ -111,11 +119,13 @@ impl HistoricoPage {
             sessoes: Vec::new(),
             confirming_clear: false,
             aviso: String::new(),
+            last_tab_seq: u64::MAX,
             last_finished_seq: u64::MAX,
         }
     }
 
     fn refresh(&mut self, cx: &mut Context<Self>) {
+        self.confirming_clear = false;
         let model = cx.global::<GlobalAppModel>().0.clone();
         let ctx = model.read(cx).ctx.clone();
         let ov = get_history(&ctx, 7);
@@ -159,12 +169,22 @@ impl Render for HistoricoPage {
         let vp_w = window.viewport_size().width;
         let kpi_compact = is_kpi_compact(vp_w);
         let model = cx.global::<GlobalAppModel>().0.clone();
-        let (pal, fin_seq) = {
+        let (pal, tab_seq, fin_seq) = {
             let m = model.read(cx);
-            (AppPalette::for_tema(m.tema()), m.last_finished_seq)
+            (
+                AppPalette::for_tema(m.tema()),
+                m.tab_visit_seq,
+                m.last_finished_seq,
+            )
         };
 
-        if fin_seq != self.last_finished_seq && !self.confirming_clear {
+        if tab_seq != self.last_tab_seq {
+            self.last_tab_seq = tab_seq;
+            self.last_finished_seq = fin_seq;
+            self.aviso.clear();
+            self.confirming_clear = false;
+            self.refresh(cx);
+        } else if fin_seq != self.last_finished_seq && !self.confirming_clear {
             self.last_finished_seq = fin_seq;
             self.refresh(cx);
         }
@@ -187,7 +207,6 @@ impl Render for HistoricoPage {
                 .py(px(12.0))
                 .flex()
                 .flex_col()
-                .gap(px(4.0))
                 .child(
                     div()
                         .text_size(px(20.0))
@@ -197,7 +216,7 @@ impl Render for HistoricoPage {
                         .whitespace_nowrap()
                         .child(val),
                 )
-                .child(div().text_size(px(11.5)).text_color(pal.mudo).child(label))
+                .child(div().text_size(px(12.0)).text_color(pal.mudo).child(label))
         };
         let kpi_block = if kpi_compact {
             let mut it = kpis.into_iter();
@@ -247,7 +266,7 @@ impl Render for HistoricoPage {
             )
             .child(kpi_block);
 
-        if !self.agregado.por_dia.is_empty() {
+        {
             let max_day = self
                 .agregado
                 .por_dia
@@ -279,6 +298,7 @@ impl Render for HistoricoPage {
                                 .min_h(px(13.0))
                                 .text_size(px(11.0))
                                 .text_color(pal.texto)
+                                .whitespace_nowrap()
                                 .child(if *qtd > 0 {
                                     fmt_pt_br(*qtd)
                                 } else {
@@ -290,67 +310,128 @@ impl Render for HistoricoPage {
                             div()
                                 .text_size(px(11.0))
                                 .text_color(pal.mudo)
+                                .whitespace_nowrap()
                                 .child(fmt_day_dd_mm(dia)),
                         ),
                 );
             }
             page = page.child(
-                card_box(pal)
-                    .child(section_heading(
-                        "Ações por dia",
-                        Some("Últimos 7 dias (cliques e arrastos)."),
-                        pal,
-                    ))
+                div()
+                    .w_full()
+                    .min_w_0()
+                    .bg(pal.cartao)
+                    .border_1()
+                    .border_color(pal.borda)
+                    .px(px(20.0))
+                    .py(px(18.0))
+                    .flex()
+                    .flex_col()
+                    .child(
+                        div()
+                            .mb(px(4.0))
+                            .text_size(px(14.0))
+                            .font_weight(gpui_kit::FontWeight::BOLD)
+                            .text_color(pal.texto)
+                            .child("Ações por dia"),
+                    )
+                    .child(
+                        div()
+                            .mb(px(6.0))
+                            .text_size(px(12.0))
+                            .text_color(pal.mudo)
+                            .child("Últimos 7 dias (cliques e arrastos)."),
+                    )
                     .child(bars),
             );
         }
 
         if self.sessoes.is_empty() {
             page = page.child(
-                card_box(pal).p(px(28.0)).items_center().child(
-                    div()
-                        .text_size(px(13.0))
-                        .text_color(pal.mudo)
-                        .text_center()
-                        .child("Ainda não há sessões. Grave ou reproduza algo e ela aparece aqui."),
-                ),
+                div()
+                    .w_full()
+                    .min_w_0()
+                    .bg(pal.cartao)
+                    .border_1()
+                    .border_color(pal.borda)
+                    .p(px(28.0))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        div()
+                            .my(px(12.0))
+                            .text_size(px(12.0))
+                            .text_color(pal.mudo)
+                            .text_center()
+                            .child("Ainda não há sessões. Grave ou reproduza algo e ela aparece aqui."),
+                    ),
             );
         } else {
-            let mut tbl = div().w_full().flex().flex_col().child(
+            let mut tbl = div().min_w_full().flex().flex_col().child(
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(10.0))
+                    .gap(px(20.0))
                     .px(px(10.0))
                     .py(px(8.0))
+                    .border_b_1()
+                    .border_color(pal.borda)
                     .text_size(px(12.0))
                     .font_weight(gpui_kit::FontWeight::MEDIUM)
                     .text_color(pal.mudo)
-                    .child(div().w(px(110.0)).flex_shrink_0().child("Terminou"))
-                    .child(div().w(px(100.0)).flex_shrink_0().child("Função"))
-                    .child(div().w(px(100.0)).flex_shrink_0().child("Duração"))
                     .child(
                         div()
-                            .w(px(80.0))
+                            .w(px(95.0))
                             .flex_shrink_0()
+                            .whitespace_nowrap()
+                            .child("Terminou"),
+                    )
+                    .child(
+                        div()
+                            .w(px(88.0))
+                            .flex_shrink_0()
+                            .whitespace_nowrap()
+                            .child("Função"),
+                    )
+                    .child(
+                        div()
+                            .w(px(84.0))
+                            .flex_shrink_0()
+                            .whitespace_nowrap()
+                            .child("Duração"),
+                    )
+                    .child(
+                        div()
+                            .w(px(62.0))
+                            .flex_shrink_0()
+                            .whitespace_nowrap()
                             .text_right()
+                            .font_features(tabular_nums())
                             .child("Ações"),
                     )
                     .child(
                         div()
-                            .w(px(80.0))
+                            .w(px(68.0))
                             .flex_shrink_0()
+                            .whitespace_nowrap()
                             .text_right()
+                            .font_features(tabular_nums())
                             .child("Partidas"),
                     )
-                    .child(div().flex_1().min_w_0().child("Como terminou")),
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(120.0))
+                            .whitespace_nowrap()
+                            .child("Como terminou"),
+                    ),
             );
 
-            for s in &self.sessoes {
+            for (idx, s) in self.sessoes.iter().enumerate() {
                 let quando = fmt_quando(
                     s.get("fim")
-                        .or_else(|| s.get("inicio"))
-                        .and_then(Value::as_str),
+                        .and_then(Value::as_str)
+                        .or_else(|| s.get("inicio").and_then(Value::as_str)),
                 );
                 let modo = fmt_modo(s.get("modo").and_then(Value::as_str).unwrap_or(""));
                 let dur = fmt_duracao(s.get("duracao_seg").and_then(Value::as_f64).unwrap_or(0.0));
@@ -361,56 +442,61 @@ impl Render for HistoricoPage {
                     div()
                         .flex()
                         .items_center()
-                        .gap(px(10.0))
+                        .gap(px(20.0))
                         .px(px(10.0))
                         .py(px(9.0))
-                        .border_t_1()
-                        .border_color(pal.linha)
+                        .when(idx > 0, |d| d.border_t_1().border_color(pal.linha))
                         .text_size(px(13.0))
                         .child(
                             div()
-                                .w(px(110.0))
+                                .w(px(95.0))
                                 .flex_shrink_0()
-                                .text_color(pal.suave)
+                                .whitespace_nowrap()
+                                .text_color(pal.texto)
                                 .child(quando),
                         )
                         .child(
                             div()
-                                .w(px(100.0))
+                                .w(px(88.0))
                                 .flex_shrink_0()
+                                .whitespace_nowrap()
                                 .text_color(pal.texto)
                                 .child(modo.to_string()),
                         )
                         .child(
                             div()
-                                .w(px(100.0))
+                                .w(px(84.0))
                                 .flex_shrink_0()
-                                .text_color(pal.suave)
+                                .whitespace_nowrap()
+                                .text_color(pal.texto)
                                 .child(dur),
                         )
                         .child(
                             div()
-                                .w(px(80.0))
+                                .w(px(62.0))
                                 .flex_shrink_0()
+                                .whitespace_nowrap()
                                 .text_right()
+                                .font_features(tabular_nums())
                                 .text_color(pal.texto)
                                 .child(acoes),
                         )
                         .child(
                             div()
-                                .w(px(80.0))
+                                .w(px(68.0))
                                 .flex_shrink_0()
+                                .whitespace_nowrap()
                                 .text_right()
+                                .font_features(tabular_nums())
                                 .text_color(pal.texto)
                                 .child(part),
                         )
                         .child(
                             div()
                                 .flex_1()
-                                .min_w_0()
-                                .overflow_hidden()
+                                .min_w(px(120.0))
                                 .whitespace_nowrap()
-                                .text_color(pal.mudo)
+                                .text_color(pal.texto)
                                 .child(mot),
                         ),
                 );
@@ -418,13 +504,14 @@ impl Render for HistoricoPage {
             page = page.child(
                 div()
                     .w_full()
+                    .min_w_0()
                     .bg(pal.cartao)
                     .border_1()
                     .border_color(pal.borda)
                     .px(px(8.0))
                     .py(px(6.0))
-                    .overflow_x_scrollbar()
-                    .child(tbl),
+                    .overflow_hidden()
+                    .child(div().w_full().min_w_0().overflow_x_scrollbar().child(tbl)),
             );
         }
 
@@ -432,7 +519,7 @@ impl Render for HistoricoPage {
             .flex()
             .flex_wrap()
             .items_center()
-            .gap(px(10.0))
+            .gap(px(8.0))
             .child(
                 btn(
                     "hist-refresh",
@@ -444,6 +531,7 @@ impl Render for HistoricoPage {
                 )
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.aviso.clear();
+                    this.confirming_clear = false;
                     this.refresh(cx);
                     cx.notify();
                 })),
@@ -457,7 +545,10 @@ impl Render for HistoricoPage {
                     false,
                     pal,
                 )
-                .on_click(cx.listener(|this, _, _, cx| this.export_csv_action(cx))),
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.confirming_clear = false;
+                    this.export_csv_action(cx);
+                })),
             );
 
         if self.confirming_clear {
@@ -486,7 +577,10 @@ impl Render for HistoricoPage {
                                 this.aviso = "Histórico apagado.".into();
                                 this.refresh(cx);
                             }
-                            Err(e) => model.update(cx, |m, _| m.add_log(&e)),
+                            Err(e) => model.update(cx, |m, cx| {
+                                m.add_log(&e);
+                                cx.notify();
+                            }),
                         }
                         cx.notify();
                     })),
@@ -551,5 +645,11 @@ mod tests {
 
         assert_eq!(fmt_day_dd_mm("2026-12-17"), "17/12");
         assert_eq!(fmt_day_dd_mm("abc"), "abc");
+
+        assert_eq!(fmt_motivo(""), "");
+        assert_eq!(fmt_motivo("concluído"), "Concluída");
+        assert_eq!(fmt_motivo("parado"), "Parada por você");
+        assert_eq!(fmt_motivo("encerrado"), "Encerrada");
+        assert_eq!(fmt_motivo("erro: teste"), "Erro: teste");
     }
 }

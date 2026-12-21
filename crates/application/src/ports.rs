@@ -13,6 +13,8 @@ pub struct WindowInfo {
     pub title: String,
     pub exe: String,
     pub rect: (i64, i64, i64, i64),
+    pub ativa: bool,
+    pub valor_programa: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -50,6 +52,15 @@ pub trait InputPort: Send + Sync {
     fn cursor_pos(&self) -> (i64, i64);
     fn mouse_button_down(&self, right: bool) -> bool;
     fn key_down(&self, vk: i64) -> bool;
+    fn start_key_hook(&self) -> bool {
+        false
+    }
+    fn stop_key_hook(&self) {}
+    fn poll_key_states(&self, vks: &[i64], out: &mut [bool]) {
+        for (dst, &vk) in out.iter_mut().zip(vks) {
+            *dst = self.key_down(vk);
+        }
+    }
     fn pressed_keys(&self) -> Vec<i64>;
     fn key_name(&self, vk: i64) -> String;
     fn move_smooth(&self, x: i64, y: i64, duration_sec: f64, steps: i64);
@@ -77,6 +88,18 @@ pub trait OcrPort: Send + Sync {
         &self,
         img: &BgrImage,
     ) -> Result<Vec<Vec<autoclick_domain::text::OcrWord>>, String>;
+
+    fn read_lines_pass(
+        &self,
+        img: &BgrImage,
+        inverted: bool,
+    ) -> Result<Vec<Vec<autoclick_domain::text::OcrWord>>, String> {
+        if inverted {
+            Ok(Vec::new())
+        } else {
+            self.read_lines(img)
+        }
+    }
 }
 
 pub trait HttpPort: Send + Sync {

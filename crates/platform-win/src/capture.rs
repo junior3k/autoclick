@@ -13,7 +13,7 @@ use windows::Graphics::Capture::{
 use windows::Graphics::DirectX::DirectXPixelFormat;
 use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_HARDWARE;
 use windows::Win32::Graphics::Direct3D11::{
-    D3D11_CPU_ACCESS_READ, D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_MAP_READ,
+    D3D11_BOX, D3D11_CPU_ACCESS_READ, D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_MAP_READ,
     D3D11_MAPPED_SUBRESOURCE, D3D11_SDK_VERSION, D3D11_TEXTURE2D_DESC, D3D11_USAGE_STAGING,
     D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext, ID3D11Texture2D,
 };
@@ -26,10 +26,102 @@ use windows::Win32::System::WinRT::Graphics::Capture::IGraphicsCaptureItemIntero
 use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize};
 use windows::core::Interface;
 use windows_sys::Win32::Graphics::Gdi::{
-    BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CAPTUREBLT, CreateCompatibleBitmap,
-    CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetDIBits, GetMonitorInfoW,
-    MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromPoint, ReleaseDC, SRCCOPY, SelectObject,
+    BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CAPTUREBLT, CreateCompatibleDC,
+    CreateDIBSection, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetMonitorInfoW,
+    HBITMAP, HDC, MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromPoint, ReleaseDC, SRCCOPY,
+    SelectObject,
 };
+
+struct GdiSurface {
+    screen_dc: HDC,
+    mem_dc: HDC,
+    bmp: HBITMAP,
+    old_obj: *mut core::ffi::c_void,
+    bits: *mut u8,
+    w: i32,
+    h: i32,
+}
+
+// SAFETY: `GdiSurface` is exclusively accessed behind a global `Mutex`.
+unsafe impl Send for GdiSurface {}
+
+impl Drop for GdiSurface {
+    fn drop(&mut self) {
+        // SAFETY: All handles belong to this surface and are released exactly once.
+        unsafe {
+            if !self.mem_dc.is_null() {
+                SelectObject(self.mem_dc, self.old_obj);
+                if !self.bmp.is_null() {
+                    DeleteObject(self.bmp);
+                }
+                DeleteDC(self.mem_dc);
+            }
+            if !self.screen_dc.is_null() {
+                ReleaseDC(std::ptr::null_mut(), self.screen_dc);
+            }
+        }
+    }
+}
+
+impl GdiSurface {
+    fn create(w: i32, h: i32) -> Option<Self> {
+        // SAFETY: Handles are checked for null and released on failure via Drop.
+        unsafe {
+            let screen_dc = GetDC(std::ptr::null_mut());
+            if screen_dc.is_null() {
+                return None;
+            }
+            let mem_dc = CreateCompatibleDC(screen_dc);
+            if mem_dc.is_null() {
+                ReleaseDC(std::ptr::null_mut(), screen_dc);
+                return None;
+            }
+            let mut info: BITMAPINFO = std::mem::zeroed();
+            info.bmiHeader = BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: w,
+                biHeight: -h,
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB,
+                biSizeImage: 0,
+                biXPelsPerMeter: 0,
+                biYPelsPerMeter: 0,
+                biClrUsed: 0,
+                biClrImportant: 0,
+            };
+            let mut bits: *mut core::ffi::c_void = std::ptr::null_mut();
+            let bmp = CreateDIBSection(
+                screen_dc,
+                &raw const info,
+                DIB_RGB_COLORS,
+                &raw mut bits,
+                std::ptr::null_mut(),
+                0,
+            );
+            if bmp.is_null() || bits.is_null() {
+                if !bmp.is_null() {
+                    DeleteObject(bmp);
+                }
+                DeleteDC(mem_dc);
+                ReleaseDC(std::ptr::null_mut(), screen_dc);
+                return None;
+            }
+            let old_obj = SelectObject(mem_dc, bmp);
+            Some(Self {
+                screen_dc,
+                mem_dc,
+                bmp,
+                old_obj,
+                bits: bits.cast::<u8>(),
+                w,
+                h,
+            })
+        }
+    }
+}
+
+static GDI_CACHE: Mutex<Option<GdiSurface>> = Mutex::new(None);
 
 #[must_use]
 pub fn capture_gdi(region: Region) -> Option<BgrImage> {
@@ -37,90 +129,55 @@ pub fn capture_gdi(region: Region) -> Option<BgrImage> {
     if w <= 0 || h <= 0 || w > 16_384 || h > 16_384 {
         return None;
     }
-    // SAFETY: GDI DC/bitmap/DIBits handles are checked for null and released on all paths.
+    let (wi, hi) = (w as i32, h as i32);
+    let mut guard = GDI_CACHE.lock().ok()?;
+    if guard
+        .as_ref()
+        .is_none_or(|s| s.w != wi || s.h != hi)
+    {
+        *guard = GdiSurface::create(wi, hi);
+    }
+    let surf = guard.as_ref()?;
+    // SAFETY: `surf` owns valid DCs and a top-down 32-bpp DIB of size `wi * hi * 4`.
     unsafe {
-        let screen = GetDC(std::ptr::null_mut());
-        if screen.is_null() {
+        if BitBlt(
+            surf.mem_dc,
+            0,
+            0,
+            wi,
+            hi,
+            surf.screen_dc,
+            x as i32,
+            y as i32,
+            SRCCOPY | CAPTUREBLT,
+        ) == 0
+        {
             return None;
         }
-        let mem = CreateCompatibleDC(screen);
-        let bmp = CreateCompatibleBitmap(screen, w as i32, h as i32);
-        let mut img = None;
-        if !mem.is_null() && !bmp.is_null() {
-            let old = SelectObject(mem, bmp);
-            if BitBlt(
-                mem,
-                0,
-                0,
-                w as i32,
-                h as i32,
-                screen,
-                x as i32,
-                y as i32,
-                SRCCOPY | CAPTUREBLT,
-            ) != 0
-            {
-                let mut info: BITMAPINFO = std::mem::zeroed();
-                info.bmiHeader = BITMAPINFOHEADER {
-                    biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
-                    biWidth: w as i32,
-                    biHeight: -(h as i32),
-                    biPlanes: 1,
-                    biBitCount: 32,
-                    biCompression: BI_RGB,
-                    biSizeImage: 0,
-                    biXPelsPerMeter: 0,
-                    biYPelsPerMeter: 0,
-                    biClrUsed: 0,
-                    biClrImportant: 0,
-                };
-                let mut buf = vec![0u8; (w * h * 4) as usize];
-                let rows = GetDIBits(
-                    mem,
-                    bmp,
-                    0,
-                    h as u32,
-                    buf.as_mut_ptr().cast(),
-                    &raw mut info,
-                    DIB_RGB_COLORS,
-                );
-                if rows == h as i32 {
-                    let mut bgr = vec![0u8; (w * h * 3) as usize];
-                    for (dst, px) in bgr
-                        .as_chunks_mut::<3>()
-                        .0
-                        .iter_mut()
-                        .zip(buf.as_chunks::<4>().0)
-                    {
-                        dst.copy_from_slice(&px[..3]);
-                    }
-                    img = Some(BgrImage {
-                        w: w as usize,
-                        h: h as usize,
-                        bgr,
-                    });
-                }
-            }
-            SelectObject(mem, old);
+        let n_px = (w * h) as usize;
+        let src = std::slice::from_raw_parts(surf.bits, n_px * 4);
+        let mut bgr = Vec::with_capacity(n_px * 3);
+        for px in src.as_chunks::<4>().0 {
+            bgr.extend_from_slice(&px[..3]);
         }
-        if !bmp.is_null() {
-            DeleteObject(bmp);
-        }
-        if !mem.is_null() {
-            DeleteDC(mem);
-        }
-        ReleaseDC(std::ptr::null_mut(), screen);
-        img
+        Some(BgrImage {
+            w: w as usize,
+            h: h as usize,
+            bgr,
+        })
     }
 }
 
 #[must_use]
 pub fn is_wgc_supported() -> bool {
-    // SAFETY: `RoInitialize` is safe per-thread; error when already initialized is benign.
-    unsafe {
-        let _ = RoInitialize(RO_INIT_MULTITHREADED);
-    }
-    GraphicsCaptureSession::IsSupported().unwrap_or(false)
+    static SUPPORTED: OnceLock<bool> = OnceLock::new();
+    *SUPPORTED.get_or_init(|| {
+        // SAFETY: `RoInitialize` is safe per-thread; error when already initialized is benign.
+        unsafe {
+            let _ = RoInitialize(RO_INIT_MULTITHREADED);
+        }
+        GraphicsCaptureSession::IsSupported().unwrap_or(false)
+    })
 }
 
 fn monitor_for_point(px: i32, py: i32) -> Option<(isize, Region)> {
@@ -187,6 +244,7 @@ struct WgcSession {
     token: i64,
     latest: Arc<LatestFrameSlot>,
     staging: Option<(u32, u32, ID3D11Texture2D)>,
+    staging_box: Option<(u32, u32, u32, u32)>,
     has_staging_frame: bool,
 }
 
@@ -269,10 +327,15 @@ impl WgcSession {
                 move |sender: windows::core::Ref<Direct3D11CaptureFramePool>, _| {
                     if let Ok(p) = sender.ok()
                         && let Ok(frame) = p.TryGetNextFrame()
-                        && let Ok(mut guard) = latest_cb.frame.lock()
                     {
-                        *guard = Some(frame);
-                        latest_cb.cvar.notify_all();
+                        let old = if let Ok(mut guard) = latest_cb.frame.lock() {
+                            let prev = guard.replace(frame);
+                            latest_cb.cvar.notify_all();
+                            prev
+                        } else {
+                            None
+                        };
+                        drop(old);
                     }
                     Ok(())
                 },
@@ -293,6 +356,7 @@ impl WgcSession {
             token,
             latest,
             staging: None,
+            staging_box: None,
             has_staging_frame: false,
         })
     }
@@ -310,12 +374,25 @@ impl WgcSession {
     }
 
     fn capture_region(&mut self, region: Region) -> Result<BgrImage, String> {
-        let frame_opt = if self.has_staging_frame {
-            self.take_latest_frame(Duration::from_millis(2))
+        let mon_w = self.mon_rect.2.max(0) as u32;
+        let mon_h = self.mon_rect.3.max(0) as u32;
+        let ox = ((region.0 - self.mon_rect.0).max(0) as u32).min(mon_w);
+        let oy = ((region.1 - self.mon_rect.1).max(0) as u32).min(mon_h);
+        let cw = (region.2.max(0) as u32).min(mon_w.saturating_sub(ox));
+        let ch = (region.3.max(0) as u32).min(mon_h.saturating_sub(oy));
+        if cw == 0 || ch == 0 {
+            return Err("Recorte fora da área capturada".into());
+        }
+        let req_box = (ox, oy, cw, ch);
+
+        let same_box = self.has_staging_frame && self.staging_box == Some(req_box);
+        let frame_opt = if same_box {
+            // Do not stall for a 15.6ms timer tick on a static screen when we already have the exact sub-rect.
+            self.take_latest_frame(Duration::ZERO)
         } else {
             Some(
                 self.take_latest_frame(Duration::from_millis(450))
-                    .ok_or_else(|| "WGC timeout aguardando primeiro frame".to_string())?,
+                    .ok_or_else(|| "WGC timeout aguardando frame".to_string())?,
             )
         };
 
@@ -333,48 +410,68 @@ impl WgcSession {
             // SAFETY: `desc` is a valid out-parameter.
             unsafe { tex.GetDesc(&raw mut desc) };
 
+            let bx_right = (ox + cw).min(desc.Width);
+            let bx_bottom = (oy + ch).min(desc.Height);
+            let copy_w = bx_right.saturating_sub(ox);
+            let copy_h = bx_bottom.saturating_sub(oy);
+            if copy_w == 0 || copy_h == 0 {
+                return Err("Recorte fora da textura WGC".into());
+            }
+
             let need_new_staging = self
                 .staging
                 .as_ref()
-                .is_none_or(|(sw, sh, _)| *sw != desc.Width || *sh != desc.Height);
+                .is_none_or(|(sw, sh, _)| *sw != copy_w || *sh != copy_h);
             if need_new_staging {
+                desc.Width = copy_w;
+                desc.Height = copy_h;
                 desc.Usage = D3D11_USAGE_STAGING;
                 desc.BindFlags = 0;
                 desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ.0 as u32;
                 desc.MiscFlags = 0;
                 let mut staging: Option<ID3D11Texture2D> = None;
-                // SAFETY: Creating reusable CPU-readable staging texture.
+                // SAFETY: Creating reusable CPU-readable sub-rect staging texture.
                 unsafe {
                     self.d3d_dev
                         .CreateTexture2D(&raw const desc, None, Some(&raw mut staging))
                         .map_err(|e| format!("CreateTexture2D staging: {e}"))?;
                 }
                 let staging = staging.ok_or_else(|| "Staging texture nula".to_string())?;
-                self.staging = Some((desc.Width, desc.Height, staging));
+                self.staging = Some((copy_w, copy_h, staging));
             }
             if let Some((_, _, ref staging)) = self.staging {
-                // SAFETY: `staging` and `tex` have identical dimensions and format.
+                let src_box = D3D11_BOX {
+                    left: ox,
+                    top: oy,
+                    front: 0,
+                    right: bx_right,
+                    bottom: bx_bottom,
+                    back: 1,
+                };
+                // SAFETY: `src_box` is clamped within `tex` dimensions and matches `staging` size.
                 unsafe {
-                    self.d3d_ctx.CopyResource(staging, &tex);
+                    self.d3d_ctx.CopySubresourceRegion(
+                        staging,
+                        0,
+                        0,
+                        0,
+                        0,
+                        &tex,
+                        0,
+                        Some(&raw const src_box),
+                    );
                 }
+                self.staging_box = Some((ox, oy, copy_w, copy_h));
                 self.has_staging_frame = true;
             }
         }
 
-        let (full_w, full_h, staging) = self
+        let (sw, sh, staging) = self
             .staging
             .as_ref()
             .ok_or_else(|| "Staging WGC indisponível".to_string())?;
-        let full_w = *full_w as usize;
-        let full_h = *full_h as usize;
-
-        let ox = ((region.0 - self.mon_rect.0).max(0) as usize).min(full_w);
-        let oy = ((region.1 - self.mon_rect.1).max(0) as usize).min(full_h);
-        let cw = (region.2.max(0) as usize).min(full_w.saturating_sub(ox));
-        let ch = (region.3.max(0) as usize).min(full_h.saturating_sub(oy));
-        if cw == 0 || ch == 0 {
-            return Err("Recorte fora da área capturada".into());
-        }
+        let cw_us = *sw as usize;
+        let ch_us = *sh as usize;
 
         let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
         // SAFETY: Mapping staging texture for CPU read, unmapped immediately after copying the crop.
@@ -385,20 +482,14 @@ impl WgcSession {
         }
 
         let pitch = mapped.RowPitch as usize;
-        let mut out = vec![0u8; cw * ch * 3];
-        // SAFETY: `mapped.pData` covers `full_h * pitch` bytes until `Unmap`.
+        let mut out = Vec::with_capacity(cw_us * ch_us * 3);
+        // SAFETY: `mapped.pData` covers `ch_us * pitch` bytes until `Unmap`.
         let src_bytes =
-            unsafe { std::slice::from_raw_parts(mapped.pData.cast::<u8>(), full_h * pitch) };
-        for y in 0..ch {
-            let src_row = &src_bytes[(oy + y) * pitch + ox * 4..(oy + y) * pitch + (ox + cw) * 4];
-            let dst_row = &mut out[y * cw * 3..(y + 1) * cw * 3];
-            for (dst, px) in dst_row
-                .as_chunks_mut::<3>()
-                .0
-                .iter_mut()
-                .zip(src_row.as_chunks::<4>().0)
-            {
-                dst.copy_from_slice(&px[..3]);
+            unsafe { std::slice::from_raw_parts(mapped.pData.cast::<u8>(), ch_us * pitch) };
+        for y in 0..ch_us {
+            let src_row = &src_bytes[y * pitch..y * pitch + cw_us * 4];
+            for px in src_row.as_chunks::<4>().0 {
+                out.extend_from_slice(&px[..3]);
             }
         }
 
@@ -408,8 +499,8 @@ impl WgcSession {
         }
 
         Ok(BgrImage {
-            w: cw,
-            h: ch,
+            w: cw_us,
+            h: ch_us,
             bgr: out,
         })
     }
@@ -430,7 +521,22 @@ fn wgc_worker_tx() -> &'static Mutex<mpsc::Sender<WgcReq>> {
             .name("autoclick-wgc".into())
             .spawn(move || {
                 let mut active: Option<WgcSession> = None;
-                while let Ok(req) = rx.recv() {
+                loop {
+                    let req = if active.is_some() {
+                        match rx.recv_timeout(Duration::from_secs(10)) {
+                            Ok(r) => r,
+                            Err(mpsc::RecvTimeoutError::Timeout) => {
+                                active = None;
+                                continue;
+                            }
+                            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                        }
+                    } else {
+                        match rx.recv() {
+                            Ok(r) => r,
+                            Err(_) => break,
+                        }
+                    };
                     if active
                         .as_ref()
                         .is_some_and(|s| s.hmon != req.hmon || s.mon_rect != req.mon_rect)
@@ -520,8 +626,8 @@ pub fn capture_region(
             }),
         CaptureMode::Auto => {
             let target = region.unwrap_or_else(|| monitor_for_point(0, 0).map_or(reg, |(_, r)| r));
-            if let Ok(img) = capture_wgc_monitor(target)
-                && target == reg
+            if target == reg
+                && let Ok(img) = capture_wgc_monitor(target)
             {
                 return Ok((img, origin));
             }

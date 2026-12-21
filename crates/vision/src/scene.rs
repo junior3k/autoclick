@@ -121,14 +121,24 @@ pub fn crop_bgr_planes(
 
 #[must_use]
 pub fn to_gray(img: &BgrImage) -> Plane {
-    let mut g = Plane::new(img.w, img.h);
-    for (i, px) in img.bgr.as_chunks::<3>().0.iter().enumerate() {
-        let v =
-            (u32::from(px[0]) * 1868 + u32::from(px[1]) * 9617 + u32::from(px[2]) * 4899 + 8192)
-                >> 14;
-        g.v[i] = v as f32;
+    let v: Vec<f32> = img
+        .bgr
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|px| {
+            ((u32::from(px[0]) * 1868
+                + u32::from(px[1]) * 9617
+                + u32::from(px[2]) * 4899
+                + 8192)
+                >> 14) as f32
+        })
+        .collect();
+    Plane {
+        w: img.w,
+        h: img.h,
+        v,
     }
-    g
 }
 
 #[must_use]
@@ -139,27 +149,105 @@ pub fn round_even(x: f64) -> usize {
 #[must_use]
 pub fn resize_plane(p: &Plane, w2: usize, h2: usize) -> Plane {
     let (w2, h2) = (w2.max(1), h2.max(1));
+    if p.w == w2 && p.h == h2 {
+        return p.clone();
+    }
+    // Fast exact 2×2 box downscale
+    if p.w == w2 * 2 && p.h == h2 * 2 {
+        let mut out = Vec::with_capacity(w2 * h2);
+        let sw = p.w;
+        for y in 0..h2 {
+            let r0 = &p.v[y * 2 * sw..(y * 2 + 1) * sw];
+            let r1 = &p.v[(y * 2 + 1) * sw..(y * 2 + 2) * sw];
+            for x in 0..w2 {
+                let s = r0[x * 2] + r0[x * 2 + 1] + r1[x * 2] + r1[x * 2 + 1];
+                out.push((s * 0.25).round());
+            }
+        }
+        return Plane {
+            w: w2,
+            h: h2,
+            v: out,
+        };
+    }
+    // Fast exact 4×4 box downscale
+    if p.w == w2 * 4 && p.h == h2 * 4 {
+        let mut out = Vec::with_capacity(w2 * h2);
+        let sw = p.w;
+        for y in 0..h2 {
+            let sy = y * 4;
+            let r0 = &p.v[sy * sw..(sy + 1) * sw];
+            let r1 = &p.v[(sy + 1) * sw..(sy + 2) * sw];
+            let r2 = &p.v[(sy + 2) * sw..(sy + 3) * sw];
+            let r3 = &p.v[(sy + 3) * sw..(sy + 4) * sw];
+            for x in 0..w2 {
+                let sx = x * 4;
+                let s = r0[sx]
+                    + r0[sx + 1]
+                    + r0[sx + 2]
+                    + r0[sx + 3]
+                    + r1[sx]
+                    + r1[sx + 1]
+                    + r1[sx + 2]
+                    + r1[sx + 3]
+                    + r2[sx]
+                    + r2[sx + 1]
+                    + r2[sx + 2]
+                    + r2[sx + 3]
+                    + r3[sx]
+                    + r3[sx + 1]
+                    + r3[sx + 2]
+                    + r3[sx + 3];
+                out.push((s * 0.0625).round());
+            }
+        }
+        return Plane {
+            w: w2,
+            h: h2,
+            v: out,
+        };
+    }
     let mut out = Plane::new(w2, h2);
     let (fx, fy) = (p.w as f64 / w2 as f64, p.h as f64 / h2 as f64);
     if fx >= 1.0 && fy >= 1.0 {
+        let mut y_weights: Vec<(usize, f64)> = Vec::with_capacity(fy.ceil() as usize + 2);
+        let mut x_weights: Vec<(usize, f64)> = Vec::with_capacity(fx.ceil() as usize + 2);
         for y in 0..h2 {
             let (y0, y1) = (y as f64 * fy, (y + 1) as f64 * fy);
-            for x in 0..w2 {
-                let (x0, x1) = (x as f64 * fx, (x + 1) as f64 * fx);
-                let (mut sum, mut weight) = (0.0f64, 0.0f64);
-                let mut j = y0.floor() as usize;
-                while (j as f64) < y1 && j < p.h {
-                    let wy = (y1.min((j + 1) as f64) - y0.max(j as f64)).max(0.0);
-                    let mut i = x0.floor() as usize;
-                    while (i as f64) < x1 && i < p.w {
-                        let wx = (x1.min((i + 1) as f64) - x0.max(i as f64)).max(0.0);
-                        sum += f64::from(p.v[j * p.w + i]) * wx * wy;
-                        weight += wx * wy;
-                        i += 1;
-                    }
-                    j += 1;
+            y_weights.clear();
+            let mut j = y0.floor() as usize;
+            while (j as f64) < y1 && j < p.h {
+                let wy = (y1.min((j + 1) as f64) - y0.max(j as f64)).max(0.0);
+                if wy > 0.0 {
+                    y_weights.push((j, wy));
                 }
-                out.v[y * w2 + x] = if weight > 0.0 {
+                j += 1;
+            }
+            let out_row = &mut out.v[y * w2..(y + 1) * w2];
+            for (x, dst) in out_row.iter_mut().enumerate() {
+                let (x0, x1) = (x as f64 * fx, (x + 1) as f64 * fx);
+                x_weights.clear();
+                let mut i = x0.floor() as usize;
+                while (i as f64) < x1 && i < p.w {
+                    let wx = (x1.min((i + 1) as f64) - x0.max(i as f64)).max(0.0);
+                    if wx > 0.0 {
+                        x_weights.push((i, wx));
+                    }
+                    i += 1;
+                }
+                let (mut sum, mut weight) = (0.0f64, 0.0f64);
+                for &(j, wy) in &y_weights {
+                    let row = &p.v[j * p.w..(j + 1) * p.w];
+                    let mut row_s = 0.0f64;
+                    let mut row_w = 0.0f64;
+                    for &(i, wx) in &x_weights {
+                        row_s += f64::from(row[i]) * wx;
+                        row_w += wx;
+                    }
+                    sum += row_s * wy;
+                    weight += row_w * wy;
+                }
+                *dst = if weight > 0.0 {
                     (sum / weight).round() as f32
                 } else {
                     0.0
@@ -212,21 +300,26 @@ pub fn resize_image(img: &BgrImage, scale: f64) -> Option<BgrImage> {
 }
 
 pub struct Scene {
-    pub img: BgrImage,
+    pub img: Arc<BgrImage>,
     pub gray: Arc<CachedPlane>,
-    half_gray: Arc<OnceLock<Arc<CachedPlane>>>,
-    quarter_gray: Arc<OnceLock<Arc<CachedPlane>>>,
+    half_gray: OnceLock<Arc<CachedPlane>>,
+    quarter_gray: OnceLock<Arc<CachedPlane>>,
 }
 
 impl Scene {
     #[must_use]
     pub fn new(img: BgrImage) -> Self {
+        Self::from_arc(Arc::new(img))
+    }
+
+    #[must_use]
+    pub fn from_arc(img: Arc<BgrImage>) -> Self {
         let gray = Arc::new(CachedPlane::new(to_gray(&img)));
         Self {
             img,
             gray,
-            half_gray: Arc::new(OnceLock::new()),
-            quarter_gray: Arc::new(OnceLock::new()),
+            half_gray: OnceLock::new(),
+            quarter_gray: OnceLock::new(),
         }
     }
 

@@ -1,35 +1,72 @@
 //! Crop quality analysis (`analisar_recorte` / `contar_ocorrencias`).
 
 use crate::image_io::BgrImage;
-use crate::matcher::{ScaleConfig, detect_images};
-use crate::scene::to_gray;
+use crate::matcher::{ScaleConfig, detect_images, detect_in_scene_with_pool};
+use crate::pool::VisionPool;
+use crate::scene::Scene;
 use autoclick_domain::tools::CropAnalysis;
 
 #[must_use]
 pub fn count_occurrences(photo: &BgrImage, crop: &BgrImage, threshold: f64) -> (usize, f64) {
+    count_occurrences_with_pool(None, photo, crop, threshold)
+}
+
+#[must_use]
+pub fn count_occurrences_with_pool(
+    pool: Option<&VisionPool>,
+    photo: &BgrImage,
+    crop: &BgrImage,
+    threshold: f64,
+) -> (usize, f64) {
     if crop.w == 0 || crop.h == 0 || crop.w > photo.w || crop.h > photo.h {
         return (0, 0.0);
     }
-    let tpl = [("recorte".to_string(), crop.clone())];
+    let tpl = [("recorte".to_string(), crop)];
     let mut cfg = ScaleConfig::default();
-    let strong = detect_images(photo.clone(), &tpl, threshold, &mut cfg, 0.0);
-    if !strong.is_empty() {
-        let best = strong.iter().map(|h| h.score).fold(0.0, f64::max);
-        return (strong.len(), best);
-    }
-    let weak = detect_images(photo.clone(), &tpl, 0.3, &mut cfg, 0.0);
-    (0, weak.iter().map(|h| h.score).fold(0.0, f64::max))
+    cfg.ativa = false;
+    let hits = if let Some(p) = pool {
+        let scene = Scene::new(photo.clone());
+        detect_in_scene_with_pool(p, &scene, &tpl, 0.3, &mut cfg, 0.0)
+    } else {
+        detect_images(photo.clone(), &tpl, 0.3, &mut cfg, 0.0)
+    };
+    let strong_count = hits.iter().filter(|h| h.score >= threshold).count();
+    let best = hits.iter().map(|h| h.score).fold(0.0, f64::max);
+    (strong_count, best)
 }
 
 fn gray_stddev(img: &BgrImage) -> f64 {
-    let g = to_gray(img);
-    let n = g.v.len().max(1) as f64;
-    let m = g.v.iter().map(|&x| f64::from(x)).sum::<f64>() / n;
-    (g.v.iter().map(|&x| (f64::from(x) - m).powi(2)).sum::<f64>() / n).sqrt()
+    let chunks = img.bgr.as_chunks::<3>().0;
+    if chunks.is_empty() {
+        return 0.0;
+    }
+    let n = chunks.len() as f64;
+    let mut sum = 0.0f64;
+    let mut sum_sq = 0.0f64;
+    for px in chunks {
+        let v = ((u32::from(px[0]) * 1868
+            + u32::from(px[1]) * 9617
+            + u32::from(px[2]) * 4899
+            + 8192)
+            >> 14) as f64;
+        sum += v;
+        sum_sq += v * v;
+    }
+    let mean = sum / n;
+    (sum_sq / n - mean * mean).max(0.0).sqrt()
 }
 
 #[must_use]
 pub fn analyze_crop(photo: &BgrImage, rect: (i64, i64, i64, i64)) -> (BgrImage, CropAnalysis) {
+    analyze_crop_with_pool(None, photo, rect)
+}
+
+#[must_use]
+pub fn analyze_crop_with_pool(
+    pool: Option<&VisionPool>,
+    photo: &BgrImage,
+    rect: (i64, i64, i64, i64),
+) -> (BgrImage, CropAnalysis) {
     let (x, y, w, h) = rect;
     let (x, y) = (x.max(0) as usize, y.max(0) as usize);
     let crop = photo.crop(x, y, w.max(0) as usize, h.max(0) as usize);
@@ -54,7 +91,7 @@ pub fn analyze_crop(photo: &BgrImage, rect: (i64, i64, i64, i64)) -> (BgrImage, 
                 .into(),
         );
     }
-    let (n, confidence) = count_occurrences(photo, &crop, 0.9);
+    let (n, confidence) = count_occurrences_with_pool(pool, photo, &crop, 0.9);
     a.occurrences = n;
     a.confidence = confidence;
     if n == 0 {

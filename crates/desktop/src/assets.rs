@@ -4,6 +4,11 @@ use gpui_kit::assets::Assets as KitAssets;
 use gpui_kit::{AssetSource, Result, SharedString};
 use std::borrow::Cow;
 
+pub const INTER_FONTS: &[&[u8]] = &[
+    include_bytes!("../assets/fonts/inter-latin.ttf"),
+    include_bytes!("../assets/fonts/inter-latin-ext.ttf"),
+];
+
 const ICON_PATHS: &[(&str, &[u8])] = &[
     (
         "icons/gravar.svg",
@@ -47,6 +52,10 @@ const ICON_PATHS: &[(&str, &[u8])] = &[
     (
         "icons/layout-tabs.svg",
         include_bytes!("../assets/icons/layout-tabs.svg"),
+    ),
+    (
+        "icons/skip-back.svg",
+        include_bytes!("../assets/icons/skip-back.svg"),
     ),
     (
         "icons/layout-list.svg",

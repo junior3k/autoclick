@@ -33,9 +33,7 @@ pub fn status_color(state: &str) -> [u8; 3] {
 #[must_use]
 pub fn status_label(state: &str) -> &'static str {
     match state {
-        "reproduzindo" => "Reproduzindo",
-        "automatico" => "Automático",
-        "rotina" => "Rotina",
+        "reproduzindo" | "reproduzir" | "automatico" | "rotina" => "Reproduzindo",
         "pausado" => "Pausado",
         "gravando" | "gravar" => "Gravando",
         _ => "Parado",
@@ -242,13 +240,16 @@ fn run_tray_thread(
         &sair,
     ]);
 
-    let icon = make_icon("parado");
+    let icon_parado = make_icon("parado");
+    let icon_repro = make_icon("reproduzindo");
+    let icon_pausado = make_icon("pausado");
+    let icon_gravando = make_icon("gravando");
     let mut builder = TrayIconBuilder::new()
         .with_menu(Box::new(menu))
         .with_tooltip("Autoclick · Parado")
         .with_menu_on_left_click(false);
-    if let Some(ic) = icon {
-        builder = builder.with_icon(ic);
+    if let Some(ref ic) = icon_parado {
+        builder = builder.with_icon(ic.clone());
     }
     let tray: Option<TrayIcon> = builder.build().ok();
     if let Some(ref t) = tray {
@@ -257,13 +258,24 @@ fn run_tray_thread(
 
     let _ = ready_tx.send(());
 
-    let drain_tray_msgs = |tray: &Option<TrayIcon>| {
+    let mut last_st = String::from("parado");
+    let drain_tray_msgs = |tray: &Option<TrayIcon>, last_st: &mut String| {
         while let Ok(m) = msg_rx.try_recv() {
             match m {
                 TrayMsg::SetState(st) => {
+                    if *last_st == st {
+                        continue;
+                    }
+                    *last_st = st.clone();
                     if let Some(t) = tray {
-                        if let Some(ic) = make_icon(&st) {
-                            let _ = t.set_icon(Some(ic));
+                        let ic_opt = match st.as_str() {
+                            "reproduzindo" | "automatico" | "rotina" => &icon_repro,
+                            "pausado" => &icon_pausado,
+                            "gravando" | "gravar" => &icon_gravando,
+                            _ => &icon_parado,
+                        };
+                        if let Some(ic) = ic_opt {
+                            let _ = t.set_icon(Some(ic.clone()));
                         }
                         let _ = t.set_tooltip(Some(format!("Autoclick · {}", status_label(&st))));
                     }
@@ -293,39 +305,66 @@ fn run_tray_thread(
         }
         "reproduzir" => {
             if ctx.run.running.load(Ordering::SeqCst) {
-                ctx.run.request_stop();
-            } else if let Err(e) = start_playback(
-                &ctx,
-                PlaybackStartArgs {
-                    script: None,
-                    velocidade: None,
-                    atraso: None,
-                    loop_count: None,
-                    pausa_loop: None,
-                    janela: None,
-                    checar_janela: None,
-                    teclas: None,
-                    auto_detect: None,
-                },
-            ) {
-                ctx.emit_log("tray", format!("⚠ {e}"));
+                if ctx.active_mode().as_deref() != Some("gravar") {
+                    ctx.run.request_stop();
+                }
+            } else {
+                let sel = ctx.get_selection();
+                if sel.script.is_none() {
+                    ctx.emit_log(
+                        "tray",
+                        "⚠ Escolha um script na página Gravar antes de usar o atalho.",
+                    );
+                } else {
+                    let loop_count = match sel.loop_mode.as_str() {
+                        "loop" => 0,
+                        "n" => sel.repeat_count.max(1),
+                        _ => 1,
+                    };
+                    if let Err(e) = start_playback(
+                        &ctx,
+                        PlaybackStartArgs {
+                            script: sel.script,
+                            velocidade: None,
+                            atraso: None,
+                            loop_count: Some(loop_count),
+                            pausa_loop: None,
+                            janela: None,
+                            checar_janela: None,
+                            teclas: None,
+                            auto_detect: Some(false),
+                        },
+                    ) {
+                        ctx.emit_log("tray", format!("⚠ {e}"));
+                    }
+                }
             }
         }
         "gravar" => {
             if ctx.run.running.load(Ordering::SeqCst) {
-                ctx.run.request_stop();
-            } else if let Err(e) = start_recording(
-                &ctx,
-                RecordStartArgs {
-                    script: None,
-                    duracao: None,
-                    atraso: None,
-                    janela: None,
-                    teclado: None,
-                    roda: None,
-                },
-            ) {
-                ctx.emit_log("tray", format!("⚠ {e}"));
+                if ctx.active_mode().as_deref() == Some("gravar") {
+                    ctx.run.request_stop();
+                }
+            } else {
+                let sel = ctx.get_selection();
+                if sel.script.is_none() {
+                    ctx.emit_log(
+                        "tray",
+                        "⚠ Escolha um script na página Gravar antes de usar o atalho.",
+                    );
+                } else if let Err(e) = start_recording(
+                    &ctx,
+                    RecordStartArgs {
+                        script: sel.script,
+                        duracao: None,
+                        atraso: None,
+                        janela: None,
+                        teclado: None,
+                        roda: None,
+                    },
+                ) {
+                    ctx.emit_log("tray", format!("⚠ {e}"));
+                }
             }
         }
         "parar" => ctx.run.request_stop(),
@@ -335,6 +374,7 @@ fn run_tray_thread(
                 &ctx.config_path(),
                 vec![("som_volta".into(), Value::Bool(!cur))],
             );
+            ctx.invalidate_config_cache();
             som_volta.set_checked(!cur);
             let _ = cmd_tx.send_blocking(TrayCommand::ConfigChanged);
         }
@@ -345,7 +385,7 @@ fn run_tray_thread(
         _ => {}
     };
 
-    let poll_events = || {
+    let mut poll_events = || {
         while let Ok(ev) = TrayIconEvent::receiver().try_recv() {
             if let TrayIconEvent::Click {
                 button: MouseButton::Left,
@@ -359,7 +399,7 @@ fn run_tray_thread(
         while let Ok(ev) = MenuEvent::receiver().try_recv() {
             handle_menu_id(ev.id());
         }
-        drain_tray_msgs(&tray);
+        drain_tray_msgs(&tray, &mut last_st);
     };
 
     #[cfg(windows)]
@@ -389,7 +429,8 @@ mod tests {
         assert_eq!(status_label("parado"), "Parado");
         assert_eq!(status_label("gravando"), "Gravando");
         assert_eq!(status_label("reproduzindo"), "Reproduzindo");
-        assert_eq!(status_label("automatico"), "Automático");
+        assert_eq!(status_label("automatico"), "Reproduzindo");
+        assert_eq!(status_label("rotina"), "Reproduzindo");
         assert_eq!(status_label("pausado"), "Pausado");
         assert_ne!(status_color("parado"), status_color("gravando"));
         assert_ne!(status_color("reproduzindo"), status_color("pausado"));

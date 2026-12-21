@@ -26,7 +26,11 @@ impl VisibilityTracker {
 
     pub fn update<'a>(&mut self, labels: impl IntoIterator<Item = &'a str>, now: f64) {
         for label in labels {
-            self.seen_at.insert(label.to_string(), now);
+            if let Some(slot) = self.seen_at.get_mut(label) {
+                *slot = now;
+            } else {
+                self.seen_at.insert(label.to_string(), now);
+            }
         }
     }
 

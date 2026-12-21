@@ -3,10 +3,12 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::time::Duration;
 
 const TENTATIVAS: u32 = 10;
 const ESPERA: Duration = Duration::from_millis(500);
+const ESPERA_CONFIRMACAO: u32 = 150; // × 200 ms = 30 s
 
 fn com_sufixo(exe: &Path, sufixo: &str) -> PathBuf {
     let mut nome = exe
@@ -103,6 +105,102 @@ pub fn desfazer(exe: &Path, guarda: &Path) -> Result<(), String> {
     }
     let _ = fs::remove_file(&lixo);
     Ok(())
+}
+
+/// Spawns `exe --confirmar <confirmacao>` and waits up to 30 s for the new process to create the
+/// confirmation file. Kills the child and returns `false` if it exits early or times out.
+#[must_use]
+pub fn abrir_e_esperar(exe: &Path, confirmacao: &Path) -> bool {
+    let _ = fs::remove_file(confirmacao);
+    let Ok(mut filho) = Command::new(exe)
+        .arg("--confirmar")
+        .arg(confirmacao)
+        .current_dir(exe.parent().unwrap_or_else(|| Path::new(".")))
+        .spawn()
+    else {
+        return false;
+    };
+    for _ in 0..ESPERA_CONFIRMACAO {
+        if confirmacao.exists() {
+            let _ = fs::remove_file(confirmacao);
+            return true;
+        }
+        if matches!(filho.try_wait(), Ok(Some(_))) {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    let _ = filho.kill();
+    false
+}
+
+/// Swaps `exe` with `origem` (saving current binary to `guarda`), spawns `exe --confirmar`, and
+/// automatically rolls back if the new binary does not confirm startup within 30 seconds.
+pub fn trocar_com_confirmacao(
+    exe: &Path,
+    origem: &Path,
+    guarda: &Path,
+    confirmacao: &Path,
+    versao: &str,
+    novidades: &Path,
+) -> Result<(), String> {
+    trocar(exe, origem, guarda)?;
+    if abrir_e_esperar(exe, confirmacao) {
+        return Ok(());
+    }
+    let _ = fs::remove_file(novidades);
+    match desfazer(exe, guarda) {
+        Ok(()) => Err(format!(
+            "A versão {versao} não abriu; mantive a versão anterior."
+        )),
+        Err(x) => Err(format!(
+            "A versão {versao} não abriu e não consegui voltar sozinho ({x}). Os arquivos da versão anterior estão ao lado do programa, com final .antigo."
+        )),
+    }
+}
+
+/// Writes `.novo` + `config/novidades.json`, swaps executable, and waits up to 30 s for startup
+/// confirmation (auto-rolling back and deleting `novidades.json` on failure).
+pub fn instalar_com_confirmacao(
+    exe: &Path,
+    dados: &[u8],
+    config_dir: &Path,
+    versao: &str,
+    notas: &str,
+) -> Result<(), String> {
+    let novo = arquivo_novo(exe);
+    let guarda = arquivo_antigo(exe);
+    gravar_com_retry(&novo, dados)?;
+    let _ = fs::create_dir_all(config_dir);
+    let novidades = config_dir.join("novidades.json");
+    let _ = fs::write(
+        &novidades,
+        serde_json::to_string(&serde_json::json!({
+            "versao": versao,
+            "notas": notas,
+        }))
+        .unwrap_or_default(),
+    );
+    let confirmacao = config_dir.join("atualizacao_ok");
+    let res = trocar_com_confirmacao(exe, &novo, &guarda, &confirmacao, versao, &novidades);
+    if res.is_err() {
+        let _ = fs::remove_file(&novidades);
+    }
+    res
+}
+
+/// Reverts to `.antigo`, deleting `config/novidades.json`, and waits up to 30 s for confirmation.
+pub fn reverter_com_confirmacao(exe: &Path, config_dir: &Path) -> Result<(), String> {
+    let antigo = arquivo_antigo(exe);
+    if !antigo.exists() {
+        return Err("Não há versão anterior guardada.".into());
+    }
+    let guarda = arquivo_novo(exe);
+    let _ = fs::create_dir_all(config_dir);
+    let novidades = config_dir.join("novidades.json");
+    let _ = fs::remove_file(&novidades);
+    let confirmacao = config_dir.join("atualizacao_ok");
+    trocar_com_confirmacao(exe, &antigo, &guarda, &confirmacao, "anterior", &novidades)
 }
 
 #[cfg(test)]

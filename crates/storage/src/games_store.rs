@@ -76,19 +76,24 @@ pub fn game_files(slug: &str, games_root: &Path) -> HashMap<&'static str, PathBu
 }
 
 pub fn move_game_to_trash(slug: &str, games_root: &Path) -> std::io::Result<Option<PathBuf>> {
-    if slug == GENERAL_SLUG {
+    if slug.is_empty()
+        || slug == GENERAL_SLUG
+        || slug.starts_with('_')
+        || slug.contains(['/', '\\'])
+        || slug.contains("..")
+    {
         return Ok(None);
     }
     let src = games_root.join(slug);
     if !src.is_dir() {
         return Ok(None);
     }
-    let trash = games_root.join("_lixeira");
+    let trash = games_root.join("_apagados");
     fs::create_dir_all(&trash)?;
     let mut dst = trash.join(slug);
     let mut k = 2;
     while dst.exists() {
-        dst = trash.join(format!("{slug}_{k}"));
+        dst = trash.join(format!("{slug}-{k}"));
         k += 1;
     }
     fs::rename(&src, &dst)?;
@@ -163,10 +168,53 @@ pub fn read_tail(file: &Path, limit: u64) -> String {
         return String::new();
     };
     let len = f.seek(SeekFrom::End(0)).unwrap_or(0);
+    let to_read = len.min(limit) as usize;
     let _ = f.seek(SeekFrom::Start(len.saturating_sub(limit)));
-    let mut buf = vec![];
+    let mut buf = Vec::with_capacity(to_read);
     let _ = f.read_to_end(&mut buf);
     String::from_utf8_lossy(&buf).into_owned()
+}
+
+#[must_use]
+pub fn current_roblox_ids(log_dir: Option<&Path>) -> Vec<String> {
+    struct CachedRobloxIds {
+        file: PathBuf,
+        mtime: SystemTime,
+        len: u64,
+        ids: Vec<String>,
+    }
+    static CACHE: std::sync::LazyLock<std::sync::Mutex<Option<CachedRobloxIds>>> =
+        std::sync::LazyLock::new(|| std::sync::Mutex::new(None));
+
+    let dir = log_dir.map(Path::to_path_buf).or_else(roblox_logs_dir);
+    let Some(file) = dir.and_then(|p| newest_log_file(&p, 6.0 * 3600.0)) else {
+        return Vec::new();
+    };
+    let meta = fs::metadata(&file).ok();
+    let key = meta.as_ref().map(|m| {
+        (
+            m.modified().unwrap_or(SystemTime::UNIX_EPOCH),
+            m.len(),
+        )
+    });
+    if let (Some((mtime, len)), Ok(g)) = (key, CACHE.lock())
+        && let Some(ref c) = *g
+        && c.file == file
+        && c.mtime == mtime
+        && c.len == len
+    {
+        return c.ids.clone();
+    }
+    let ids = extract_current_game_ids(&read_tail(&file, 400_000));
+    if let (Some((mtime, len)), Ok(mut g)) = (key, CACHE.lock()) {
+        *g = Some(CachedRobloxIds {
+            file,
+            mtime,
+            len,
+            ids: ids.clone(),
+        });
+    }
+    ids
 }
 
 #[must_use]
@@ -174,11 +222,10 @@ pub fn detect_game_from_logs(
     games: &[GameProfile],
     log_dir: Option<&Path>,
 ) -> (Option<String>, String) {
-    let dir = log_dir.map(Path::to_path_buf).or_else(roblox_logs_dir);
-    let Some(file) = dir.and_then(|p| newest_log_file(&p, 6.0 * 3600.0)) else {
+    let ids = current_roblox_ids(log_dir);
+    if ids.is_empty() {
         return (None, String::new());
-    };
-    let ids = extract_current_game_ids(&read_tail(&file, 400_000));
+    }
     match_game_by_ids(games, &ids)
 }
 

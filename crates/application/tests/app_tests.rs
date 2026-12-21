@@ -197,6 +197,8 @@ impl Default for FakeWindow {
                 title: "MeuJogo".into(),
                 exe: "meujogo.exe".into(),
                 rect: (0, 0, 800, 600),
+                ativa: true,
+                valor_programa: "exe:meujogo.exe".into(),
             }]),
         }
     }
@@ -921,7 +923,7 @@ fn test_20_tools_loads_game_then_general_and_previews() {
 
     let url = capture_reference_screen(&h.ctx, None).unwrap();
     assert!(url.starts_with("http://preview.localhost/") || url.starts_with("preview://"));
-    assert!(h.ctx.last_preview_png.lock().unwrap().is_some());
+    assert!(h.ctx.last_preview_bgra.lock().unwrap().is_some());
 
     h.ocr.lines.lock().unwrap().push(vec![OcrWord {
         text: "play".into(),

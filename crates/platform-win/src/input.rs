@@ -1,6 +1,6 @@
 //! Win32 mouse and keyboard input (`SendInput`, `GetAsyncKeyState`, `GetCursorPos`).
 
-use crate::keys::{estendida, nome_tecla, vks_teclado};
+use crate::keys::{estendida, nome_tecla};
 use crate::trajectory::{absoluta, pontos_suaves};
 use std::time::Duration;
 use windows_sys::Win32::Foundation::POINT;
@@ -87,8 +87,8 @@ pub fn mouse_wheel(steps: i64) {
     });
 }
 
-pub fn move_real(px: i64, py: i64) {
-    let (vx, vy, vw, vh) = virtual_screen_bounds();
+fn move_real_in_bounds(px: i64, py: i64, bounds: (i64, i64, i64, i64)) {
+    let (vx, vy, vw, vh) = bounds;
     mouse_flags(
         absoluta(px, vx, vw) as i32,
         absoluta(py, vy, vh) as i32,
@@ -96,10 +96,18 @@ pub fn move_real(px: i64, py: i64) {
     );
 }
 
+pub fn move_real(px: i64, py: i64) {
+    move_real_in_bounds(px, py, virtual_screen_bounds());
+}
+
 pub fn move_exact(px: i64, py: i64) {
+    if cursor_pos() == (px, py) {
+        return;
+    }
+    let bounds = virtual_screen_bounds();
     let (mut ax, mut ay) = (0i64, 0i64);
     for _ in 0..3 {
-        move_real(px + ax, py + ay);
+        move_real_in_bounds(px + ax, py + ay, bounds);
         std::thread::sleep(Duration::from_millis(3));
         let (cx, cy) = cursor_pos();
         if (cx, cy) == (px, py) {
@@ -115,12 +123,22 @@ pub fn move_exact(px: i64, py: i64) {
 
 pub fn move_smooth(px: i64, py: i64, duration_sec: f64, steps: i64) {
     let from = cursor_pos();
+    if from == (px, py) {
+        return;
+    }
+    let bounds = virtual_screen_bounds();
     let steps = steps.max(1);
-    for (x, y) in pontos_suaves(from, (px, py), steps) {
-        move_real(x, y);
-        std::thread::sleep(Duration::from_secs_f64(
-            (duration_sec / steps as f64).max(0.0),
-        ));
+    let step_dur = (duration_sec / steps as f64).max(0.0);
+    let start = std::time::Instant::now();
+    for (idx, (x, y)) in pontos_suaves(from, (px, py), steps).into_iter().enumerate() {
+        move_real_in_bounds(x, y, bounds);
+        if step_dur > 0.0 {
+            let deadline = start + Duration::from_secs_f64(step_dur * (idx + 1) as f64);
+            let now = std::time::Instant::now();
+            if deadline > now {
+                std::thread::sleep(deadline - now);
+            }
+        }
     }
     move_exact(px, py);
 }
@@ -159,8 +177,9 @@ pub fn key_down(vk: i64) -> bool {
 
 #[must_use]
 pub fn pressed_keys() -> Vec<i64> {
-    vks_teclado()
-        .into_iter()
+    crate::keys::vks_teclado_slice()
+        .iter()
+        .copied()
         .filter(|&vk| key_down(vk))
         .collect()
 }

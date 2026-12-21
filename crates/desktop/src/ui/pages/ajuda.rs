@@ -1,14 +1,13 @@
-//! Static 2-column Help page (`AjudaPage`) with all 10 topics.
+//! Static 2-column Help page (`AjudaPage`) with exact 9 v0.42.3 topics and persisted selection.
 
 use crate::state::GlobalAppModel;
 use crate::theme::AppPalette;
-use crate::ui::widgets::left_accent_stripe;
 use gpui_kit::{
     Context, CursorStyle, InteractiveElement as _, IntoElement, ParentElement as _, Render,
     StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 
-const TOPICOS: [(&str, &str); 10] = [
+const TOPICOS: [(&str, &str); 9] = [
     (
         "Primeiros passos",
         "1. Em Configurações, clique em “Escolher janela…” e aponte o programa ou jogo (ou escreva parte do título). Deixando vazio, o app usa a janela do seu primeiro clique ao gravar.\n2. Na página Gravar, escolha um script (ou crie um em “Criar”), clique em Gravar, vá ao jogo e jogue UMA partida normalmente.\n3. Aperte a tecla de parar (F9) para terminar.\n4. Clique em Reproduzir (de preferência em loop) e deixe o programa repetir.\n\nPausar/continuar: F8. Parar: F9, ou jogue o mouse no canto superior esquerdo da tela. Mexer o mouse NÃO pausa o programa.",
@@ -26,10 +25,6 @@ const TOPICOS: [(&str, &str); 10] = [
         "Funcionam mesmo com o jogo em primeiro plano: Pausar (F8), Parar (F9), Gravar (F10) e Reproduzir (F11). Para trocar, vá em Configurações > Atalhos, clique em Mudar e aperte a nova tecla (Esc cancela). Pode ser uma tecla sozinha ou uma combinação: segure Ctrl, Alt ou Shift e aperte a tecla final (ex.: Ctrl+Shift+G). Combinações reservadas pelo Windows (como Ctrl+C) são recusadas, e duas ações não podem usar o mesmo atalho.\n\nCuidado com letras e números sozinhos: apertá-los no jogo também dispara a ação. Com Ctrl, Alt ou Shift junto o risco é bem menor.",
     ),
     (
-        "Desempenho e captura",
-        "Em Configurações > Geral você pode escolher o Perfil de CPU (Leve, Normal ou Rápido) para limitar quantos núcleos a visão por imagem usa e evitar queda de FPS no jogo em segundo plano.\n\nO Modo de captura (Automático, WGC ou GDI) permite usar Windows Graphics Capture sem borda amarela quando disponível, com fallback automático para GDI.",
-    ),
-    (
         "Sons",
         "Em Configurações > Avisos e sons: escolha o estilo (sino, gota, marimba, discreto ou um .wav seu), o volume e use Ouvir. Os sons tocam ao iniciar e terminar a gravação e a reprodução, ao fim de cada volta e na contagem; cada grupo liga e desliga separado.",
     ),
@@ -39,11 +34,11 @@ const TOPICOS: [(&str, &str); 10] = [
     ),
     (
         "Arquivos criados",
-        "• config/autoclick_gui.json — suas configurações\n• jogos/NOME/ — scripts, rotina e gravações de cada jogo (jogos/geral/ é o padrão)\n• historico/sessoes.jsonl — histórico de execuções\n• botoes/ — imagens dos botões",
+        "• config/autoclick_gui.json — suas configurações\n• jogos/NOME/ — scripts, rotina e gravações de cada jogo (jogos/geral/ é o padrão)\n• historico/sessoes.jsonl — histórico de execuções\n• botoes/ — imagens dos botões (quando a visão voltar)",
     ),
     (
         "Problemas comuns",
-        "• “Nada acontece ao reproduzir”: confira a janela escolhida em Configurações e deixe-a em primeiro plano.\n• Clica no lugar errado: a resolução ou a janela mudou; regrave.\n• Um atalho não responde: veja se outro programa usa a mesma tecla e troque em Configurações > Atalhos.\n• Sem som: confira o volume e se o grupo está ligado em Avisos e sons.",
+        "• “Nada acontece ao reproduzir”: confira a janela escolhida em Configurações (se o título muda, como em navegadores, escolha “Pelo programa”) e deixe-a em primeiro plano.\n• Clica no lugar errado: a resolução ou a janela mudou; regrave.\n• Um atalho não responde: veja se outro programa usa a mesma tecla e troque em Configurações > Atalhos.\n• Sem som: confira o volume e se o grupo está ligado em Avisos e sons.",
     ),
     (
         "Uso responsável",
@@ -59,7 +54,12 @@ impl AjudaPage {
     pub fn new(cx: &mut Context<Self>) -> Self {
         let model = cx.global::<GlobalAppModel>().0.clone();
         cx.observe(&model, |_, _, cx| cx.notify()).detach();
-        Self { active_idx: 0 }
+        let saved = model
+            .read(cx)
+            .ui_prefs
+            .ajuda_topico
+            .min(TOPICOS.len() - 1);
+        Self { active_idx: saved }
     }
 }
 
@@ -83,7 +83,12 @@ impl Render for AjudaPage {
             let active = i == self.active_idx;
             let mut item = div()
                 .id(("ajuda-topic", i))
-                .relative()
+                .border_l(px(3.0))
+                .border_color(if active {
+                    pal.acento
+                } else {
+                    gpui_kit::transparent_black()
+                })
                 .px(px(14.0))
                 .py(px(9.0))
                 .text_size(px(13.0))
@@ -91,14 +96,13 @@ impl Render for AjudaPage {
                 .hover(move |s| s.text_color(pal.texto))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.active_idx = i;
+                    let model = cx.global::<GlobalAppModel>().0.clone();
+                    model.update(cx, |m, _| m.set_ajuda_topico(i));
                     cx.notify();
                 }))
                 .child(*t);
             if active {
-                item = item
-                    .bg(pal.campo)
-                    .text_color(pal.texto)
-                    .child(left_accent_stripe(pal));
+                item = item.bg(pal.campo).text_color(pal.texto);
             } else {
                 item = item.text_color(pal.mudo);
             }
@@ -116,11 +120,12 @@ impl Render for AjudaPage {
             .py(px(18.0))
             .flex()
             .flex_col()
-            .gap(px(12.0))
             .child(
                 div()
+                    .mb(px(10.0))
                     .text_size(px(15.0))
-                    .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                    .line_height(gpui_kit::relative(1.55))
+                    .font_weight(gpui_kit::FontWeight::BOLD)
                     .text_color(pal.acento)
                     .child(title),
             );
@@ -128,6 +133,7 @@ impl Render for AjudaPage {
         for para in body.split("\n\n") {
             reader = reader.child(
                 div()
+                    .mb(px(12.0))
                     .text_size(px(13.5))
                     .line_height(gpui_kit::relative(1.55))
                     .text_color(pal.texto)

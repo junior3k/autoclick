@@ -6,12 +6,6 @@ use autoclick_domain::robustness::{build_webhook_request, redact_secret};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
-pub fn pick_import_script_sync() -> Option<PathBuf> {
-    rfd::FileDialog::new()
-        .add_filter("Gravação (.json)", &["json"])
-        .pick_file()
-}
-
 pub fn pick_sound_file_sync() -> Option<PathBuf> {
     rfd::FileDialog::new()
         .add_filter("Som (.wav)", &["wav"])
@@ -50,27 +44,42 @@ pub fn open_buttons_folder(ctx: &AppContext) -> Result<(), String> {
 #[must_use]
 pub fn test_auto_alert(ctx: &AppContext) -> String {
     let cfg = ctx.load_config();
-    let mut parts = Vec::new();
-    if get_bool(&cfg, "notificar_windows", true) {
-        ctx.ports
-            .notifier
-            .notify("Autoclick", "Teste de aviso do modo Automático.");
-        parts.push("Windows: ok".to_string());
-    }
+    let notificar = get_bool(&cfg, "notificar_windows", true);
     let webhook = get_free_text(&cfg, "webhook");
+    if !notificar && webhook.is_empty() {
+        return "Ligue o aviso do Windows ou informe um webhook para testar.".into();
+    }
+    let mut parts = Vec::new();
+    if notificar {
+        ctx.ports.notifier.notify(
+            "Autoclick: teste",
+            "Se você está vendo isto, o aviso do Windows funciona.",
+        );
+        parts.push("Windows: ok (enviado)".to_string());
+    }
     if !webhook.is_empty() {
-        match build_webhook_request(webhook, "Autoclick", "Teste de aviso do modo Automático.")
-            .and_then(|req| ctx.ports.http.post_json(&req.url, &req.body))
+        match build_webhook_request(
+            webhook,
+            "Autoclick: teste",
+            "Se você está vendo isto, o webhook funciona.",
+        )
+        .and_then(|req| ctx.ports.http.post_json(&req.url, &req.body))
         {
-            Ok(_) => parts.push("Webhook: ok".to_string()),
-            Err(e) => parts.push(format!("Webhook: falhou ({})", redact_secret(&e, webhook))),
+            Ok(resp) if (200..300).contains(&resp.status) => {
+                parts.push(format!("Webhook: ok (HTTP {})", resp.status));
+            }
+            Ok(resp) => {
+                parts.push(format!("Webhook: falhou (HTTP {})", resp.status));
+            }
+            Err(e) => {
+                parts.push(format!(
+                    "Webhook: falhou ({})",
+                    redact_secret(&e, webhook)
+                ));
+            }
         }
     }
-    if parts.is_empty() {
-        "Nenhum aviso ligado (Windows ou Webhook).".into()
-    } else {
-        parts.join(" · ")
-    }
+    parts.join(" · ")
 }
 
 #[must_use]
@@ -82,7 +91,14 @@ pub fn parse_novidades_lines(raw: &str, app_version: &str) -> Option<Vec<String>
     let text = v.get("notas").and_then(Value::as_str).unwrap_or("");
     let lines: Vec<String> = text
         .lines()
-        .map(|l| l.trim().trim_start_matches(['-', '*', '•']).trim())
+        .map(|l| {
+            let trimmed = l.trim();
+            trimmed
+                .strip_prefix('-')
+                .or_else(|| trimmed.strip_prefix('*'))
+                .or_else(|| trimmed.strip_prefix('•'))
+                .map_or(trimmed, str::trim)
+        })
         .filter(|l| !l.is_empty())
         .map(str::to_string)
         .collect();
@@ -103,10 +119,13 @@ mod tests {
 
     #[test]
     fn parse_novidades_lines_matches_version_and_strips_bullets() {
-        let raw = r#"{"versao":"0.43.0","notas":"- Item 1\n* Item 2\n• Item 3\n\n  Item 4  "}"#;
-        let lines = parse_novidades_lines(raw, "0.43.0").unwrap();
-        assert_eq!(lines, vec!["Item 1", "Item 2", "Item 3", "Item 4"]);
+        let raw = r#"{"versao":"0.43.9","notas":"- Item 1\n* Item 2\n• Item 3\n\n  Item 4  \n- --manter\n** dois"}"#;
+        let lines = parse_novidades_lines(raw, "0.43.9").unwrap();
+        assert_eq!(
+            lines,
+            vec!["Item 1", "Item 2", "Item 3", "Item 4", "--manter", "* dois"]
+        );
         assert!(parse_novidades_lines(raw, "0.42.0").is_none());
-        assert!(parse_novidades_lines("not json", "0.43.0").is_none());
+        assert!(parse_novidades_lines("not json", "0.43.9").is_none());
     }
 }

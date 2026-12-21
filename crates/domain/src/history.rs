@@ -90,6 +90,11 @@ pub fn aggregate_history(
         .rev()
         .map(|i| (end - Duration::days(i)).format("%Y-%m-%d").to_string())
         .collect();
+    let day_index: std::collections::HashMap<&str, usize> = last_days
+        .iter()
+        .enumerate()
+        .map(|(i, d)| (d.as_str(), i))
+        .collect();
     let mut by_day: Vec<i64> = vec![0; last_days.len()];
     let mut agg = HistoryAggregate {
         sessoes: sessions.len() as i64,
@@ -107,11 +112,10 @@ pub fn aggregate_history(
         if let Some(Value::Object(f)) = s.get("falhas") {
             agg.falhas += f.values().map(|v| json_int(Some(v))).sum::<i64>();
         }
-        let day: String = match s.get("fim").or_else(|| s.get("inicio")) {
-            Some(Value::String(t)) => t.chars().take(10).collect(),
-            _ => String::new(),
-        };
-        if let Some(i) = last_days.iter().position(|d| *d == day) {
+        if let Some(Value::String(t)) = s.get("fim").or_else(|| s.get("inicio"))
+            && t.len() >= 10
+            && let Some(&i) = day_index.get(&t[..10])
+        {
             by_day[i] += n;
         }
     }

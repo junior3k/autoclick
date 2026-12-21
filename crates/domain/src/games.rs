@@ -207,6 +207,7 @@ pub fn sanitize_log_clues(log_name: &str, tail: &str, max_lines: usize) -> Strin
         r"(?i)place\s*_?id|universe\s*_?id|\bplace\s+\d|/games/\d|joining game|game_join|teleport|disconnect",
     );
     let mut seen: Vec<String> = vec![];
+    let mut seen_set = std::collections::HashSet::new();
     for ln in tail.lines() {
         if clue.is_match(ln) {
             let t = ln.trim();
@@ -215,14 +216,15 @@ pub fn sanitize_log_clues(log_name: &str, tail: &str, max_lines: usize) -> Strin
             let t = rx(&SECRET, r"(?i)(token|cookie|ticket|auth)\S*[:=]\s*\S+")
                 .replace_all(&t, "${1}=***")
                 .into_owned();
-            if !seen.contains(&t) {
+            if seen_set.insert(t.clone()) {
                 seen.push(t);
             }
         }
     }
     let mut ids: Vec<String> = vec![];
+    let mut ids_set = std::collections::HashSet::new();
     for i in extract_ids_in_text(&seen.join("\n")) {
-        if !ids.contains(&i) {
+        if ids_set.insert(i.clone()) {
             ids.push(i);
         }
     }
@@ -266,22 +268,28 @@ pub fn game_statistics(sessions: &[Value]) -> Vec<Value> {
         botoes: Map<String, Value>,
     }
     let mut rows: Vec<Row> = vec![];
+    let mut row_idx = std::collections::HashMap::<String, usize>::new();
     for s in sessions {
         let slug = match s.get("jogo") {
             Some(v) if truthy(v) => py_str(Some(v)),
             _ => GENERAL_SLUG.to_string(),
         };
-        let pos = rows.iter().position(|l| l.jogo == slug).unwrap_or_else(|| {
-            rows.push(Row {
-                jogo: slug.clone(),
-                sessoes: 0,
-                segundos: 0.0,
-                voltas: 0,
-                acoes: 0,
-                botoes: Map::new(),
-            });
-            rows.len() - 1
-        });
+        let pos = match row_idx.get(&slug).copied() {
+            Some(idx) => idx,
+            None => {
+                let idx = rows.len();
+                row_idx.insert(slug.clone(), idx);
+                rows.push(Row {
+                    jogo: slug,
+                    sessoes: 0,
+                    segundos: 0.0,
+                    voltas: 0,
+                    acoes: 0,
+                    botoes: Map::new(),
+                });
+                idx
+            }
+        };
         let r = &mut rows[pos];
         r.sessoes += 1;
         r.segundos += val_f(s, "duracao_seg") - val_f(s, "pausado_seg");

@@ -2,7 +2,7 @@
 
 use crate::state::AppContext;
 use autoclick_domain::history::{HistoryAggregate, aggregate_history, export_history_csv};
-use autoclick_storage::history_store::{clear_history, history_file_path, read_sessions};
+use autoclick_storage::history_store::{clear_history, history_file_path, read_sessions_shared};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use specta::Type;
@@ -18,19 +18,18 @@ pub struct HistoryOverview {
 #[must_use]
 pub fn get_history(ctx: &AppContext, days: i64) -> HistoryOverview {
     let file = history_file_path(&ctx.base_dir);
-    let mut sessions = read_sessions(&file);
+    let sessions = read_sessions_shared(&file);
     let agg = aggregate_history(&sessions, days.max(1), None);
-    sessions.reverse();
-    sessions.truncate(200);
+    let recent: Vec<Map<String, Value>> = sessions.iter().rev().take(200).cloned().collect();
     HistoryOverview {
         agregado: agg,
-        sessoes: sessions,
+        sessoes: recent,
     }
 }
 
 pub fn export_csv(ctx: &AppContext, dest: &Path) -> Result<usize, String> {
     let file = history_file_path(&ctx.base_dir);
-    let sessions = read_sessions(&file);
+    let sessions = read_sessions_shared(&file);
     let csv = export_history_csv(&sessions);
     std::fs::write(dest, csv.as_bytes()).map_err(|e| format!("{}: {e}", dest.display()))?;
     Ok(sessions.len())

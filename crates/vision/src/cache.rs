@@ -24,7 +24,11 @@ struct DirSnapshot {
 #[derive(Default)]
 pub struct TemplateCache {
     entries: Mutex<HashMap<PathBuf, Entry>>,
-    dir_snapshots: Mutex<HashMap<Vec<PathBuf>, DirSnapshot>>,
+    dir_snapshots: Mutex<Vec<(Vec<PathBuf>, DirSnapshot)>>,
+}
+
+fn dirs_match(key: &[PathBuf], dirs: &[&Path]) -> bool {
+    key.len() == dirs.len() && key.iter().zip(dirs).all(|(k, d)| k.as_path() == *d)
 }
 
 impl TemplateCache {
@@ -64,17 +68,15 @@ impl TemplateCache {
     }
 
     /// Zero-copy directory load returning shared `Arc` slice.
-    /// Reuses cached snapshot within `500 ms` with 0 syscalls, then checks only directory mtimes.
+    /// Reuses cached snapshot within `500 ms` with 0 syscalls and 0 allocations.
     #[must_use]
     pub fn load_dir_shared(&self, dirs: &[&Path]) -> Arc<[(String, Arc<BgrImage>)]> {
-        let key: Vec<PathBuf> = dirs.iter().map(|d| d.to_path_buf()).collect();
-
         {
             let guard = self
                 .dir_snapshots
                 .lock()
                 .expect("dir snapshot mutex poisoned");
-            if let Some(snap) = guard.get(&key)
+            if let Some((_, snap)) = guard.iter().find(|(k, _)| dirs_match(k, dirs))
                 && snap.checked_at.elapsed() < DIR_SNAPSHOT_TTL
             {
                 return Arc::clone(&snap.items);
@@ -91,7 +93,7 @@ impl TemplateCache {
                 .dir_snapshots
                 .lock()
                 .expect("dir snapshot mutex poisoned");
-            if let Some(snap) = guard.get_mut(&key)
+            if let Some((_, snap)) = guard.iter_mut().find(|(k, _)| dirs_match(k, dirs))
                 && snap.dir_mtimes == cur_mtimes
             {
                 snap.checked_at = Instant::now();
@@ -100,6 +102,7 @@ impl TemplateCache {
         }
 
         let mut seen = HashSet::new();
+        let mut live_paths = HashSet::new();
         let mut out = Vec::new();
         for dir in dirs {
             let Ok(rd) = fs::read_dir(dir) else { continue };
@@ -117,6 +120,7 @@ impl TemplateCache {
                 let Some(stem) = p.file_stem().and_then(|s| s.to_str()) else {
                     continue;
                 };
+                live_paths.insert(p.clone());
                 if !seen.insert(stem.to_string()) {
                     continue;
                 }
@@ -126,20 +130,43 @@ impl TemplateCache {
             }
         }
 
+        // Prune deleted files from rescanned directories.
+        {
+            let mut guard = self.entries.lock().expect("template cache poisoned");
+            guard.retain(|p, _| {
+                let in_scanned_dir = p.parent().is_some_and(|par| dirs.contains(&par));
+                !in_scanned_dir || live_paths.contains(p)
+            });
+        }
+
         let items: Arc<[(String, Arc<BgrImage>)]> = out.into();
         let mut guard = self
             .dir_snapshots
             .lock()
             .expect("dir snapshot mutex poisoned");
-        guard.insert(
-            key,
-            DirSnapshot {
-                checked_at: Instant::now(),
-                dir_mtimes: cur_mtimes,
-                items: Arc::clone(&items),
-            },
-        );
+        let snap = DirSnapshot {
+            checked_at: Instant::now(),
+            dir_mtimes: cur_mtimes,
+            items: Arc::clone(&items),
+        };
+        if let Some((_, existing)) = guard.iter_mut().find(|(k, _)| dirs_match(k, dirs)) {
+            *existing = snap;
+        } else {
+            let key: Vec<PathBuf> = dirs.iter().map(|d| d.to_path_buf()).collect();
+            guard.push((key, snap));
+        }
         items
+    }
+
+    pub fn invalidate_path(&self, path: &Path) {
+        self.entries
+            .lock()
+            .expect("template cache poisoned")
+            .remove(path);
+        self.dir_snapshots
+            .lock()
+            .expect("dir snapshot mutex poisoned")
+            .clear();
     }
 
     pub fn load_dir(&self, dirs: &[&Path]) -> Vec<(String, BgrImage)> {

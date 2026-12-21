@@ -2,13 +2,14 @@
 
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, AtomicUsize, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use windows_sys::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, DispatchMessageW, GetMessageW, HHOOK, MSLLHOOKSTRUCT, PostThreadMessageW,
-    SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx, WH_MOUSE_LL, WM_LBUTTONDOWN,
-    WM_LBUTTONUP, WM_MOUSEWHEEL, WM_QUIT, WM_RBUTTONDOWN, WM_RBUTTONUP,
+    CallNextHookEx, DispatchMessageW, GetMessageW, HHOOK, KBDLLHOOKSTRUCT, MSLLHOOKSTRUCT,
+    PostThreadMessageW, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx, WH_KEYBOARD_LL,
+    WH_MOUSE_LL, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEWHEEL, WM_QUIT,
+    WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SYSKEYDOWN, WM_SYSKEYUP,
 };
 
 const WHEEL_CAP: usize = 256;
@@ -148,12 +149,22 @@ pub fn start() -> bool {
                 let _ = tx.send(false);
                 return;
             }
+            let mut msg = unsafe { std::mem::zeroed() };
+            // Ensure thread message queue exists before signaling readiness.
+            unsafe {
+                windows_sys::Win32::UI::WindowsAndMessaging::PeekMessageW(
+                    &raw mut msg,
+                    std::ptr::null_mut(),
+                    0,
+                    0,
+                    windows_sys::Win32::UI::WindowsAndMessaging::PM_NOREMOVE,
+                );
+            }
             let tid = unsafe { GetCurrentThreadId() };
             s.tid.store(tid, Ordering::SeqCst);
             s.running.store(true, Ordering::SeqCst);
             let _ = tx.send(true);
 
-            let mut msg = unsafe { std::mem::zeroed() };
             // SAFETY: Standard Win32 message pump until `WM_QUIT`.
             while unsafe { GetMessageW(&raw mut msg, std::ptr::null_mut(), 0, 0) } > 0 {
                 unsafe {
@@ -169,16 +180,7 @@ pub fn start() -> bool {
         return false;
     };
 
-    let deadline = Instant::now() + Duration::from_secs(2);
-    let ok = loop {
-        if let Ok(v) = rx.try_recv() {
-            break v;
-        }
-        if Instant::now() >= deadline {
-            break false;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    };
+    let ok = rx.recv_timeout(Duration::from_secs(2)).unwrap_or(false);
 
     if ok {
         if let Ok(mut g) = JOIN_HANDLE.lock() {
@@ -224,4 +226,136 @@ pub fn take_exact_click(right: bool, down: bool) -> Option<(i64, i64)> {
 #[must_use]
 pub fn drain_wheel() -> Vec<(i64, i64, i64)> {
     state().ring.drain()
+}
+
+// ------------------------------------------------------------------ //
+// Lock-free WH_KEYBOARD_LL hook (eliminates 50k/s GetAsyncKeyState)
+// ------------------------------------------------------------------ //
+
+struct KeyHookState {
+    tid: AtomicU32,
+    running: AtomicBool,
+    down: [AtomicBool; 256],
+}
+
+fn key_state() -> &'static KeyHookState {
+    static STATE: OnceLock<KeyHookState> = OnceLock::new();
+    STATE.get_or_init(|| KeyHookState {
+        tid: AtomicU32::new(0),
+        running: AtomicBool::new(false),
+        down: [const { AtomicBool::new(false) }; 256],
+    })
+}
+
+static KEY_JOIN_HANDLE: std::sync::Mutex<Option<std::thread::JoinHandle<()>>> =
+    std::sync::Mutex::new(None);
+
+unsafe extern "system" fn key_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    if code >= 0 && lparam != 0 {
+        // SAFETY: `lparam` is a valid `*const KBDLLHOOKSTRUCT` when `code >= 0`.
+        let info = unsafe { &*(lparam as *const KBDLLHOOKSTRUCT) };
+        let vk = info.vkCode as usize;
+        if vk < 256 {
+            match wparam as u32 {
+                WM_KEYDOWN | WM_SYSKEYDOWN => {
+                    key_state().down[vk].store(true, Ordering::Relaxed);
+                }
+                WM_KEYUP | WM_SYSKEYUP => {
+                    key_state().down[vk].store(false, Ordering::Relaxed);
+                }
+                _ => {}
+            }
+        }
+    }
+    // SAFETY: Forwarding to the next hook in the chain.
+    unsafe { CallNextHookEx(std::ptr::null_mut(), code, wparam, lparam) }
+}
+
+pub fn start_key_hook() -> bool {
+    stop_key_hook();
+    let s = key_state();
+    for slot in &s.down {
+        slot.store(false, Ordering::Relaxed);
+    }
+    let (tx, rx) = std::sync::mpsc::channel::<bool>();
+    let Ok(handle) = std::thread::Builder::new()
+        .name("autoclick-key-hook".into())
+        .spawn(move || {
+            let s = key_state();
+            // SAFETY: Installing `WH_KEYBOARD_LL` on this thread with a live message loop.
+            let hook: HHOOK = unsafe {
+                SetWindowsHookExW(WH_KEYBOARD_LL, Some(key_proc), std::ptr::null_mut(), 0)
+            };
+            if hook.is_null() {
+                let _ = tx.send(false);
+                return;
+            }
+            let mut msg = unsafe { std::mem::zeroed() };
+            unsafe {
+                windows_sys::Win32::UI::WindowsAndMessaging::PeekMessageW(
+                    &raw mut msg,
+                    std::ptr::null_mut(),
+                    0,
+                    0,
+                    windows_sys::Win32::UI::WindowsAndMessaging::PM_NOREMOVE,
+                );
+            }
+            let tid = unsafe { GetCurrentThreadId() };
+            s.tid.store(tid, Ordering::SeqCst);
+            s.running.store(true, Ordering::SeqCst);
+            let _ = tx.send(true);
+            while unsafe { GetMessageW(&raw mut msg, std::ptr::null_mut(), 0, 0) } > 0 {
+                unsafe {
+                    TranslateMessage(&raw const msg);
+                    DispatchMessageW(&raw const msg);
+                }
+            }
+            unsafe { UnhookWindowsHookEx(hook) };
+            s.running.store(false, Ordering::SeqCst);
+            s.tid.store(0, Ordering::SeqCst);
+        })
+    else {
+        return false;
+    };
+
+    let ok = rx.recv_timeout(Duration::from_secs(2)).unwrap_or(false);
+    if ok {
+        if let Ok(mut g) = KEY_JOIN_HANDLE.lock() {
+            *g = Some(handle);
+        }
+        true
+    } else {
+        let tid = s.tid.load(Ordering::SeqCst);
+        if tid != 0 {
+            unsafe { PostThreadMessageW(tid, WM_QUIT, 0, 0) };
+        }
+        let _ = handle.join();
+        false
+    }
+}
+
+pub fn stop_key_hook() {
+    let s = key_state();
+    let tid = s.tid.load(Ordering::SeqCst);
+    if tid != 0 {
+        unsafe { PostThreadMessageW(tid, WM_QUIT, 0, 0) };
+    }
+    if let Ok(mut g) = KEY_JOIN_HANDLE.lock()
+        && let Some(h) = g.take()
+    {
+        let _ = h.join();
+    }
+}
+
+pub fn poll_key_states(vks: &[i64], out: &mut [bool]) {
+    let s = key_state();
+    if s.running.load(Ordering::Relaxed) {
+        for (dst, &vk) in out.iter_mut().zip(vks) {
+            *dst = (0..256).contains(&vk) && s.down[vk as usize].load(Ordering::Relaxed);
+        }
+    } else {
+        for (dst, &vk) in out.iter_mut().zip(vks) {
+            *dst = crate::input::key_down(vk);
+        }
+    }
 }

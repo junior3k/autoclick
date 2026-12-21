@@ -15,8 +15,8 @@ use crate::ui::pages::ferramentas::{
 };
 use crate::ui::widgets::{
     BtnSize, BtnVariant, btn, card_box, deferred_dropdown_with_shadow, error_field_banner,
-    form_row, modal_overlay_ex, section_heading, segmented_buttons, set_input_height,
-    styled_input, thumbnail_box, toggle_switch,
+    form_row, modal_overlay_ex, section_heading, segmented_buttons, set_input_height, styled_input,
+    thumbnail_box, toggle_switch,
 };
 use autoclick_application::button_service::{
     ButtonsOverview, delete_button_rule, get_button_fields, get_buttons_overview, redo_buttons,
@@ -37,8 +37,7 @@ use gpui_kit::{
     App, AppContext as _, Bounds, Context, CursorStyle, Div, Entity, FocusHandle, Focusable as _,
     InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Pixels, Render,
     RenderImage, StatefulInteractiveElement as _, Styled as _, StyledImage as _, Subscription,
-    Window, canvas,
-    div, img, px,
+    Window, canvas, div, img, px,
 };
 use std::cell::Cell;
 use std::collections::BTreeMap;
@@ -369,32 +368,27 @@ impl BotoesPage {
         bind_field(&mut subs, &ignorar_in, "ignorar_se");
         bind_field(&mut subs, &etapa_in, "etapa");
 
-        subs.push(cx.subscribe_in(
-            &ocr_words_in,
-            window,
-            |this, _, ev: &InputEvent, _, cx| {
+        subs.push(
+            cx.subscribe_in(&ocr_words_in, window, |this, _, ev: &InputEvent, _, cx| {
                 if matches!(ev, InputEvent::PressEnter { .. }) {
                     this.run_ocr_search(cx);
                 }
-            },
-        ));
+            }),
+        );
         for inp in [&crop_x_in, &crop_y_in, &crop_w_in, &crop_h_in] {
-            subs.push(cx.subscribe_in(
-                inp,
-                window,
-                |this, _, ev: &InputEvent, _, cx| match ev {
+            subs.push(
+                cx.subscribe_in(inp, window, |this, _, ev: &InputEvent, _, cx| match ev {
                     InputEvent::Change => this.apply_crop_inputs(cx),
-                    InputEvent::PressEnter { .. } => {
+                    InputEvent::PressEnter { .. }
                         if this.modal_kind == Some(ModalKind::Recortar)
                             && !this.photo_saved
-                            && this.crop.rect.is_some_and(|(_, _, w, h)| w >= 2 && h >= 2)
-                        {
-                            this.save_crop_selection(false, cx);
-                        }
+                            && this.crop.rect.is_some_and(|(_, _, w, h)| w >= 2 && h >= 2) =>
+                    {
+                        this.save_crop_selection(false, cx);
                     }
                     _ => {}
-                },
-            ));
+                }),
+            );
         }
 
         let (ctx, dismiss_seq) = {
@@ -1047,9 +1041,9 @@ impl BotoesPage {
         cx.spawn(async move |_, cx| {
             let res = cx
                 .background_executor()
-                .spawn(async move {
-                    save_drag_target_from_reference(&ctx, &name, pt, anc.as_deref())
-                })
+                .spawn(
+                    async move { save_drag_target_from_reference(&ctx, &name, pt, anc.as_deref()) },
+                )
                 .await;
             let () = cx.update(|cx| {
                 entity.update(cx, |this, cx| {
@@ -1058,8 +1052,7 @@ impl BotoesPage {
                         Ok(r) => {
                             this.photo_locked = true;
                             this.photo_saved = true;
-                            this.photo_info =
-                                format!("Destino gravado {}: {}", r.como, r.destino);
+                            this.photo_info = format!("Destino gravado {}: {}", r.como, r.destino);
                             this.photo_good = "pronto.".into();
                         }
                         Err(e) => this.photo_info = e,
@@ -1142,8 +1135,7 @@ impl BotoesPage {
                                 _ => this.cal_hover = Some(sat),
                             }
                             if let (Some(n), Some(g)) = (this.cal_normal, this.cal_cinza) {
-                                let (rec, warns) =
-                                    recommend_saturation_drop(n, g, this.cal_hover);
+                                let (rec, warns) = recommend_saturation_drop(n, g, this.cal_hover);
                                 this.cal_rec = rec;
                                 this.cal_warns = warns;
                             } else {
@@ -1264,10 +1256,7 @@ impl BotoesPage {
                                 let cur = inp_clone.read(cx).value().trim().to_string();
                                 if cur.is_empty() {
                                     val.clone()
-                                } else if cur
-                                    .split([',', ';'])
-                                    .any(|p| p.trim() == val.as_str())
-                                {
+                                } else if cur.split([',', ';']).any(|p| p.trim() == val.as_str()) {
                                     cur
                                 } else {
                                     format!("{cur}, {val}")
@@ -1295,18 +1284,9 @@ impl BotoesPage {
                 .flex()
                 .flex_col()
                 .child(inner_pop.flex_1().min_h_0().overflow_y_scrollbar());
-            row = row.child(
-                div()
-                    .absolute()
-                    .top_full()
-                    .left_0()
-                    .mt(px(4.0))
-                    .child(deferred_dropdown_with_shadow(
-                        false,
-                        pal.menu_shadow(),
-                        pop.into_any_element(),
-                    )),
-            );
+            row = row.child(div().absolute().top_full().left_0().mt(px(4.0)).child(
+                deferred_dropdown_with_shadow(false, pal.menu_shadow(), pop.into_any_element()),
+            ));
         }
         row
     }
@@ -1378,38 +1358,48 @@ impl Render for BotoesPage {
                 .border_color(pal.borda)
                 .flex()
                 .flex_col()
-                .child(menu_item("bot-m-val", "Validar").on_click(cx.listener(|this, _, _, cx| {
-                    this.close_menus();
-                    this.refresh(cx);
-                    this.modal_kind = Some(ModalKind::Validar);
-                    cx.notify();
-                })))
-                .child(menu_item("bot-m-vis", "Testar visão…").on_click(cx.listener(
-                    |this, _, _, cx| {
-                        this.open_vision_test(cx);
-                    },
-                )))
-                .child(menu_item("bot-m-ocr", "Testar texto (OCR)…").on_click(cx.listener(
-                    |this, _, window, cx| {
-                        this.open_ocr_modal(window, cx);
-                    },
-                )))
-                .child(menu_item("bot-m-etapas", "Etapas do jogo…").on_click(cx.listener(
-                    |this, _, window, cx| {
-                        this.open_stages_modal(window, cx);
-                    },
-                )))
-                .child(menu_item("bot-m-folder", "Abrir pasta das imagens").on_click(cx.listener(
-                    |this, _, _, cx| {
+                .child(
+                    menu_item("bot-m-val", "Validar").on_click(cx.listener(|this, _, _, cx| {
                         this.close_menus();
-                        let model = cx.global::<GlobalAppModel>().0.clone();
-                        let ctx = model.read(cx).ctx.clone();
-                        if let Err(e) = open_buttons_folder(&ctx) {
-                            model.update(cx, |m, _| m.add_log(&e));
-                        }
+                        this.refresh(cx);
+                        this.modal_kind = Some(ModalKind::Validar);
                         cx.notify();
-                    },
-                )))
+                    })),
+                )
+                .child(
+                    menu_item("bot-m-vis", "Testar visão…").on_click(cx.listener(
+                        |this, _, _, cx| {
+                            this.open_vision_test(cx);
+                        },
+                    )),
+                )
+                .child(
+                    menu_item("bot-m-ocr", "Testar texto (OCR)…").on_click(cx.listener(
+                        |this, _, window, cx| {
+                            this.open_ocr_modal(window, cx);
+                        },
+                    )),
+                )
+                .child(
+                    menu_item("bot-m-etapas", "Etapas do jogo…").on_click(cx.listener(
+                        |this, _, window, cx| {
+                            this.open_stages_modal(window, cx);
+                        },
+                    )),
+                )
+                .child(
+                    menu_item("bot-m-folder", "Abrir pasta das imagens").on_click(cx.listener(
+                        |this, _, _, cx| {
+                            this.close_menus();
+                            let model = cx.global::<GlobalAppModel>().0.clone();
+                            let ctx = model.read(cx).ctx.clone();
+                            if let Err(e) = open_buttons_folder(&ctx) {
+                                model.update(cx, |m, _| m.add_log(&e));
+                            }
+                            cx.notify();
+                        },
+                    )),
+                )
                 .child(
                     div()
                         .id("bot-m-undo")
@@ -1477,18 +1467,9 @@ impl Render for BotoesPage {
                         .child("Refazer"),
                 );
 
-            mais_wrap = mais_wrap.child(
-                div()
-                    .absolute()
-                    .top_full()
-                    .right_0()
-                    .mt(px(4.0))
-                    .child(deferred_dropdown_with_shadow(
-                        true,
-                        pal.menu_shadow(),
-                        menu.into_any_element(),
-                    )),
-            );
+            mais_wrap = mais_wrap.child(div().absolute().top_full().right_0().mt(px(4.0)).child(
+                deferred_dropdown_with_shadow(true, pal.menu_shadow(), menu.into_any_element()),
+            ));
         }
 
         // ---- Header (.cfg-topo + .bdir + .bferr)
@@ -1634,8 +1615,7 @@ impl Render for BotoesPage {
             let ao_ver_cur =
                 AoVerOpt::from_str(self.fields.get("ao_ver").map_or("avisar", String::as_str));
             let reiniciar_on = self.fields.get("reiniciar_loop").map(String::as_str) == Some("1");
-            let conf_cinza_on =
-                self.fields.get("confirmar_cinza").map(String::as_str) == Some("1");
+            let conf_cinza_on = self.fields.get("confirmar_cinza").map(String::as_str) == Some("1");
             let escolha_cur = self
                 .fields
                 .get("escolha")
@@ -1759,18 +1739,14 @@ impl Render for BotoesPage {
                             .child(lbl),
                     );
                 }
-                escolha_select = escolha_select.child(
-                    div()
-                        .absolute()
-                        .top_full()
-                        .left_0()
-                        .mt(px(4.0))
-                        .child(deferred_dropdown_with_shadow(
+                escolha_select =
+                    escolha_select.child(div().absolute().top_full().left_0().mt(px(4.0)).child(
+                        deferred_dropdown_with_shadow(
                             false,
                             pal.menu_shadow(),
                             pop.into_any_element(),
-                        )),
-                );
+                        ),
+                    ));
             }
 
             let mut cab_meta = div()
@@ -2063,24 +2039,18 @@ impl Render for BotoesPage {
                     .child(form_row(
                         "Confirmar que ficou cinza",
                         Some("Depois de arrastar, confere se o botão escureceu."),
-                        toggle_switch(
-                            "bot-ed-conf-cinza",
-                            conf_cinza_on,
-                            false,
-                            pal,
-                            {
-                                let ent_cc = cx.entity().clone();
-                                move |next, _, cx| {
-                                    ent_cc.update(cx, |this, cx| {
-                                        this.fields.insert(
-                                            "confirmar_cinza".into(),
-                                            if next { "1" } else { "0" }.into(),
-                                        );
-                                        cx.notify();
-                                    });
-                                }
-                            },
-                        )
+                        toggle_switch("bot-ed-conf-cinza", conf_cinza_on, false, pal, {
+                            let ent_cc = cx.entity().clone();
+                            move |next, _, cx| {
+                                ent_cc.update(cx, |this, cx| {
+                                    this.fields.insert(
+                                        "confirmar_cinza".into(),
+                                        if next { "1" } else { "0" }.into(),
+                                    );
+                                    cx.notify();
+                                });
+                            }
+                        })
                         .into_any_element(),
                         pal,
                     ))
@@ -2135,9 +2105,11 @@ impl Render for BotoesPage {
                                     !parado || !has_image || self.busy,
                                     pal,
                                 )
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.open_calibrar_modal(cx);
-                                })),
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        this.open_calibrar_modal(cx);
+                                    },
+                                )),
                             ),
                     );
                 editor_col = editor_col.child(drag_card);
@@ -2407,20 +2379,19 @@ impl Render for BotoesPage {
             } else {
                 0x0000_008c
             };
-            let backdrop_close: Option<Box<dyn Fn(&mut Window, &mut App) + 'static>> =
-                match mk {
-                    ModalKind::Validar | ModalKind::Visao | ModalKind::Ocr => {
-                        let ent = cx.entity().clone();
-                        Some(Box::new(move |_, cx| {
-                            ent.update(cx, |this, cx| {
-                                this.modal_kind = None;
-                                this.last_modal_kind = None;
-                                cx.notify();
-                            });
-                        }))
-                    }
-                    _ => None,
-                };
+            let backdrop_close: Option<Box<dyn Fn(&mut Window, &mut App) + 'static>> = match mk {
+                ModalKind::Validar | ModalKind::Visao | ModalKind::Ocr => {
+                    let ent = cx.entity().clone();
+                    Some(Box::new(move |_, cx| {
+                        ent.update(cx, |this, cx| {
+                            this.modal_kind = None;
+                            this.last_modal_kind = None;
+                            cx.notify();
+                        });
+                    }))
+                }
+                _ => None,
+            };
 
             let dialog = match mk {
                 ModalKind::Mapa => {
@@ -2533,7 +2504,12 @@ impl Render for BotoesPage {
                                     .max_h(vp.height * 0.50)
                                     .flex()
                                     .flex_col()
-                                    .child(list.id("bot-vis-list").flex_1().min_h_0().overflow_y_scrollbar()),
+                                    .child(
+                                        list.id("bot-vis-list")
+                                            .flex_1()
+                                            .min_h_0()
+                                            .overflow_y_scrollbar(),
+                                    ),
                             );
                         }
                         if !r.nao_achados.is_empty() {
@@ -2589,11 +2565,13 @@ impl Render for BotoesPage {
                                     false,
                                     pal,
                                 )
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.modal_kind = None;
-                                    this.last_modal_kind = None;
-                                    cx.notify();
-                                })),
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        this.modal_kind = None;
+                                        this.last_modal_kind = None;
+                                        cx.notify();
+                                    },
+                                )),
                             ),
                         )
                 }
@@ -2679,7 +2657,12 @@ impl Render for BotoesPage {
                                     .max_h(vp.height * 0.50)
                                     .flex()
                                     .flex_col()
-                                    .child(list.id("bot-ocr-list").flex_1().min_h_0().overflow_y_scrollbar()),
+                                    .child(
+                                        list.id("bot-ocr-list")
+                                            .flex_1()
+                                            .min_h_0()
+                                            .overflow_y_scrollbar(),
+                                    ),
                             );
                         }
                         if !r.nao_achados.is_empty() {
@@ -2702,10 +2685,7 @@ impl Render for BotoesPage {
                                     this.ocr_lidas_open = !this.ocr_lidas_open;
                                     cx.notify();
                                 }))
-                                .child(format!(
-                                    "{tri} Palavras que o OCR leu ({})",
-                                    r.lidas.len()
-                                )),
+                                .child(format!("{tri} Palavras que o OCR leu ({})", r.lidas.len())),
                         );
                         if self.ocr_lidas_open {
                             let txt = if r.lidas.is_empty() {
@@ -2713,12 +2693,8 @@ impl Render for BotoesPage {
                             } else {
                                 r.lidas.join(", ")
                             };
-                            details = details.child(
-                                div()
-                                    .text_size(px(12.0))
-                                    .text_color(pal.mudo)
-                                    .child(txt),
-                            );
+                            details = details
+                                .child(div().text_size(px(12.0)).text_color(pal.mudo).child(txt));
                         }
                         body = body.child(details);
                     } else {
@@ -2773,9 +2749,11 @@ impl Render for BotoesPage {
                                         self.ocr_loading,
                                         pal,
                                     )
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.run_ocr_search(cx);
-                                    })),
+                                    .on_click(cx.listener(
+                                        |this, _, _, cx| {
+                                            this.run_ocr_search(cx);
+                                        },
+                                    )),
                                 )
                                 .child(
                                     btn(
@@ -2786,11 +2764,13 @@ impl Render for BotoesPage {
                                         false,
                                         pal,
                                     )
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.modal_kind = None;
-                                        this.last_modal_kind = None;
-                                        cx.notify();
-                                    })),
+                                    .on_click(cx.listener(
+                                        |this, _, _, cx| {
+                                            this.modal_kind = None;
+                                            this.last_modal_kind = None;
+                                            cx.notify();
+                                        },
+                                    )),
                                 ),
                         )
                 }
@@ -2852,23 +2832,20 @@ impl Render for BotoesPage {
                             .w(px(box_w))
                             .h(px(box_h))
                             .child(img(im.clone()).w(px(box_w)).h(px(box_h)))
-                            .child(
-                                div().absolute().inset_0().child(canvas(
-                                    move |bounds, _, _| {
-                                        bcell.set(Some(bounds));
-                                    },
-                                    |_, (), _, _| {},
-                                )),
-                            );
+                            .child(div().absolute().inset_0().child(canvas(
+                                move |bounds, _, _| {
+                                    bcell.set(Some(bounds));
+                                },
+                                |_, (), _, _| {},
+                            )));
 
                         if is_crop
-                            && let Some(overlay) = render_crop_overlay(&self.crop, box_w, box_h, scale)
+                            && let Some(overlay) =
+                                render_crop_overlay(&self.crop, box_w, box_h, scale)
                         {
                             inner_stage = inner_stage.child(overlay);
                         }
-                        if !is_crop
-                            && let Some((px_x, px_y)) = self.dest_point
-                        {
+                        if !is_crop && let Some((px_x, px_y)) = self.dest_point {
                             inner_stage = inner_stage.child(render_red_crosshair(
                                 px_x as f32 * scale,
                                 px_y as f32 * scale,
@@ -2892,68 +2869,71 @@ impl Render for BotoesPage {
                             .child(inner_stage)
                             .on_mouse_down(
                                 MouseButton::Left,
-                                cx.listener(move |this, ev: &gpui_kit::MouseDownEvent, window, cx| {
-                                    if this.photo_locked {
-                                        return;
-                                    }
-                                    let Some(b) = bcell_down.get() else {
-                                        return;
-                                    };
-                                    let sx = f32::from(ev.position.x - b.origin.x);
-                                    let sy = f32::from(ev.position.y - b.origin.y);
-                                    let ix = (sx / scale).clamp(0.0, rw);
-                                    let iy = (sy / scale).clamp(0.0, rh);
-                                    if is_crop {
-                                        this.modal_focus.focus(window, cx);
-                                        this.crop.pointer_img = Some((ix, iy));
-                                        let hit = this
-                                            .crop
-                                            .rect
-                                            .filter(|&(_, _, w, h)| w > 0 || h > 0)
-                                            .map(|(rx, ry, rw0, rh0)| {
-                                                hit_test(
-                                                    (sx, sy),
-                                                    (
-                                                        rx as f32 * scale,
-                                                        ry as f32 * scale,
-                                                        rw0 as f32 * scale,
-                                                        rh0 as f32 * scale,
-                                                    ),
-                                                )
-                                            })
-                                            .unwrap_or(CropHit::Outside);
-                                        // Double-click inside confirms the crop (suggestion F)
-                                        if ev.click_count >= 2 && hit == CropHit::Inside {
-                                            if this
-                                                .crop
-                                                .rect
-                                                .is_some_and(|(_, _, w, h)| w >= 2 && h >= 2)
-                                            {
-                                                this.save_crop_selection(false, cx);
-                                            }
+                                cx.listener(
+                                    move |this, ev: &gpui_kit::MouseDownEvent, window, cx| {
+                                        if this.photo_locked {
                                             return;
                                         }
-                                        this.crop.drag = Some(match hit {
-                                            CropHit::Handle(h) => CropDrag::Resize {
-                                                handle: h,
-                                                orig: this.crop.rect.unwrap_or((0, 0, 2, 2)),
-                                            },
-                                            CropHit::Inside => CropDrag::Move {
-                                                grab: (ix, iy),
-                                                orig: this.crop.rect.unwrap_or((0, 0, 2, 2)),
-                                            },
-                                            CropHit::Outside => CropDrag::New { start: (ix, iy) },
-                                        });
-                                        this.crop.hover = Some(hit);
-                                    } else {
-                                        let px_x = ix.round() as i64;
-                                        let px_y = iy.round() as i64;
-                                        this.dest_point = Some((px_x, px_y));
-                                        this.photo_info =
-                                            format!("Destino: x {px_x}, y {px_y} (na foto)");
-                                    }
-                                    cx.notify();
-                                }),
+                                        let Some(b) = bcell_down.get() else {
+                                            return;
+                                        };
+                                        let sx = f32::from(ev.position.x - b.origin.x);
+                                        let sy = f32::from(ev.position.y - b.origin.y);
+                                        let ix = (sx / scale).clamp(0.0, rw);
+                                        let iy = (sy / scale).clamp(0.0, rh);
+                                        if is_crop {
+                                            this.modal_focus.focus(window, cx);
+                                            this.crop.pointer_img = Some((ix, iy));
+                                            let hit = this
+                                                .crop
+                                                .rect
+                                                .filter(|&(_, _, w, h)| w > 0 || h > 0)
+                                                .map_or(CropHit::Outside, |(rx, ry, rw0, rh0)| {
+                                                    hit_test(
+                                                        (sx, sy),
+                                                        (
+                                                            rx as f32 * scale,
+                                                            ry as f32 * scale,
+                                                            rw0 as f32 * scale,
+                                                            rh0 as f32 * scale,
+                                                        ),
+                                                    )
+                                                });
+                                            // Double-click inside confirms the crop (suggestion F)
+                                            if ev.click_count >= 2 && hit == CropHit::Inside {
+                                                if this
+                                                    .crop
+                                                    .rect
+                                                    .is_some_and(|(_, _, w, h)| w >= 2 && h >= 2)
+                                                {
+                                                    this.save_crop_selection(false, cx);
+                                                }
+                                                return;
+                                            }
+                                            this.crop.drag = Some(match hit {
+                                                CropHit::Handle(h) => CropDrag::Resize {
+                                                    handle: h,
+                                                    orig: this.crop.rect.unwrap_or((0, 0, 2, 2)),
+                                                },
+                                                CropHit::Inside => CropDrag::Move {
+                                                    grab: (ix, iy),
+                                                    orig: this.crop.rect.unwrap_or((0, 0, 2, 2)),
+                                                },
+                                                CropHit::Outside => {
+                                                    CropDrag::New { start: (ix, iy) }
+                                                }
+                                            });
+                                            this.crop.hover = Some(hit);
+                                        } else {
+                                            let px_x = ix.round() as i64;
+                                            let px_y = iy.round() as i64;
+                                            this.dest_point = Some((px_x, px_y));
+                                            this.photo_info =
+                                                format!("Destino: x {px_x}, y {px_y} (na foto)");
+                                        }
+                                        cx.notify();
+                                    },
+                                ),
                             )
                             .on_mouse_move(cx.listener(
                                 move |this, ev: &gpui_kit::MouseMoveEvent, window, cx| {
@@ -3035,12 +3015,7 @@ impl Render for BotoesPage {
                                 .flex()
                                 .items_center()
                                 .gap(px(5.0))
-                                .child(
-                                    div()
-                                        .text_size(px(12.0))
-                                        .text_color(pal.mudo)
-                                        .child(label),
-                                )
+                                .child(div().text_size(px(12.0)).text_color(pal.mudo).child(label))
                                 .child(div().w(px(64.0)).child(styled_input(inp, pal)))
                         };
                         body = body.child(
@@ -3103,26 +3078,27 @@ impl Render for BotoesPage {
                             false,
                             pal,
                         )
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            let saved = this.photo_saved;
-                            let new_name = this.crop_name.clone();
-                            this.modal_kind = None;
-                            this.photo_image = None;
-                            this.crop.source_bgr = None;
-                            this.crop_anim_task = None;
-                            this.crop.cancel_drag();
-                            if saved {
-                                this.refresh(cx);
-                                if is_crop && !new_name.is_empty() {
-                                    this.open_editor(&new_name, window, cx);
-                                } else if !is_crop
-                                    && let Some(cur) = this.editing_name.clone()
-                                {
-                                    this.open_editor(&cur, window, cx);
+                        .on_click(cx.listener(
+                            move |this, _, window, cx| {
+                                let saved = this.photo_saved;
+                                let new_name = this.crop_name.clone();
+                                this.modal_kind = None;
+                                this.photo_image = None;
+                                this.crop.source_bgr = None;
+                                this.crop_anim_task = None;
+                                this.crop.cancel_drag();
+                                if saved {
+                                    this.refresh(cx);
+                                    if is_crop && !new_name.is_empty() {
+                                        this.open_editor(&new_name, window, cx);
+                                    } else if !is_crop && let Some(cur) = this.editing_name.clone()
+                                    {
+                                        this.open_editor(&cur, window, cx);
+                                    }
                                 }
-                            }
-                            cx.notify();
-                        })),
+                                cx.notify();
+                            },
+                        )),
                     );
                     if !self.photo_saved {
                         footer = footer.child(
@@ -3134,13 +3110,15 @@ impl Render for BotoesPage {
                                 ok_disabled,
                                 pal,
                             )
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if is_crop {
-                                    this.save_crop_selection(false, cx);
-                                } else {
-                                    this.save_dest_point(cx);
-                                }
-                            })),
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    if is_crop {
+                                        this.save_crop_selection(false, cx);
+                                    } else {
+                                        this.save_dest_point(cx);
+                                    }
+                                },
+                            )),
                         );
                     }
 
@@ -3157,12 +3135,15 @@ impl Render for BotoesPage {
                         .flex()
                         .flex_col()
                         .gap(px(10.0))
-                        .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, cx| {
-                            if this.crop.drag.is_some() {
-                                this.crop.cancel_drag();
-                                cx.notify();
-                            }
-                        }))
+                        .on_mouse_up(
+                            MouseButton::Left,
+                            cx.listener(|this, _, _, cx| {
+                                if this.crop.drag.is_some() {
+                                    this.crop.cancel_drag();
+                                    cx.notify();
+                                }
+                            }),
+                        )
                         .child(
                             div()
                                 .text_size(px(16.0))
@@ -3210,12 +3191,10 @@ impl Render for BotoesPage {
                     let mut inner_list = div().flex().flex_col().gap(px(10.0));
 
                     if self.stage_inputs.is_empty() {
-                        inner_list = inner_list.child(
-                            div()
-                                .text_size(px(12.0))
-                                .text_color(pal.mudo)
-                                .child("Nenhuma etapa. A etapa atual é a última cujo botão apareceu."),
-                        );
+                        inner_list =
+                            inner_list.child(div().text_size(px(12.0)).text_color(pal.mudo).child(
+                                "Nenhuma etapa. A etapa atual é a última cujo botão apareceu.",
+                            ));
                     } else {
                         for (idx, (e_in, q_in, t_in, ao)) in self.stage_inputs.iter().enumerate() {
                             let col_lbl = |t: &'static str, ctrl: gpui_kit::AnyElement| {
@@ -3242,10 +3221,13 @@ impl Render for BotoesPage {
                                     .text_size(px(13.0))
                                     .text_color(pal.texto)
                                     .cursor(CursorStyle::PointingHand)
-                                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                                    .on_mouse_down(MouseButton::Left, |_, _, cx| {
+                                        cx.stop_propagation();
+                                    })
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         cx.stop_propagation();
-                                        this.stage_drop_open = if this.stage_drop_open == Some(idx) {
+                                        this.stage_drop_open = if this.stage_drop_open == Some(idx)
+                                        {
                                             None
                                         } else {
                                             Some(idx)
@@ -3266,9 +3248,8 @@ impl Render for BotoesPage {
                                     .border_color(pal.borda)
                                     .flex()
                                     .flex_col();
-                                for (opt_i, opt) in ["avisar", "parar", "reiniciar"]
-                                    .into_iter()
-                                    .enumerate()
+                                for (opt_i, opt) in
+                                    ["avisar", "parar", "reiniciar"].into_iter().enumerate()
                                 {
                                     pop = pop.child(
                                         div()
@@ -3290,16 +3271,13 @@ impl Render for BotoesPage {
                                     );
                                 }
                                 ao_sel = ao_sel.child(
-                                    div()
-                                        .absolute()
-                                        .top_full()
-                                        .left_0()
-                                        .mt(px(4.0))
-                                        .child(deferred_dropdown_with_shadow(
+                                    div().absolute().top_full().left_0().mt(px(4.0)).child(
+                                        deferred_dropdown_with_shadow(
                                             false,
                                             pal.menu_shadow(),
                                             pop.into_any_element(),
-                                        )),
+                                        ),
+                                    ),
                                 );
                             }
 
@@ -3310,13 +3288,10 @@ impl Render for BotoesPage {
                                     .items_end()
                                     .gap(px(8.0))
                                     .child(
-                                        col_lbl(
-                                            "Nome",
-                                            styled_input(e_in, pal).into_any_element(),
-                                        )
-                                        .flex_basis(px(0.0))
-                                        .flex_grow(1.0)
-                                        .min_w_0(),
+                                        col_lbl("Nome", styled_input(e_in, pal).into_any_element())
+                                            .flex_basis(px(0.0))
+                                            .flex_grow(1.0)
+                                            .min_w_0(),
                                     )
                                     .child(
                                         col_lbl(
@@ -3344,13 +3319,15 @@ impl Render for BotoesPage {
                                             false,
                                             pal,
                                         )
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            if idx < this.stage_inputs.len() {
-                                                this.stage_inputs.remove(idx);
-                                            }
-                                            this.stage_drop_open = None;
-                                            cx.notify();
-                                        })),
+                                        .on_click(
+                                            cx.listener(move |this, _, _, cx| {
+                                                if idx < this.stage_inputs.len() {
+                                                    this.stage_inputs.remove(idx);
+                                                }
+                                                this.stage_drop_open = None;
+                                                cx.notify();
+                                            }),
+                                        ),
                                     ),
                             );
                         }
@@ -3479,11 +3456,7 @@ impl Render for BotoesPage {
                             inner_body = inner_body.child(
                                 div()
                                     .text_size(px(13.0))
-                                    .text_color(if is_err {
-                                        pal.perigo_texto
-                                    } else {
-                                        pal.aviso
-                                    })
+                                    .text_color(if is_err { pal.perigo_texto } else { pal.aviso })
                                     .child(format!("{} {msg}", if is_err { "✖" } else { "⚠" })),
                             );
                         }
@@ -3526,10 +3499,12 @@ impl Render for BotoesPage {
                                     false,
                                     pal,
                                 )
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.modal_kind = None;
-                                    cx.notify();
-                                })),
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        this.modal_kind = None;
+                                        cx.notify();
+                                    },
+                                )),
                             ),
                         )
                 }
@@ -3637,9 +3612,11 @@ impl Render for BotoesPage {
                                         self.cal_busy || !parado,
                                         pal,
                                     )
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.measure_cal_step(step_id, cx);
-                                    })),
+                                    .on_click(cx.listener(
+                                        move |this, _, _, cx| {
+                                            this.measure_cal_step(step_id, cx);
+                                        },
+                                    )),
                                 ),
                         );
                     }
@@ -3648,15 +3625,10 @@ impl Render for BotoesPage {
                     if self.cal_rec.is_some() || !self.cal_warns.is_empty() {
                         let mut res_col = div().mt(px(8.0)).flex().flex_col().gap(px(4.0));
                         if let Some(rec) = self.cal_rec {
-                            res_col = res_col.child(
-                                div()
-                                    .text_size(px(13.0))
-                                    .text_color(pal.ok)
-                                    .child(format!(
-                                        "Recomendado: queda_saturacao = {}",
-                                        fmt_comma(rec)
-                                    )),
-                            );
+                            res_col =
+                                res_col.child(div().text_size(px(13.0)).text_color(pal.ok).child(
+                                    format!("Recomendado: queda_saturacao = {}", fmt_comma(rec)),
+                                ));
                         }
                         for w in &self.cal_warns {
                             res_col = res_col.child(
@@ -3698,63 +3670,68 @@ impl Render for BotoesPage {
                                 .flex()
                                 .justify_end()
                                 .gap(px(10.0))
-                            .child(
-                                btn(
-                                    "bot-cal-close",
-                                    "Fechar",
-                                    BtnVariant::Default,
-                                    BtnSize::Normal,
-                                    false,
-                                    pal,
+                                .child(
+                                    btn(
+                                        "bot-cal-close",
+                                        "Fechar",
+                                        BtnVariant::Default,
+                                        BtnSize::Normal,
+                                        false,
+                                        pal,
+                                    )
+                                    .on_click(cx.listener(
+                                        |this, _, window, cx| {
+                                            let saved = this.cal_saved;
+                                            this.modal_kind = None;
+                                            if saved {
+                                                this.refresh(cx);
+                                                if let Some(cur) = this.editing_name.clone() {
+                                                    this.open_editor(&cur, window, cx);
+                                                }
+                                            }
+                                            cx.notify();
+                                        },
+                                    )),
                                 )
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    let saved = this.cal_saved;
-                                    this.modal_kind = None;
-                                    if saved {
-                                        this.refresh(cx);
-                                        if let Some(cur) = this.editing_name.clone() {
-                                            this.open_editor(&cur, window, cx);
-                                        }
-                                    }
-                                    cx.notify();
-                                })),
-                            )
-                            .child(
-                                btn(
-                                    "bot-cal-save",
-                                    "Gravar na regra",
-                                    BtnVariant::Primary,
-                                    BtnSize::Normal,
-                                    self.cal_busy || !parado || self.cal_rec.is_none(),
-                                    pal,
-                                )
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    let (Some(n), Some(g)) = (this.cal_normal, this.cal_cinza)
-                                    else {
-                                        return;
-                                    };
-                                    let model = cx.global::<GlobalAppModel>().0.clone();
-                                    let ctx = model.read(cx).ctx.clone();
-                                    match calibrate_saturation(
-                                        n,
-                                        g,
-                                        this.cal_hover,
-                                        Some((&ctx, &this.cal_name)),
-                                    ) {
-                                        Ok((Some(_), _)) => {
-                                            this.cal_saved = true;
-                                            this.cal_status =
-                                                format!("Gravado em “{}”.", this.cal_name);
-                                        }
-                                        Ok((None, _)) => {
-                                            this.cal_status = "Nada para gravar.".into();
-                                        }
-                                        Err(e) => this.cal_status = e,
-                                    }
-                                    cx.notify();
-                                })),
-                            ),
-                    )
+                                .child(
+                                    btn(
+                                        "bot-cal-save",
+                                        "Gravar na regra",
+                                        BtnVariant::Primary,
+                                        BtnSize::Normal,
+                                        self.cal_busy || !parado || self.cal_rec.is_none(),
+                                        pal,
+                                    )
+                                    .on_click(cx.listener(
+                                        |this, _, _, cx| {
+                                            let (Some(n), Some(g)) =
+                                                (this.cal_normal, this.cal_cinza)
+                                            else {
+                                                return;
+                                            };
+                                            let model = cx.global::<GlobalAppModel>().0.clone();
+                                            let ctx = model.read(cx).ctx.clone();
+                                            match calibrate_saturation(
+                                                n,
+                                                g,
+                                                this.cal_hover,
+                                                Some((&ctx, &this.cal_name)),
+                                            ) {
+                                                Ok((Some(_), _)) => {
+                                                    this.cal_saved = true;
+                                                    this.cal_status =
+                                                        format!("Gravado em “{}”.", this.cal_name);
+                                                }
+                                                Ok((None, _)) => {
+                                                    this.cal_status = "Nada para gravar.".into();
+                                                }
+                                                Err(e) => this.cal_status = e,
+                                            }
+                                            cx.notify();
+                                        },
+                                    )),
+                                ),
+                        )
                 }
             };
 
@@ -3770,7 +3747,8 @@ impl Render for BotoesPage {
                     // Esc clears current selection first (suggestion F)
                     this.crop.reset();
                     this.crop_anim_task = None;
-                    this.photo_info = "Seleção cancelada. Arraste um retângulo sobre o botão.".into();
+                    this.photo_info =
+                        "Seleção cancelada. Arraste um retângulo sobre o botão.".into();
                     this.sync_crop_inputs(window, cx);
                     cx.notify();
                 } else if !this.photo_working && !this.cal_busy {
@@ -3819,46 +3797,48 @@ impl Render for BotoesPage {
                 .on_action(cx.listener(move |this, _: &Escape, window, cx| {
                     handle_esc(this, window, cx);
                 }))
-                .on_key_down(cx.listener(move |this, ev: &gpui_kit::KeyDownEvent, window, cx| {
-                    let key = ev.keystroke.key.as_str();
-                    if key == "escape" {
-                        handle_esc(this, window, cx);
-                        return;
-                    }
-                    if this.modal_kind == Some(ModalKind::Recortar)
-                        && !this.photo_saved
-                        && !this.photo_working
-                        && !this.photo_locked
-                        && !this.crop_input_focused(window, cx)
-                    {
-                        let step = if ev.keystroke.modifiers.shift { 10 } else { 1 };
-                        let (dx, dy) = match key {
-                            "left" => (-step, 0),
-                            "right" => (step, 0),
-                            "up" => (0, -step),
-                            "down" => (0, step),
-                            "enter" => {
-                                if this.crop.rect.is_some_and(|(_, _, w, h)| w >= 2 && h >= 2) {
-                                    this.save_crop_selection(false, cx);
-                                }
-                                return;
-                            }
-                            _ => return,
-                        };
-                        if let Some(orig) = this.crop.rect {
-                            let iw = this.photo_size.0.max(1) as i64;
-                            let ih = this.photo_size.1.max(1) as i64;
-                            let next = apply_nudge(orig, dx, dy, iw, ih);
-                            this.crop.rect = Some(next);
-                            this.photo_info = format!(
-                                "Seleção: {}×{} px em ({}, {})",
-                                next.2, next.3, next.0, next.1
-                            );
-                            this.sync_crop_inputs(window, cx);
-                            cx.notify();
+                .on_key_down(
+                    cx.listener(move |this, ev: &gpui_kit::KeyDownEvent, window, cx| {
+                        let key = ev.keystroke.key.as_str();
+                        if key == "escape" {
+                            handle_esc(this, window, cx);
+                            return;
                         }
-                    }
-                }));
+                        if this.modal_kind == Some(ModalKind::Recortar)
+                            && !this.photo_saved
+                            && !this.photo_working
+                            && !this.photo_locked
+                            && !this.crop_input_focused(window, cx)
+                        {
+                            let step = if ev.keystroke.modifiers.shift { 10 } else { 1 };
+                            let (dx, dy) = match key {
+                                "left" => (-step, 0),
+                                "right" => (step, 0),
+                                "up" => (0, -step),
+                                "down" => (0, step),
+                                "enter" => {
+                                    if this.crop.rect.is_some_and(|(_, _, w, h)| w >= 2 && h >= 2) {
+                                        this.save_crop_selection(false, cx);
+                                    }
+                                    return;
+                                }
+                                _ => return,
+                            };
+                            if let Some(orig) = this.crop.rect {
+                                let iw = this.photo_size.0.max(1) as i64;
+                                let ih = this.photo_size.1.max(1) as i64;
+                                let next = apply_nudge(orig, dx, dy, iw, ih);
+                                this.crop.rect = Some(next);
+                                this.photo_info = format!(
+                                    "Seleção: {}×{} px em ({}, {})",
+                                    next.2, next.3, next.0, next.1
+                                );
+                                this.sync_crop_inputs(window, cx);
+                                cx.notify();
+                            }
+                        }
+                    }),
+                );
 
             root = root.child(modal_overlay_ex(
                 "bot-modal",

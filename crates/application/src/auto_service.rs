@@ -305,7 +305,10 @@ struct PreparedAuto {
     avisos: Vec<String>,
 }
 
-fn prepare_auto(ctx: &Arc<AppContext>, args: Option<&AutoStartArgs>) -> Result<PreparedAuto, String> {
+fn prepare_auto(
+    ctx: &Arc<AppContext>,
+    args: Option<&AutoStartArgs>,
+) -> Result<PreparedAuto, String> {
     let slug = ctx.active_game_slug();
     let cfg = ctx.load_config();
     let (cfg_path, gen_path) = ctx.buttons_config_paths(&slug);
@@ -366,8 +369,7 @@ fn prepare_auto(ctx: &Arc<AppContext>, args: Option<&AutoStartArgs>) -> Result<P
 
     let webhook = get_free_text(&cfg, "webhook").to_string();
     if !webhook.is_empty() {
-        build_webhook_request(&webhook, "teste", "teste")
-            .map_err(|e| format!("Webhook: {e}."))?;
+        build_webhook_request(&webhook, "teste", "teste").map_err(|e| format!("Webhook: {e}."))?;
     }
 
     let janela = args
@@ -498,11 +500,7 @@ impl ScannerScene for LiveScannerScene {
     }
 
     fn capture(&mut self, region: Option<Region>) -> Result<(FrameImage, (i64, i64)), String> {
-        let (img, origin) = self
-            .ctx
-            .ports
-            .capture
-            .capture(region, self.capture_mode)?;
+        let (img, origin) = self.ctx.ports.capture.capture(region, self.capture_mode)?;
         Ok((img.into_frame_image(), origin))
     }
 
@@ -512,21 +510,21 @@ impl ScannerScene for LiveScannerScene {
             "texto" => {
                 let l1 = self.ctx.ports.ocr.read_lines_pass(&bgr, false)?;
                 let h1 = find_text_exact_words(&l1, &self.words);
-                if !h1.is_empty() {
-                    h1
-                } else {
+                if h1.is_empty() {
                     let l2 = self.ctx.ports.ocr.read_lines_pass(&bgr, true)?;
                     find_text_exact_words(&l2, &self.words)
+                } else {
+                    h1
                 }
             }
             "auto" => {
                 let l1 = self.ctx.ports.ocr.read_lines_pass(&bgr, false)?;
                 let h1 = find_text_in_line(&l1, &self.words);
-                if !h1.is_empty() {
-                    h1
-                } else {
+                if h1.is_empty() {
                     let l2 = self.ctx.ports.ocr.read_lines_pass(&bgr, true)?;
                     find_text_in_line(&l2, &self.words)
+                } else {
+                    h1
                 }
             }
             _ => {
@@ -554,6 +552,19 @@ impl ScannerScene for LiveScannerScene {
     }
 
     fn click(&mut self, req: &ClickRequest) -> Result<bool, String> {
+        if self.ctx.osd_visual_enabled.load(Ordering::Relaxed) {
+            self.ctx.events.emit(AppEvent::DetectionVisual {
+                label: req.hit.label.clone(),
+                score: req.hit.score,
+                rect: Some((
+                    req.origem.0 + req.hit.x,
+                    req.origem.1 + req.hit.y,
+                    req.hit.w,
+                    req.hit.h,
+                )),
+                click_point: req.alvo,
+            });
+        }
         if req.foco
             && let Some(t) = self
                 .ctx
@@ -936,32 +947,62 @@ mod tests {
 
     struct FakeInput;
     impl InputPort for FakeInput {
-        fn cursor_pos(&self) -> (i64, i64) { (0, 0) }
-        fn mouse_button_down(&self, _: bool) -> bool { false }
-        fn key_down(&self, _: i64) -> bool { false }
-        fn pressed_keys(&self) -> Vec<i64> { vec![] }
-        fn key_name(&self, _: i64) -> String { String::new() }
+        fn cursor_pos(&self) -> (i64, i64) {
+            (0, 0)
+        }
+        fn mouse_button_down(&self, _: bool) -> bool {
+            false
+        }
+        fn key_down(&self, _: i64) -> bool {
+            false
+        }
+        fn pressed_keys(&self) -> Vec<i64> {
+            vec![]
+        }
+        fn key_name(&self, _: i64) -> String {
+            String::new()
+        }
         fn move_smooth(&self, _: i64, _: i64, _: f64, _: i64) {}
         fn mouse(&self, _: bool, _: bool) {}
         fn key(&self, _: i64, _: bool) {}
         fn wheel(&self, _: i64) {}
-        fn start_mouse_hook(&self) -> bool { false }
+        fn start_mouse_hook(&self) -> bool {
+            false
+        }
         fn stop_mouse_hook(&self) {}
-        fn take_exact_click(&self, _: bool, _: bool) -> Option<(i64, i64)> { None }
-        fn drain_wheel(&self) -> Vec<(i64, i64, i64)> { vec![] }
+        fn take_exact_click(&self, _: bool, _: bool) -> Option<(i64, i64)> {
+            None
+        }
+        fn drain_wheel(&self) -> Vec<(i64, i64, i64)> {
+            vec![]
+        }
     }
 
     struct FakeWindow {
         rect: Mutex<Option<Region>>,
     }
     impl WindowPort for FakeWindow {
-        fn list_windows(&self) -> Vec<WindowInfo> { vec![] }
-        fn active_window_title(&self) -> Option<String> { None }
-        fn window_title_at(&self, _: i64, _: i64) -> Option<String> { None }
-        fn is_window_active(&self, _: &str) -> bool { false }
-        fn find_window(&self, _: &str) -> bool { self.rect.lock().unwrap().is_some() }
-        fn focus_window(&self, _: &str) -> bool { true }
-        fn window_rect(&self, _: Option<&str>) -> Option<Region> { *self.rect.lock().unwrap() }
+        fn list_windows(&self) -> Vec<WindowInfo> {
+            vec![]
+        }
+        fn active_window_title(&self) -> Option<String> {
+            None
+        }
+        fn window_title_at(&self, _: i64, _: i64) -> Option<String> {
+            None
+        }
+        fn is_window_active(&self, _: &str) -> bool {
+            false
+        }
+        fn find_window(&self, _: &str) -> bool {
+            self.rect.lock().unwrap().is_some()
+        }
+        fn focus_window(&self, _: &str) -> bool {
+            true
+        }
+        fn window_rect(&self, _: Option<&str>) -> Option<Region> {
+            *self.rect.lock().unwrap()
+        }
     }
 
     struct FakeOcr {
@@ -976,10 +1017,16 @@ mod tests {
     struct FakeHttp;
     impl HttpPort for FakeHttp {
         fn get(&self, _: &str) -> Result<HttpResponse, String> {
-            Ok(HttpResponse { status: 200, body: vec![] })
+            Ok(HttpResponse {
+                status: 200,
+                body: vec![],
+            })
         }
         fn post_json(&self, _: &str, _: &str) -> Result<HttpResponse, String> {
-            Ok(HttpResponse { status: 204, body: vec![] })
+            Ok(HttpResponse {
+                status: 204,
+                body: vec![],
+            })
         }
     }
 
@@ -990,7 +1037,9 @@ mod tests {
 
     struct FakeHotkeys;
     impl HotkeyPort for FakeHotkeys {
-        fn register_hotkeys(&self, _: Vec<(String, Combo)>) -> Vec<HotkeyConflict> { vec![] }
+        fn register_hotkeys(&self, _: Vec<(String, Combo)>) -> Vec<HotkeyConflict> {
+            vec![]
+        }
         fn unregister_all(&self) {}
     }
 
@@ -1030,11 +1079,8 @@ mod tests {
     ) -> (PathBuf, Arc<AppContext>, Arc<FakeNotifier>) {
         static SEQ: AtomicUsize = AtomicUsize::new(0);
         let id = SEQ.fetch_add(1, Ordering::SeqCst);
-        let dir = std::env::temp_dir().join(format!(
-            "autoclick_auto_unit_{}_{}",
-            std::process::id(),
-            id
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("autoclick_auto_unit_{}_{}", std::process::id(), id));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("config")).unwrap();
         let notifier = Arc::new(FakeNotifier {
@@ -1128,11 +1174,17 @@ mod tests {
         assert!(err.contains("Não há imagens de botões"));
 
         // Empty words in texto and auto modes
-        write_cfg(&ctx, &[("modo_auto", json!("texto")), ("palavras", json!("   "))]);
+        write_cfg(
+            &ctx,
+            &[("modo_auto", json!("texto")), ("palavras", json!("   "))],
+        );
         let err = auto_preview(&ctx).unwrap_err();
         assert!(err.contains("Digite ao menos um texto"));
 
-        write_cfg(&ctx, &[("modo_auto", json!("auto")), ("palavras", json!(",;"))]);
+        write_cfg(
+            &ctx,
+            &[("modo_auto", json!("auto")), ("palavras", json!(",;"))],
+        );
         let err = auto_preview(&ctx).unwrap_err();
         assert!(err.contains("Digite ao menos um texto"));
 
@@ -1173,8 +1225,20 @@ mod tests {
             }
         }
         let ocr_lines = vec![vec![
-            OcrWord { text: "novo".into(), x: 10, y: 12, w: 30, h: 14 },
-            OcrWord { text: "jogo".into(), x: 44, y: 12, w: 30, h: 14 },
+            OcrWord {
+                text: "novo".into(),
+                x: 10,
+                y: 12,
+                w: 30,
+                h: 14,
+            },
+            OcrWord {
+                text: "jogo".into(),
+                x: 44,
+                y: 12,
+                w: 30,
+                h: 14,
+            },
         ]];
         let (dir, ctx, _) = make_temp_ctx(Some(scene), ocr_lines, Some((100, 200, 120, 90)));
 
@@ -1184,7 +1248,10 @@ mod tests {
         std::fs::write(bdir.join("btn.png"), encode_png(&tpl).unwrap()).unwrap();
 
         // 1. Imagem mode (full screen)
-        write_cfg(&ctx, &[("modo_auto", json!("imagem")), ("escala", json!("1"))]);
+        write_cfg(
+            &ctx,
+            &[("modo_auto", json!("imagem")), ("escala", json!("1"))],
+        );
         let res = auto_preview(&ctx).unwrap();
         assert_eq!(res.modo, "imagem");
         assert_eq!(res.origem, "tela inteira");
@@ -1220,10 +1287,7 @@ mod tests {
         // 3. Auto mode (substring in line)
         write_cfg(
             &ctx,
-            &[
-                ("modo_auto", json!("auto")),
-                ("palavras", json!("jogo")),
-            ],
+            &[("modo_auto", json!("auto")), ("palavras", json!("jogo"))],
         );
         let res = auto_preview(&ctx).unwrap();
         assert_eq!(res.modo, "auto");

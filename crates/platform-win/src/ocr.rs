@@ -38,13 +38,17 @@ fn max_image_dim() -> usize {
 }
 
 #[inline]
-fn bgr_to_gray_u8(px: &[u8; 3]) -> u8 {
+fn bgr_to_gray_u8(px: [u8; 3]) -> u8 {
     ((u32::from(px[0]) * 1868 + u32::from(px[1]) * 9617 + u32::from(px[2]) * 4899 + 8192) >> 14)
         as u8
 }
 
 /// Converts BGR to Gray8 (optionally fusing 2× nearest upscale) in a single buffer.
-fn build_gray_buffer(img: &BgrImage, limite: usize, inverted: bool) -> (Vec<u8>, usize, usize, f64) {
+fn build_gray_buffer(
+    img: &BgrImage,
+    limite: usize,
+    inverted: bool,
+) -> (Vec<u8>, usize, usize, f64) {
     let upscale = img.w.max(img.h) * 2 <= limite.min(4000);
     if upscale {
         let nw = img.w * 2;
@@ -55,7 +59,7 @@ fn build_gray_buffer(img: &BgrImage, limite: usize, inverted: bool) -> (Vec<u8>,
             let dst_off0 = (y * 2) * nw;
             let dst_off1 = dst_off0 + nw;
             for (x, px) in src_row.as_chunks::<3>().0.iter().enumerate() {
-                let g = bgr_to_gray_u8(px);
+                let g = bgr_to_gray_u8(*px);
                 let v = if inverted { 255 - g } else { g };
                 gray[dst_off0 + x * 2] = v;
                 gray[dst_off0 + x * 2 + 1] = v;
@@ -66,7 +70,7 @@ fn build_gray_buffer(img: &BgrImage, limite: usize, inverted: bool) -> (Vec<u8>,
     } else {
         let mut gray = Vec::with_capacity(img.w * img.h);
         for px in img.bgr.as_chunks::<3>().0 {
-            let g = bgr_to_gray_u8(px);
+            let g = bgr_to_gray_u8(*px);
             gray.push(if inverted { 255 - g } else { g });
         }
         (gray, img.w, img.h, 1.0)
@@ -83,13 +87,9 @@ fn read_gray_pass(
     let writer = DataWriter::new().map_err(|e| win_err(&e))?;
     writer.WriteBytes(gray).map_err(|e| win_err(&e))?;
     let buffer = writer.DetachBuffer().map_err(|e| win_err(&e))?;
-    let bitmap = SoftwareBitmap::CreateCopyFromBuffer(
-        &buffer,
-        BitmapPixelFormat::Gray8,
-        w as i32,
-        h as i32,
-    )
-    .map_err(|e| win_err(&e))?;
+    let bitmap =
+        SoftwareBitmap::CreateCopyFromBuffer(&buffer, BitmapPixelFormat::Gray8, w as i32, h as i32)
+            .map_err(|e| win_err(&e))?;
     let resultado = motor
         .RecognizeAsync(&bitmap)
         .map_err(|e| win_err(&e))?

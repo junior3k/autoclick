@@ -2,6 +2,11 @@
 
 (O texto de cada seção `## x.y.z` vira as "notas" mostradas ao amigo quando você publica essa versão.)
 
+## 0.44.0
+- **OSD na tela (Direct2D/DirectWrite):** novo overlay nativo configurável (ativo por padrão), invisível para capturas de tela (`WDA_EXCLUDEFROMCAPTURE`), click-through, posicionável segurando `Alt` ou no modo destravado, suporte a múltiplos modos (HUD, avisos, detecção visual e completo), densidade (pílula/cartão), tema, opacidade, nova aba **OSD** em Configurações (com botões de teste), atalhos rápidos na bandeja e correção de reentrância ao arrastar com `Alt`.
+- **Interface:** novo ícone vetorial da marca na barra lateral (`brand.svg`, cursor + ondas de clique sem fundo).
+- **Limpeza e qualidade:** removidos os últimos resíduos legados em Python (`legacy/`, arquivos `.pyc` rastreados e `.venv`), atualizados `.gitignore` e `atualizar.ps1`, removidas dependências não utilizadas e corrigidos todos os avisos de `cargo fmt` e `cargo clippy -- -D warnings`.
+
 ## 0.43.9
 - **Performance (visão computacional):** novo cache de templates preparados (cinza, pirâmides 1/2 e 1/4 e BGR centralizado), kernels `correlate_gray_row_avx2` vetorizado em 8 colunas `x` simultâneas e `correlate_bgr_row_avx2` com checagem antecipada de variância e `dot_product_avx2` inlined, `correlate_gray_max` / `correlate_bgr_best_pos` sem alocação de `CorrelationMap`, `select_nth_unstable_by(400)`, fast path box 2×/4× em `resize_plane`, aquecimento seletivo da pirâmide, deduplicação de escalas e eliminação de paralelismo Rayon aninhado. `crop_analysis` agora reutiliza `VisionPool` em passada única 1:1.
 - **Performance (captura, OCR e hooks Windows):** correção do bug WGC em multi-monitor (`CaptureMode::Auto`), timeout de ociosidade de 10 s na sessão WGC, `CopySubresourceRegion` com `staging_box` e `Duration::ZERO` em tela estática, cache de `is_wgc_supported()` e superfície GDI `CreateDIBSection` reutilizável; OCR migrado para `Gray8` com upscale 2× fundido e 2ª passada sob demanda; cache de `HWND`/`EXE` em `window.rs` e polling de foco de 10 ms; hook `WH_KEYBOARD_LL` lock-free eliminando ~50.800 chamadas/s de `GetAsyncKeyState`; `opt-level = 3` ativado para `autoclick-platform-win` no perfil release.

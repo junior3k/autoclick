@@ -67,10 +67,7 @@ pub fn get_routine_overview(ctx: &AppContext) -> RoutineOverview {
     }
 }
 
-pub fn save_active_routine_only(
-    ctx: &AppContext,
-    rot: &RoutineMap,
-) -> Result<Vec<String>, String> {
+pub fn save_active_routine_only(ctx: &AppContext, rot: &RoutineMap) -> Result<Vec<String>, String> {
     let slug = ctx.active_game_slug();
     let path = ctx.routine_path(&slug);
     save_routine(&path, rot).map_err(|e| e.to_string())?;
@@ -179,6 +176,20 @@ impl RoutineEnv for LiveRoutineStage {
 
     fn round_start(&mut self, round: u32) {
         self.rounds = i64::from(round);
+        let acoes =
+            self.total_clicks.values().sum::<i64>() + self.total_drags.values().sum::<i64>();
+        self.ctx.events.emit(AppEvent::Status {
+            modo: "rotina".into(),
+            rodando: true,
+            pausado: self.ctx.run.paused.load(Ordering::SeqCst),
+            segundos: self.t_epoch.elapsed().as_secs_f64(),
+            partida: self.rounds,
+            acoes,
+            ultimo: None,
+            etapa: Some(format!("Volta {round}")),
+            escala: None,
+            avisos: 0,
+        });
     }
 
     fn log(&mut self, text: &str) {
@@ -240,6 +251,11 @@ impl RoutineStage for LiveRoutineStage {
             manter_teclas: false,
         };
         let mut world = LivePlaybackWorld::new(self.ctx.clone(), &self.slug);
+        world.script_label = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("rotina")
+            .to_string();
         let res = play_recording(&data, &op, &mut world)?;
         for (k, v) in std::mem::take(&mut world.clicks) {
             *self.total_clicks.entry(k).or_insert(0) += v;

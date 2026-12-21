@@ -49,10 +49,7 @@ impl Render for NovidadesModal {
         let max_mh = (vp.height - px(32.0)).max(px(240.0));
         let (pal, version) = {
             let m = model.read(cx);
-            (
-                AppPalette::for_tema(m.tema()),
-                m.ctx.app_version.clone(),
-            )
+            (AppPalette::for_tema(m.tema()), m.ctx.app_version.clone())
         };
         if !self.was_open {
             self.was_open = true;

@@ -258,7 +258,7 @@ fn capture_window_or_screen(
     })
 }
 
-fn store_reference(ctx: &AppContext, cap: &ReferenceCapture) -> Result<String, String> {
+fn store_reference(ctx: &AppContext, cap: &ReferenceCapture) -> String {
     if let Ok(mut g) = LAST_REFERENCE.lock() {
         g.insert(ctx.base_dir.clone(), cap.clone());
     }
@@ -266,7 +266,7 @@ fn store_reference(ctx: &AppContext, cap: &ReferenceCapture) -> Result<String, S
     let url = crate::state::preview_url(&format!("live/screen.png?seq={seq}"));
     ctx.events
         .emit(AppEvent::PreviewUpdated { url: url.clone() });
-    Ok(url)
+    url
 }
 
 fn get_last_reference(ctx: &AppContext) -> Result<ReferenceCapture, String> {
@@ -320,7 +320,7 @@ pub fn capture_reference_interactive(
 /// Immediate reference screen capture (used by Automatico preview and tests).
 pub fn capture_reference_screen(ctx: &AppContext, window: Option<&str>) -> Result<String, String> {
     let cap = capture_window_or_screen(ctx, window)?;
-    store_reference(ctx, &cap)
+    Ok(store_reference(ctx, &cap))
 }
 
 /// Analyzes a crop rectangle on the last captured reference image and optionally saves it.
@@ -374,8 +374,7 @@ pub fn analyze_and_save_crop_checked(
             .map_err(|e| format!("Não consegui criar a pasta dos botões: {e}"))?;
         let file = dir.join(format!("{name_trimmed}.png"));
         let encoded = encode_png(&crop)?;
-        std::fs::write(&file, encoded)
-            .map_err(|e| format!("Não consegui salvar a imagem: {e}"))?;
+        std::fs::write(&file, encoded).map_err(|e| format!("Não consegui salvar a imagem: {e}"))?;
         ctx.template_cache.clear();
         ctx.emit_log(
             "ferramentas",
@@ -435,16 +434,23 @@ fn find_button_in_image(
     let tpl = decode_png(&bytes)?;
     let tpls = [(name.to_string(), Arc::new(tpl))];
     let mut cfg = ScaleConfig::default();
-    detect_with_pool(&ctx.vision_pool, photo.clone(), &tpls, confianca, &mut cfg, 0.0)
-        .into_iter()
-        .max_by(|a, b| {
-            a.score
-                .partial_cmp(&b.score)
-                .unwrap_or(std::cmp::Ordering::Equal)
-        })
-        .ok_or_else(|| {
-            format!("Não achei “{name}” na foto (o botão estava visível, no mesmo tamanho do PNG?).")
-        })
+    detect_with_pool(
+        &ctx.vision_pool,
+        photo.clone(),
+        &tpls,
+        confianca,
+        &mut cfg,
+        0.0,
+    )
+    .into_iter()
+    .max_by(|a, b| {
+        a.score
+            .partial_cmp(&b.score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    })
+    .ok_or_else(|| {
+        format!("Não achei “{name}” na foto (o botão estava visível, no mesmo tamanho do PNG?).")
+    })
 }
 
 pub fn test_vision_on_reference(
@@ -574,11 +580,7 @@ pub fn run_ocr_test(ctx: &AppContext, textos: &str) -> Result<OcrTestResult, Str
         draw_box(&mut annotated, h.x, h.y, h.w, h.h, [0, 220, 0]);
     }
 
-    let lidas_set: BTreeSet<&str> = linhas
-        .iter()
-        .flatten()
-        .map(|p| p.text.as_str())
-        .collect();
+    let lidas_set: BTreeSet<&str> = linhas.iter().flatten().map(|p| p.text.as_str()).collect();
     let lidas: Vec<String> = lidas_set
         .into_iter()
         .take(200)
@@ -813,11 +815,7 @@ pub fn build_rule_map(
         0.0,
     );
 
-    let action_of = |name: &str| -> &str {
-        rules
-            .get(name)
-            .map_or("clicar", |r| r.acao.as_str())
-    };
+    let action_of = |name: &str| -> &str { rules.get(name).map_or("clicar", |r| r.acao.as_str()) };
 
     let mut anchors: HashMap<String, AnchorInfo> = HashMap::new();
     for h in hits.iter().filter(|h| action_of(&h.label) == "ancora") {
@@ -968,9 +966,7 @@ pub fn run_game_diagnostic(
         Ok(_) => push("ok", "OCR do Windows disponível".into()),
         Err(x) => push(
             "aviso",
-            format!(
-                "OCR do Windows indisponível ({x}); só é preciso nos modos texto e automático"
-            ),
+            format!("OCR do Windows indisponível ({x}); só é preciso nos modos texto e automático"),
         ),
     }
 

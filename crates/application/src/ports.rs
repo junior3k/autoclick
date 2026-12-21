@@ -173,6 +173,12 @@ pub enum AppEvent {
         slug: String,
         nome: String,
     },
+    DetectionVisual {
+        label: String,
+        score: f64,
+        rect: Option<(i64, i64, i64, i64)>,
+        click_point: (i64, i64),
+    },
 }
 
 pub trait EventSink: Send + Sync {

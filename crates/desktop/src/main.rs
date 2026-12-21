@@ -20,8 +20,10 @@ use autoclick_application::ports::{AppEvent, EventSink};
 use autoclick_application::settings_service::apply_hotkeys;
 use autoclick_application::state::AppContext;
 use autoclick_application::update_service::check_updates;
-use autoclick_domain::config::get_bool;
+use autoclick_domain::config::{get_bool, get_hotkey, get_text};
+use autoclick_domain::osd::OsdSettings;
 use autoclick_platform_win::build_platform_ports;
+use autoclick_platform_win::osd::{OsdController, OsdHotkeys, OsdStateUpdate, OsdToastKind};
 use gpui_kit::{
     App, AppContext as _, Bounds, QuitMode, Size, TitlebarOptions, WindowBounds, WindowOptions, px,
     size,
@@ -44,8 +46,12 @@ static ICON_PNG: &[u8] = include_bytes!("../icons/icon.png");
 
 struct GpuiEventSink {
     tray: OnceLock<Arc<TrayController>>,
+    osd: OnceLock<Arc<OsdController>>,
+    ctx: OnceLock<Arc<AppContext>>,
     tx: async_channel::Sender<AppEvent>,
     last_tray_state: AtomicU8,
+    last_osd_paused: AtomicBool,
+    last_osd_running: AtomicBool,
 }
 
 fn tray_state_code(state: &str) -> u8 {
@@ -61,18 +67,149 @@ impl GpuiEventSink {
     fn new(tx: async_channel::Sender<AppEvent>) -> Self {
         Self {
             tray: OnceLock::new(),
+            osd: OnceLock::new(),
+            ctx: OnceLock::new(),
             tx,
             last_tray_state: AtomicU8::new(u8::MAX),
+            last_osd_paused: AtomicBool::new(false),
+            last_osd_running: AtomicBool::new(false),
         }
     }
 
     fn bind_tray(&self, tray: Arc<TrayController>) {
         let _ = self.tray.set(tray);
     }
+
+    fn bind_osd(&self, osd: Arc<OsdController>, ctx: Arc<AppContext>) {
+        let _ = self.ctx.set(ctx);
+        let _ = self.osd.set(osd);
+    }
 }
 
 impl EventSink for GpuiEventSink {
     fn emit(&self, event: AppEvent) {
+        if let Some(osd) = self.osd.get() {
+            match &event {
+                AppEvent::Status {
+                    modo,
+                    rodando,
+                    pausado,
+                    segundos,
+                    partida,
+                    acoes,
+                    ultimo,
+                    etapa,
+                    avisos,
+                    ..
+                } => {
+                    let prev_paused = self.last_osd_paused.swap(*pausado, Ordering::Relaxed);
+                    let prev_running = self.last_osd_running.swap(*rodando, Ordering::Relaxed);
+                    osd.set_status(OsdStateUpdate {
+                        modo: modo.clone(),
+                        rodando: *rodando,
+                        pausado: *pausado,
+                        segundos: *segundos,
+                        partida: *partida,
+                        acoes: *acoes,
+                        ultimo: ultimo.clone(),
+                        etapa: etapa.clone(),
+                        avisos: *avisos,
+                    });
+                    if *rodando && prev_running && prev_paused != *pausado {
+                        if *pausado {
+                            osd.show_toast(
+                                "Execução pausada".into(),
+                                "Pressione o atalho de pausa para retomar".into(),
+                                OsdToastKind::Warn,
+                            );
+                        } else {
+                            osd.show_toast(
+                                "Execução retomada".into(),
+                                modo.clone(),
+                                OsdToastKind::Ok,
+                            );
+                        }
+                    } else if *rodando && !prev_running {
+                        let label = match modo.as_str() {
+                            "gravar" | "gravando" => "Gravação iniciada",
+                            "automatico" => "Automático iniciado",
+                            "rotina" => "Rotina iniciada",
+                            _ => "Reprodução iniciada",
+                        };
+                        osd.show_toast(
+                            label.into(),
+                            String::new(),
+                            if matches!(modo.as_str(), "gravar" | "gravando") {
+                                OsdToastKind::Danger
+                            } else {
+                                OsdToastKind::Ok
+                            },
+                        );
+                    }
+                }
+                AppEvent::Finished { modo, motivo } => {
+                    self.last_osd_running.store(false, Ordering::Relaxed);
+                    self.last_osd_paused.store(false, Ordering::Relaxed);
+                    osd.set_finished(modo.clone(), motivo.clone());
+                }
+                AppEvent::HotkeyTriggered { action } => {
+                    if let Some(ctx) = self.ctx.get() {
+                        let cfg = ctx.load_config();
+                        let hk = get_hotkey(&cfg, action);
+                        let (title, kind) = match action.as_str() {
+                            "parar" => (format!("{hk} — Parando…"), OsdToastKind::Danger),
+                            "pausar" => (format!("{hk} — Pausar / Retomar"), OsdToastKind::Warn),
+                            "gravar" => (format!("{hk} — Gravar"), OsdToastKind::Danger),
+                            "reproduzir" => (format!("{hk} — Reproduzir"), OsdToastKind::Ok),
+                            _ => (format!("{hk} — {action}"), OsdToastKind::Info),
+                        };
+                        osd.show_toast(title, String::new(), kind);
+                    }
+                }
+                AppEvent::GameChanged { nome, .. } => {
+                    if let Some(ctx) = self.ctx.get() {
+                        let cfg = ctx.load_config();
+                        let osd_cfg = OsdSettings::from_config(&cfg);
+                        let app_tema = get_text(&cfg, "tema", "escuro").to_string();
+                        let hotkeys = OsdHotkeys {
+                            pausar: get_hotkey(&cfg, "pausar").to_string(),
+                            parar: get_hotkey(&cfg, "parar").to_string(),
+                            gravar: get_hotkey(&cfg, "gravar").to_string(),
+                            reproduzir: get_hotkey(&cfg, "reproduzir").to_string(),
+                        };
+                        osd.sync_config(osd_cfg, app_tema, nome.clone(), hotkeys);
+                    }
+                    osd.show_toast(
+                        format!("Jogo ativo: {nome}"),
+                        "Perfil carregado".into(),
+                        OsdToastKind::Info,
+                    );
+                }
+                AppEvent::Mouse { x, y } => {
+                    if self
+                        .ctx
+                        .get()
+                        .is_some_and(|c| c.osd_coords_enabled.load(Ordering::Relaxed))
+                    {
+                        osd.set_mouse(*x, *y);
+                    }
+                }
+                AppEvent::Log { line, .. } => {
+                    if let Some(secs) = state::parse_wait_seconds(line) {
+                        osd.set_countdown(secs);
+                    }
+                }
+                AppEvent::DetectionVisual {
+                    label,
+                    score,
+                    rect,
+                    click_point,
+                } => {
+                    osd.show_detection(label.clone(), *score, *rect, *click_point);
+                }
+                _ => {}
+            }
+        }
         if let Some(tray) = self.tray.get() {
             let next_st = match &event {
                 AppEvent::Status {
@@ -111,8 +248,9 @@ fn spawn_mouse_watcher(
         .spawn(move || {
             let mut last = (i64::MIN, i64::MIN);
             loop {
-                let active = window_visible.load(Ordering::Relaxed)
-                    && ctx.mouse_coord_enabled.load(Ordering::Relaxed);
+                let active = (window_visible.load(Ordering::Relaxed)
+                    && ctx.mouse_coord_enabled.load(Ordering::Relaxed))
+                    || ctx.osd_coords_enabled.load(Ordering::Relaxed);
                 if !active {
                     let guard = wake
                         .0
@@ -264,6 +402,7 @@ fn open_main_window(
                 ctx_clone.run.request_stop();
                 model_close.update(cx, |m, _| {
                     m.set_window_visible(false);
+                    m.osd.shutdown();
                     m.active_window = None;
                     m.main_hwnd.store(0, Ordering::SeqCst);
                 });
@@ -363,6 +502,35 @@ fn main() {
     let tray = TrayController::spawn(ctx.clone(), tray_tx);
     sink.bind_tray(tray.clone());
 
+    let cfg_osd_init = ctx.load_config();
+    let initial_osd = OsdSettings::from_config(&cfg_osd_init);
+    let initial_tema_str = get_text(&cfg_osd_init, "tema", "escuro").to_string();
+    let initial_game_name = ctx.active_game().nome;
+    let initial_hotkeys = OsdHotkeys {
+        pausar: get_hotkey(&cfg_osd_init, "pausar").to_string(),
+        parar: get_hotkey(&cfg_osd_init, "parar").to_string(),
+        gravar: get_hotkey(&cfg_osd_init, "gravar").to_string(),
+        reproduzir: get_hotkey(&cfg_osd_init, "reproduzir").to_string(),
+    };
+    let ctx_osd_pos = ctx.clone();
+    let osd = OsdController::spawn(
+        initial_osd,
+        initial_tema_str,
+        initial_game_name,
+        initial_hotkeys,
+        Arc::new(move |x, y| {
+            let _ = autoclick_storage::config_store::update_many(
+                &ctx_osd_pos.config_path(),
+                vec![
+                    ("osd_x".into(), serde_json::json!(x)),
+                    ("osd_y".into(), serde_json::json!(y)),
+                ],
+            );
+            ctx_osd_pos.invalidate_config_cache();
+        }),
+    );
+    sink.bind_osd(osd.clone(), ctx.clone());
+
     let window_visible = Arc::new(AtomicBool::new(true));
     let mouse_wake = Arc::new((Mutex::new(true), Condvar::new()));
 
@@ -372,6 +540,7 @@ fn main() {
 
     let ctx_app = ctx.clone();
     let tray_app = tray.clone();
+    let osd_app = osd.clone();
 
     gpui_kit::application()
         .with_assets(AppAssets)
@@ -389,6 +558,7 @@ fn main() {
                 AppModel::new(
                     ctx_app.clone(),
                     tray_app.clone(),
+                    osd_app.clone(),
                     window_visible.clone(),
                     mouse_wake.clone(),
                 )
@@ -502,6 +672,7 @@ fn main() {
                             model_tray.update(cx, |m, _| {
                                 m.explicit_quit = true;
                                 m.ctx.run.request_stop();
+                                m.osd.shutdown();
                                 m.tray.shutdown();
                             });
                             cx.quit();

@@ -18,8 +18,7 @@ struct CachedSessions {
     rows: Arc<Vec<Map<String, Value>>>,
 }
 
-static SESSIONS_CACHE: LazyLock<Mutex<Option<CachedSessions>>> =
-    LazyLock::new(|| Mutex::new(None));
+static SESSIONS_CACHE: LazyLock<Mutex<Option<CachedSessions>>> = LazyLock::new(|| Mutex::new(None));
 
 #[must_use]
 pub fn history_file_path(base: &Path) -> PathBuf {

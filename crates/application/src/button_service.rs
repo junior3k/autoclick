@@ -5,8 +5,7 @@ use autoclick_domain::rules::{
     FormFields, fields_to_rule, fields_to_stage, rule_to_fields, stage_to_fields, summarize_rule,
 };
 use autoclick_storage::buttons_store::{
-    find_png_path, list_png_names, load_buttons_raw, save_buttons_raw,
-    validate_buttons_config,
+    find_png_path, list_png_names, load_buttons_raw, save_buttons_raw, validate_buttons_config,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -46,9 +45,10 @@ pub fn get_buttons_overview(ctx: &AppContext) -> ButtonsOverview {
     };
     let (cfg_path, _) = ctx.buttons_config_paths(&slug);
     let img_dir = ctx.game_dir(&slug).join("botoes");
-    let pasta_relativa = img_dir
-        .strip_prefix(&ctx.base_dir)
-        .map_or_else(|_| img_dir.display().to_string(), |p| p.display().to_string());
+    let pasta_relativa = img_dir.strip_prefix(&ctx.base_dir).map_or_else(
+        |_| img_dir.display().to_string(),
+        |p| p.display().to_string(),
+    );
 
     let raw = match load_buttons_raw(&cfg_path) {
         Ok(r) => r,
@@ -126,12 +126,14 @@ pub fn get_buttons_overview(ctx: &AppContext) -> ButtonsOverview {
         });
 
     let png_owned_set: BTreeSet<String> = pngs.into_iter().collect();
-    let problemas =
-        autoclick_storage::buttons_store::validate_buttons_config_loaded(&raw, &png_owned_set, &img_dir);
-    let (pode_desfazer, pode_refazer) = ctx
-        .undo_stack
-        .lock()
-        .map_or((false, false), |s| (s.can_undo(&cfg_path), s.can_redo(&cfg_path)));
+    let problemas = autoclick_storage::buttons_store::validate_buttons_config_loaded(
+        &raw,
+        &png_owned_set,
+        &img_dir,
+    );
+    let (pode_desfazer, pode_refazer) = ctx.undo_stack.lock().map_or((false, false), |s| {
+        (s.can_undo(&cfg_path), s.can_redo(&cfg_path))
+    });
 
     ButtonsOverview {
         jogo: slug,

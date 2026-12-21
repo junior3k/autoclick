@@ -47,12 +47,7 @@ impl CropHandle {
         CropHandle::SE,
         CropHandle::SW,
     ];
-    pub const SIDES: [CropHandle; 4] = [
-        CropHandle::N,
-        CropHandle::E,
-        CropHandle::S,
-        CropHandle::W,
-    ];
+    pub const SIDES: [CropHandle; 4] = [CropHandle::N, CropHandle::E, CropHandle::S, CropHandle::W];
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -517,16 +512,16 @@ pub fn render_crop_overlay(
 
             // 1. 4 dim strips outside selection
             paint_rect(window, ox, oy, box_w, sy, dim_color);
-            paint_rect(window, ox, bottom, box_w, (box_h - sy - h).max(0.0), dim_color);
-            paint_rect(window, ox, y, sx, h, dim_color);
             paint_rect(
                 window,
-                right,
-                y,
-                (box_w - sx - w).max(0.0),
-                h,
+                ox,
+                bottom,
+                box_w,
+                (box_h - sy - h).max(0.0),
                 dim_color,
             );
+            paint_rect(window, ox, y, sx, h, dim_color);
+            paint_rect(window, right, y, (box_w - sx - w).max(0.0), h, dim_color);
 
             // 2. 1px dark backing + marching-ants dashed border
             paint_rect(window, x, y, w, 1.0, backing_color);
@@ -548,12 +543,26 @@ pub fn render_crop_overlay(
                     let thick = if active_h == Some(handle) { 4.0 } else { 3.0 };
                     let half = thick * 0.5;
                     let hx = if dx > 0.0 { cx - 1.0 } else { cx - arm_w + 1.0 };
-                    let hy = if dy > 0.0 { cy - half } else { cy - half };
+                    let hy = cy - half;
                     let vx = cx - half;
                     let vy = if dy > 0.0 { cy - 1.0 } else { cy - arm_h + 1.0 };
                     // Dark outline (1px around)
-                    paint_rect(window, hx - 1.0, hy - 1.0, arm_w + 2.0, thick + 2.0, backing_color);
-                    paint_rect(window, vx - 1.0, vy - 1.0, thick + 2.0, arm_h + 2.0, backing_color);
+                    paint_rect(
+                        window,
+                        hx - 1.0,
+                        hy - 1.0,
+                        arm_w + 2.0,
+                        thick + 2.0,
+                        backing_color,
+                    );
+                    paint_rect(
+                        window,
+                        vx - 1.0,
+                        vy - 1.0,
+                        thick + 2.0,
+                        arm_h + 2.0,
+                        backing_color,
+                    );
                     // Inner guide
                     paint_rect(window, hx, hy, arm_w, thick, line_color);
                     paint_rect(window, vx, vy, thick, arm_h, line_color);
@@ -567,8 +576,16 @@ pub fn render_crop_overlay(
             if handle_visible(CropHandle::N, w, h) {
                 let half_bar = SIDE_BAR_LEN * 0.5;
                 let mx = x + w * 0.5;
-                let thick_n = if active_h == Some(CropHandle::N) { 4.0 } else { 3.0 };
-                let thick_s = if active_h == Some(CropHandle::S) { 4.0 } else { 3.0 };
+                let thick_n = if active_h == Some(CropHandle::N) {
+                    4.0
+                } else {
+                    3.0
+                };
+                let thick_s = if active_h == Some(CropHandle::S) {
+                    4.0
+                } else {
+                    3.0
+                };
                 paint_rect(
                     window,
                     mx - half_bar - 1.0,
@@ -605,8 +622,16 @@ pub fn render_crop_overlay(
             if handle_visible(CropHandle::E, w, h) {
                 let half_bar = SIDE_BAR_LEN * 0.5;
                 let my = y + h * 0.5;
-                let thick_w = if active_h == Some(CropHandle::W) { 4.0 } else { 3.0 };
-                let thick_e = if active_h == Some(CropHandle::E) { 4.0 } else { 3.0 };
+                let thick_w = if active_h == Some(CropHandle::W) {
+                    4.0
+                } else {
+                    3.0
+                };
+                let thick_e = if active_h == Some(CropHandle::E) {
+                    4.0
+                } else {
+                    3.0
+                };
                 paint_rect(
                     window,
                     x - thick_w * 0.5 - 1.0,
@@ -670,7 +695,7 @@ pub fn render_crop_overlay(
         .border_color(if too_small {
             rgb(0xf2b441)
         } else {
-            rgba(0xffff_ff44).into()
+            rgba(0xffff_ff44)
         })
         .text_size(px(11.0))
         .text_color(if too_small {
@@ -688,9 +713,7 @@ pub fn render_crop_overlay(
         .child(badge);
 
     // 4× Magnifier (lupa) rendered directly via `paint_quad` (0 RenderImage / GPU atlas churn!)
-    if dragging
-        && let (Some((px_img, py_img)), Some(bgr)) = (crop.pointer_img, &crop.source_bgr)
-    {
+    if dragging && let (Some((px_img, py_img)), Some(bgr)) = (crop.pointer_img, &crop.source_bgr) {
         const HALF_PX: i64 = 12;
         const CELL: f32 = 4.0;
         const SIDE: usize = (HALF_PX * 2 + 1) as usize;
@@ -721,16 +744,16 @@ pub fn render_crop_overlay(
                     let sy_p = iy - HALF_PX + dy as i64;
                     for dx in 0..SIDE {
                         let sx_p = ix - HALF_PX + dx as i64;
-                        let color: gpui_kit::Hsla = if sx_p >= 0 && sx_p < iw && sy_p >= 0 && sy_p < ih
-                        {
-                            let idx = (sy_p as usize * bgr_arc.w + sx_p as usize) * 3;
-                            let r = u32::from(bgr_arc.bgr[idx + 2]);
-                            let g = u32::from(bgr_arc.bgr[idx + 1]);
-                            let b = u32::from(bgr_arc.bgr[idx]);
-                            rgb((r << 16) | (g << 8) | b).into()
-                        } else {
-                            rgb(0x18181c).into()
-                        };
+                        let color: gpui_kit::Hsla =
+                            if sx_p >= 0 && sx_p < iw && sy_p >= 0 && sy_p < ih {
+                                let idx = (sy_p as usize * bgr_arc.w + sx_p as usize) * 3;
+                                let r = u32::from(bgr_arc.bgr[idx + 2]);
+                                let g = u32::from(bgr_arc.bgr[idx + 1]);
+                                let b = u32::from(bgr_arc.bgr[idx]);
+                                rgb((r << 16) | (g << 8) | b).into()
+                            } else {
+                                rgb(0x18181c).into()
+                            };
                         paint_rect(
                             window,
                             ox + dx as f32 * CELL,
@@ -804,32 +827,68 @@ mod tests {
 
     #[test]
     fn move_clamps_to_image_bounds() {
-        assert_eq!(apply_move((10, 10, 50, 40), -100.0, -100.0, 200, 150), (0, 0, 50, 40));
-        assert_eq!(apply_move((10, 10, 50, 40), 500.0, 500.0, 200, 150), (150, 110, 50, 40));
+        assert_eq!(
+            apply_move((10, 10, 50, 40), -100.0, -100.0, 200, 150),
+            (0, 0, 50, 40)
+        );
+        assert_eq!(
+            apply_move((10, 10, 50, 40), 500.0, 500.0, 200, 150),
+            (150, 110, 50, 40)
+        );
     }
 
     #[test]
     fn resize_flips_when_crossing_opposite_edge() {
-        let r = apply_resize((100, 100, 50, 50), CropHandle::E, (60.0, 125.0), false, false, 400, 400);
+        let r = apply_resize(
+            (100, 100, 50, 50),
+            CropHandle::E,
+            (60.0, 125.0),
+            false,
+            false,
+            400,
+            400,
+        );
         assert_eq!(r, (60, 100, 40, 50));
     }
 
     #[test]
     fn resize_alt_from_center() {
-        let r = apply_resize((100, 100, 40, 40), CropHandle::E, (160.0, 120.0), false, true, 400, 400);
+        let r = apply_resize(
+            (100, 100, 40, 40),
+            CropHandle::E,
+            (160.0, 120.0),
+            false,
+            true,
+            400,
+            400,
+        );
         assert_eq!(r, (80, 100, 80, 40));
     }
 
     #[test]
     fn resize_shift_keeps_aspect_ratio() {
-        let r = apply_resize((100, 100, 100, 50), CropHandle::SE, (300.0, 160.0), true, false, 500, 500);
+        let r = apply_resize(
+            (100, 100, 100, 50),
+            CropHandle::SE,
+            (300.0, 160.0),
+            true,
+            false,
+            500,
+            500,
+        );
         assert_eq!(r.2, 200);
         assert_eq!(r.3, 100);
     }
 
     #[test]
     fn nudge_moves_and_clamps() {
-        assert_eq!(apply_nudge((10, 10, 20, 20), 1, -1, 100, 100), (11, 9, 20, 20));
-        assert_eq!(apply_nudge((0, 0, 20, 20), -10, -10, 100, 100), (0, 0, 20, 20));
+        assert_eq!(
+            apply_nudge((10, 10, 20, 20), 1, -1, 100, 100),
+            (11, 9, 20, 20)
+        );
+        assert_eq!(
+            apply_nudge((0, 0, 20, 20), -10, -10, 100, 100),
+            (0, 0, 20, 20)
+        );
     }
 }

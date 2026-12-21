@@ -224,6 +224,20 @@ fn run_tray_thread(
         get_bool(&cfg, "som_volta", false),
         None,
     );
+    let osd_ativo = CheckMenuItem::with_id(
+        "osd_ativo",
+        "Mostrar OSD",
+        true,
+        get_bool(&cfg, "osd_ativo", true),
+        None,
+    );
+    let osd_destravado = CheckMenuItem::with_id(
+        "osd_destravado",
+        "Destravar posição do OSD",
+        true,
+        get_bool(&cfg, "osd_destravado", false),
+        None,
+    );
     let sair = MenuItem::with_id("sair", "Sair", true, None);
 
     let menu = Menu::new();
@@ -236,6 +250,8 @@ fn run_tray_thread(
         &parar,
         &PredefinedMenuItem::separator(),
         &som_volta,
+        &osd_ativo,
+        &osd_destravado,
         &PredefinedMenuItem::separator(),
         &sair,
     ]);
@@ -286,6 +302,8 @@ fn run_tray_thread(
                         let _ = t.set_visible(get_bool(&c, "icone_bandeja", true));
                     }
                     som_volta.set_checked(get_bool(&c, "som_volta", false));
+                    osd_ativo.set_checked(get_bool(&c, "osd_ativo", true));
+                    osd_destravado.set_checked(get_bool(&c, "osd_destravado", false));
                     let h = |q| get_hotkey(&c, q).to_string();
                     pausar.set_text(format!("Pausar / continuar\t{}", h("pausar")));
                     reproduzir.set_text(format!("Reproduzir\t{}", h("reproduzir")));
@@ -376,6 +394,27 @@ fn run_tray_thread(
             );
             ctx.invalidate_config_cache();
             som_volta.set_checked(!cur);
+            let _ = cmd_tx.send_blocking(TrayCommand::ConfigChanged);
+        }
+        "osd_ativo" => {
+            let cur = get_bool(&ctx.load_config(), "osd_ativo", true);
+            let _ = update_many(
+                &ctx.config_path(),
+                vec![("osd_ativo".into(), Value::Bool(!cur))],
+            );
+            ctx.invalidate_config_cache();
+            ctx.sync_osd_flags();
+            osd_ativo.set_checked(!cur);
+            let _ = cmd_tx.send_blocking(TrayCommand::ConfigChanged);
+        }
+        "osd_destravado" => {
+            let cur = get_bool(&ctx.load_config(), "osd_destravado", false);
+            let _ = update_many(
+                &ctx.config_path(),
+                vec![("osd_destravado".into(), Value::Bool(!cur))],
+            );
+            ctx.invalidate_config_cache();
+            osd_destravado.set_checked(!cur);
             let _ = cmd_tx.send_blocking(TrayCommand::ConfigChanged);
         }
         "sair" => {

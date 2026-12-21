@@ -23,7 +23,10 @@ pub enum MatchMode {
 }
 
 #[must_use]
-pub fn find_preselected_window_index(windows: &[WindowInfo], current_target: &str) -> Option<usize> {
+pub fn find_preselected_window_index(
+    windows: &[WindowInfo],
+    current_target: &str,
+) -> Option<usize> {
     if windows.is_empty() {
         return None;
     }
@@ -371,7 +374,10 @@ mod tests {
     #[test]
     fn find_preselected_window_index_matches_program_title_and_fallbacks() {
         let empty: Vec<WindowInfo> = Vec::new();
-        assert_eq!(find_preselected_window_index(&empty, "exe:notepad.exe"), None);
+        assert_eq!(
+            find_preselected_window_index(&empty, "exe:notepad.exe"),
+            None
+        );
 
         let wins = vec![
             mk_win("Sem título - Bloco de Notas", "notepad.exe", true),

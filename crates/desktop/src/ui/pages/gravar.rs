@@ -766,7 +766,9 @@ impl Render for GravarPage {
                     !parado,
                     pal,
                 )
-                .on_mouse_down(gpui_kit::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_mouse_down(gpui_kit::MouseButton::Left, |_, _, cx| {
+                    cx.stop_propagation();
+                })
                 .on_click(cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();
                     this.menu_open_for = if menu_open {
@@ -889,18 +891,13 @@ impl Render for GravarPage {
                                 }))
                                 .child("Apagar"),
                         );
-                    menu_overlay = Some(
-                        div()
-                            .absolute()
-                            .top_full()
-                            .right_0()
-                            .mt(px(4.0))
-                            .child(deferred_dropdown_with_shadow(
-                                true,
-                                pal.menu_shadow(),
-                                menu.into_any_element(),
-                            )),
-                    );
+                    menu_overlay = Some(div().absolute().top_full().right_0().mt(px(4.0)).child(
+                        deferred_dropdown_with_shadow(
+                            true,
+                            pal.menu_shadow(),
+                            menu.into_any_element(),
+                        ),
+                    ));
                 }
 
                 let mut row = div()
@@ -974,28 +971,30 @@ impl Render for GravarPage {
                                     false,
                                     pal,
                                 )
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    cx.stop_propagation();
-                                    this.menu_open_for = None;
-                                    let ent = entity.clone();
-                                    let res = this.editor.update(cx, |ed, cx| {
-                                        ed.open_script(&nome_edit, window, cx, move |cx| {
-                                            ent.update(cx, |p, cx| {
-                                                p.refresh_scripts(cx);
+                                .on_click(cx.listener(
+                                    move |this, _, window, cx| {
+                                        cx.stop_propagation();
+                                        this.menu_open_for = None;
+                                        let ent = entity.clone();
+                                        let res = this.editor.update(cx, |ed, cx| {
+                                            ed.open_script(&nome_edit, window, cx, move |cx| {
+                                                ent.update(cx, |p, cx| {
+                                                    p.refresh_scripts(cx);
+                                                    cx.notify();
+                                                });
+                                            })
+                                        });
+                                        if let Err(e) = res {
+                                            let model = cx.global::<GlobalAppModel>().0.clone();
+                                            model.update(cx, |m, cx| {
+                                                m.add_log(&format!(
+                                                    "⚠ Não consegui abrir “{nome_edit}”: {e}"
+                                                ));
                                                 cx.notify();
                                             });
-                                        })
-                                    });
-                                    if let Err(e) = res {
-                                        let model = cx.global::<GlobalAppModel>().0.clone();
-                                        model.update(cx, |m, cx| {
-                                            m.add_log(&format!(
-                                                "⚠ Não consegui abrir “{nome_edit}”: {e}"
-                                            ));
-                                            cx.notify();
-                                        });
-                                    }
-                                })),
+                                        }
+                                    },
+                                )),
                             )
                             .child(more_wrap),
                     );

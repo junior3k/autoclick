@@ -146,11 +146,7 @@ pub fn create_backup(path: &Path) -> Option<PathBuf> {
 
 fn script_exists(routine_path: &Path, name: &str) -> bool {
     let p = script_path(routine_path, name);
-    p.is_file()
-        || (name == "principal"
-            && routine_path
-                .with_file_name("gravacao.json")
-                .is_file())
+    p.is_file() || (name == "principal" && routine_path.with_file_name("gravacao.json").is_file())
 }
 
 pub fn create_script(routine_path: &Path, name: &str) -> Result<(String, PathBuf), String> {
@@ -377,7 +373,11 @@ mod tests {
         let rot = d.join("rotina.json");
         let good = d.join("farm.json");
         let bad = d.join("vazio.json");
-        fs::write(&good, r#"{"eventos":[{"t":0.2,"tipo":"clique","x":1,"y":2}]}"#).unwrap();
+        fs::write(
+            &good,
+            r#"{"eventos":[{"t":0.2,"tipo":"clique","x":1,"y":2}]}"#,
+        )
+        .unwrap();
         fs::write(&bad, r#"{"eventos":[]}"#).unwrap();
 
         let (imported, rejected) = import_scripts(&rot, &[good, bad]);

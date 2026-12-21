@@ -26,10 +26,9 @@ use windows::Win32::System::WinRT::Graphics::Capture::IGraphicsCaptureItemIntero
 use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize};
 use windows::core::Interface;
 use windows_sys::Win32::Graphics::Gdi::{
-    BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CAPTUREBLT, CreateCompatibleDC,
-    CreateDIBSection, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetMonitorInfoW,
-    HBITMAP, HDC, MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromPoint, ReleaseDC, SRCCOPY,
-    SelectObject,
+    BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CAPTUREBLT, CreateCompatibleDC, CreateDIBSection,
+    DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetMonitorInfoW, HBITMAP, HDC,
+    MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromPoint, ReleaseDC, SRCCOPY, SelectObject,
 };
 
 struct GdiSurface {
@@ -131,10 +130,7 @@ pub fn capture_gdi(region: Region) -> Option<BgrImage> {
     }
     let (wi, hi) = (w as i32, h as i32);
     let mut guard = GDI_CACHE.lock().ok()?;
-    if guard
-        .as_ref()
-        .is_none_or(|s| s.w != wi || s.h != hi)
-    {
+    if guard.as_ref().is_none_or(|s| s.w != wi || s.h != hi) {
         *guard = GdiSurface::create(wi, hi);
     }
     let surf = guard.as_ref()?;

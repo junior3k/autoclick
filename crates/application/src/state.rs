@@ -3,6 +3,7 @@
 use crate::ports::{AppEvent, EventSink, HotkeyConflict, PlatformPorts};
 use autoclick_domain::config::{get_free_text, get_text};
 use autoclick_domain::games::{GENERAL_SLUG, GameProfile};
+use autoclick_domain::osd::OsdSettings;
 use autoclick_domain::sound::SoundSettings;
 use autoclick_domain::vision_types::{CaptureMode, CpuProfile};
 use autoclick_storage::buttons_store::PerGameUndoStack;
@@ -129,6 +130,8 @@ struct CachedConfig {
     capture_mode: CaptureMode,
 }
 
+type SoundCache = HashMap<(String, String, String), Arc<[u8]>>;
+
 pub struct AppContext {
     pub base_dir: PathBuf,
     pub exe_path: PathBuf,
@@ -148,8 +151,10 @@ pub struct AppContext {
     pub live_preview_wanted: AtomicBool,
     pub hotkey_conflicts: Mutex<Vec<HotkeyConflict>>,
     pub mouse_coord_enabled: AtomicBool,
+    pub osd_coords_enabled: AtomicBool,
+    pub osd_visual_enabled: AtomicBool,
     config_cache: RwLock<Option<CachedConfig>>,
-    sound_cache: Mutex<HashMap<(String, String, String), Arc<[u8]>>>,
+    sound_cache: Mutex<SoundCache>,
 }
 
 impl AppContext {
@@ -166,6 +171,7 @@ impl AppContext {
         let cfg = load_config(&config_json_path(&base_dir));
         let cpu = CpuProfile::parse(get_text(&cfg, "perfil_cpu", "normal"));
         let mouse_on = get_text(&cfg, "coordenadas", "rodape") != "oculto";
+        let osd_cfg = OsdSettings::from_config(&cfg);
         Self {
             base_dir,
             exe_path,
@@ -185,9 +191,20 @@ impl AppContext {
             live_preview_wanted: AtomicBool::new(false),
             hotkey_conflicts: Mutex::new(Vec::new()),
             mouse_coord_enabled: AtomicBool::new(mouse_on),
+            osd_coords_enabled: AtomicBool::new(osd_cfg.needs_mouse_coords()),
+            osd_visual_enabled: AtomicBool::new(osd_cfg.wants_detection_overlay()),
             config_cache: RwLock::new(None),
             sound_cache: Mutex::new(HashMap::new()),
         }
+    }
+
+    pub fn sync_osd_flags(&self) {
+        let cfg = self.load_config();
+        let osd = OsdSettings::from_config(&cfg);
+        self.osd_coords_enabled
+            .store(osd.needs_mouse_coords(), Ordering::Relaxed);
+        self.osd_visual_enabled
+            .store(osd.wants_detection_overlay(), Ordering::Relaxed);
     }
 
     pub fn invalidate_config_cache(&self) {
@@ -224,12 +241,9 @@ impl AppContext {
             return (Arc::clone(&c.cfg), c.active_slug.clone(), c.capture_mode);
         }
         let path = self.config_path();
-        let meta = std::fs::metadata(&path).ok().map(|m| {
-            (
-                m.modified().unwrap_or(SystemTime::UNIX_EPOCH),
-                m.len(),
-            )
-        });
+        let meta = std::fs::metadata(&path)
+            .ok()
+            .map(|m| (m.modified().unwrap_or(SystemTime::UNIX_EPOCH), m.len()));
         if let Ok(mut g) = self.config_cache.write()
             && let Some(ref mut c) = *g
             && c.meta == meta
@@ -303,9 +317,7 @@ impl AppContext {
 
     #[must_use]
     pub fn get_selection(&self) -> ScriptSelection {
-        self.selection
-            .lock()
-            .map_or_default(|g| g.clone())
+        self.selection.lock().map_or_default(|g| g.clone())
     }
 
     #[must_use]
@@ -390,14 +402,12 @@ impl AppContext {
             self.ports.sound.play_wav(cached);
             return;
         }
-        let custom = if event != "tique"
-            && settings.kind == "arquivo"
-            && !settings.custom_file.is_empty()
-        {
-            std::fs::read(&settings.custom_file).ok()
-        } else {
-            None
-        };
+        let custom =
+            if event != "tique" && settings.kind == "arquivo" && !settings.custom_file.is_empty() {
+                std::fs::read(&settings.custom_file).ok()
+            } else {
+                None
+            };
         if let Some(wav) = settings.wav_bytes(event, force, custom.as_deref()) {
             let arc: Arc<[u8]> = Arc::from(wav.into_boxed_slice());
             if let Ok(mut g) = self.sound_cache.lock() {
@@ -436,9 +446,7 @@ impl AppContext {
         if !self.run.running.load(Ordering::SeqCst) {
             return false;
         }
-        let mode = self
-            .active_mode()
-            .unwrap_or_else(|| "reproduzir".into());
+        let mode = self.active_mode().unwrap_or_else(|| "reproduzir".into());
         if mode == "gravar" {
             return false;
         }
@@ -471,7 +479,11 @@ mod tests {
 
     struct NoopCapture;
     impl ScreenCapturePort for NoopCapture {
-        fn capture(&self, _: Option<Region>, _: CaptureMode) -> Result<(BgrImage, (i64, i64)), String> {
+        fn capture(
+            &self,
+            _: Option<Region>,
+            _: CaptureMode,
+        ) -> Result<(BgrImage, (i64, i64)), String> {
             Err("noop".into())
         }
         fn virtual_screen_rect(&self) -> Region {
@@ -480,38 +492,74 @@ mod tests {
     }
     struct NoopInput;
     impl InputPort for NoopInput {
-        fn cursor_pos(&self) -> (i64, i64) { (0, 0) }
-        fn mouse_button_down(&self, _: bool) -> bool { false }
-        fn key_down(&self, _: i64) -> bool { false }
-        fn pressed_keys(&self) -> Vec<i64> { Vec::new() }
-        fn key_name(&self, _: i64) -> String { String::new() }
+        fn cursor_pos(&self) -> (i64, i64) {
+            (0, 0)
+        }
+        fn mouse_button_down(&self, _: bool) -> bool {
+            false
+        }
+        fn key_down(&self, _: i64) -> bool {
+            false
+        }
+        fn pressed_keys(&self) -> Vec<i64> {
+            Vec::new()
+        }
+        fn key_name(&self, _: i64) -> String {
+            String::new()
+        }
         fn move_smooth(&self, _: i64, _: i64, _: f64, _: i64) {}
         fn mouse(&self, _: bool, _: bool) {}
         fn key(&self, _: i64, _: bool) {}
         fn wheel(&self, _: i64) {}
-        fn start_mouse_hook(&self) -> bool { false }
+        fn start_mouse_hook(&self) -> bool {
+            false
+        }
         fn stop_mouse_hook(&self) {}
-        fn take_exact_click(&self, _: bool, _: bool) -> Option<(i64, i64)> { None }
-        fn drain_wheel(&self) -> Vec<(i64, i64, i64)> { Vec::new() }
+        fn take_exact_click(&self, _: bool, _: bool) -> Option<(i64, i64)> {
+            None
+        }
+        fn drain_wheel(&self) -> Vec<(i64, i64, i64)> {
+            Vec::new()
+        }
     }
     struct NoopWindow;
     impl WindowPort for NoopWindow {
-        fn list_windows(&self) -> Vec<WindowInfo> { Vec::new() }
-        fn active_window_title(&self) -> Option<String> { None }
-        fn window_title_at(&self, _: i64, _: i64) -> Option<String> { None }
-        fn is_window_active(&self, _: &str) -> bool { false }
-        fn find_window(&self, _: &str) -> bool { false }
-        fn focus_window(&self, _: &str) -> bool { false }
-        fn window_rect(&self, _: Option<&str>) -> Option<Region> { None }
+        fn list_windows(&self) -> Vec<WindowInfo> {
+            Vec::new()
+        }
+        fn active_window_title(&self) -> Option<String> {
+            None
+        }
+        fn window_title_at(&self, _: i64, _: i64) -> Option<String> {
+            None
+        }
+        fn is_window_active(&self, _: &str) -> bool {
+            false
+        }
+        fn find_window(&self, _: &str) -> bool {
+            false
+        }
+        fn focus_window(&self, _: &str) -> bool {
+            false
+        }
+        fn window_rect(&self, _: Option<&str>) -> Option<Region> {
+            None
+        }
     }
     struct NoopOcr;
     impl OcrPort for NoopOcr {
-        fn read_lines(&self, _: &BgrImage) -> Result<Vec<Vec<OcrWord>>, String> { Ok(Vec::new()) }
+        fn read_lines(&self, _: &BgrImage) -> Result<Vec<Vec<OcrWord>>, String> {
+            Ok(Vec::new())
+        }
     }
     struct NoopHttp;
     impl HttpPort for NoopHttp {
-        fn get(&self, _: &str) -> Result<HttpResponse, String> { Err("noop".into()) }
-        fn post_json(&self, _: &str, _: &str) -> Result<HttpResponse, String> { Err("noop".into()) }
+        fn get(&self, _: &str) -> Result<HttpResponse, String> {
+            Err("noop".into())
+        }
+        fn post_json(&self, _: &str, _: &str) -> Result<HttpResponse, String> {
+            Err("noop".into())
+        }
     }
     struct NoopSound;
     impl SoundPort for NoopSound {
@@ -519,7 +567,9 @@ mod tests {
     }
     struct NoopHotkeys;
     impl crate::ports::HotkeyPort for NoopHotkeys {
-        fn register_hotkeys(&self, _: Vec<(String, Combo)>) -> Vec<HotkeyConflict> { Vec::new() }
+        fn register_hotkeys(&self, _: Vec<(String, Combo)>) -> Vec<HotkeyConflict> {
+            Vec::new()
+        }
         fn unregister_all(&self) {}
     }
     struct NoopNotifier;
@@ -604,5 +654,66 @@ mod tests {
             assert!(!ctx.run.paused.load(Ordering::SeqCst));
             ctx.run.finish();
         }
+    }
+
+    #[test]
+    fn osd_flags_sync_with_save_config_batch() {
+        let dir = std::env::temp_dir().join(format!(
+            "autoclick-osd-flags-test-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let _ = std::fs::create_dir_all(&dir);
+        let ports = PlatformPorts {
+            capture: Arc::new(NoopCapture),
+            input: Arc::new(NoopInput),
+            window: Arc::new(NoopWindow),
+            ocr: Arc::new(NoopOcr),
+            http: Arc::new(NoopHttp),
+            sound: Arc::new(NoopSound),
+            hotkeys: Arc::new(NoopHotkeys),
+            notifier: Arc::new(NoopNotifier),
+            sysinfo: Arc::new(NoopSysInfo),
+        };
+        let ctx = AppContext::new(
+            dir.clone(),
+            dir.join("autoclick.exe"),
+            "0.43.9".into(),
+            String::new(),
+            String::new(),
+            ports,
+            Arc::new(NoopSink),
+        );
+
+        assert!(!ctx.osd_coords_enabled.load(Ordering::Relaxed));
+        assert!(!ctx.osd_visual_enabled.load(Ordering::Relaxed));
+
+        crate::settings_service::save_config_batch(
+            &ctx,
+            vec![("osd_coordenadas".into(), serde_json::json!(true))],
+        )
+        .unwrap();
+        assert!(ctx.osd_coords_enabled.load(Ordering::Relaxed));
+        assert!(!ctx.osd_visual_enabled.load(Ordering::Relaxed));
+
+        crate::settings_service::save_config_batch(
+            &ctx,
+            vec![("osd_modo".into(), serde_json::json!("completo"))],
+        )
+        .unwrap();
+        assert!(ctx.osd_coords_enabled.load(Ordering::Relaxed));
+        assert!(ctx.osd_visual_enabled.load(Ordering::Relaxed));
+
+        crate::settings_service::save_config_batch(
+            &ctx,
+            vec![("osd_ativo".into(), serde_json::json!(false))],
+        )
+        .unwrap();
+        assert!(!ctx.osd_coords_enabled.load(Ordering::Relaxed));
+        assert!(!ctx.osd_visual_enabled.load(Ordering::Relaxed));
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

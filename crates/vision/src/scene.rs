@@ -127,10 +127,7 @@ pub fn to_gray(img: &BgrImage) -> Plane {
         .0
         .iter()
         .map(|px| {
-            ((u32::from(px[0]) * 1868
-                + u32::from(px[1]) * 9617
-                + u32::from(px[2]) * 4899
-                + 8192)
+            ((u32::from(px[0]) * 1868 + u32::from(px[1]) * 9617 + u32::from(px[2]) * 4899 + 8192)
                 >> 14) as f32
         })
         .collect();

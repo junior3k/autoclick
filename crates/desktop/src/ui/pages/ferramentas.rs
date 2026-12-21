@@ -3,11 +3,11 @@
 //! window hide/restore around reference capture, and background thread execution.
 
 use crate::state::{GlobalAppModel, bgra_vec_to_render_image};
+use crate::theme::AppPalette;
 use crate::ui::pages::crop_box::{
     CropDrag, CropEditorState, CropHit, apply_move, apply_new, apply_nudge, apply_resize,
     clamp_rect, hit_test, render_crop_overlay,
 };
-use crate::theme::AppPalette;
 use crate::ui::widgets::{
     BtnSize, BtnVariant, btn, card_box, deferred_dropdown_with_shadow, modal_overlay_ex,
     styled_input,
@@ -393,33 +393,28 @@ impl FerramentasPanel {
 
         let mut subs = Vec::new();
         for inp in [&crop_x_in, &crop_y_in, &crop_w_in, &crop_h_in] {
-            subs.push(cx.subscribe_in(
-                inp,
-                window,
-                |this, _, ev: &InputEvent, _, cx| match ev {
+            subs.push(
+                cx.subscribe_in(inp, window, |this, _, ev: &InputEvent, _, cx| match ev {
                     InputEvent::Change => this.apply_crop_inputs(cx),
-                    InputEvent::PressEnter { .. } => {
+                    InputEvent::PressEnter { .. }
                         if this.modal_kind == Some(FerrModalKind::Recortar)
                             && !this.photo_saved
-                            && this.crop.rect.is_some_and(|(_, _, w, h)| w >= 2 && h >= 2)
-                        {
-                            this.save_crop_selection(false, cx);
-                        }
+                            && this.crop.rect.is_some_and(|(_, _, w, h)| w >= 2 && h >= 2) =>
+                    {
+                        this.save_crop_selection(false, cx);
                     }
                     _ => {}
-                },
-            ));
+                }),
+            );
         }
-        subs.push(cx.subscribe_in(
-            &cal_nome_in,
-            window,
-            |this, _, ev: &InputEvent, _, cx| {
+        subs.push(
+            cx.subscribe_in(&cal_nome_in, window, |this, _, ev: &InputEvent, _, cx| {
                 if matches!(ev, InputEvent::Change) {
                     this.reset_calibration();
                     cx.notify();
                 }
-            },
-        ));
+            }),
+        );
 
         Self {
             info,
@@ -718,10 +713,7 @@ impl FerramentasPanel {
                 }
                 Ok(r) => {
                     let casou = if r.occurrences == 1 {
-                        format!(
-                            "casou 1× na tela (certeza {})",
-                            fmt_comma(r.confidence)
-                        )
+                        format!("casou 1× na tela (certeza {})", fmt_comma(r.confidence))
                     } else {
                         format!("casou {}× na tela", r.occurrences)
                     };
@@ -830,9 +822,9 @@ impl FerramentasPanel {
         cx.spawn(async move |_, cx| {
             let res = cx
                 .background_executor()
-                .spawn(async move {
-                    save_drag_target_from_reference(&ctx, &name, pt, anc.as_deref())
-                })
+                .spawn(
+                    async move { save_drag_target_from_reference(&ctx, &name, pt, anc.as_deref()) },
+                )
                 .await;
             let () = cx.update(|cx| {
                 entity.update(cx, |this, cx| {
@@ -841,8 +833,7 @@ impl FerramentasPanel {
                         Ok(r) => {
                             this.photo_locked = true;
                             this.photo_saved = true;
-                            this.photo_info =
-                                format!("Destino gravado {}: {}", r.como, r.destino);
+                            this.photo_info = format!("Destino gravado {}: {}", r.como, r.destino);
                             this.photo_good = "pronto: veja em Botões.".into();
                             this.load_buttons(cx);
                         }
@@ -1077,18 +1068,9 @@ impl FerramentasPanel {
                         .min_h_0()
                         .overflow_y_scrollbar(),
                 );
-            wrap = wrap.child(
-                div()
-                    .absolute()
-                    .top_full()
-                    .left_0()
-                    .mt(px(4.0))
-                    .child(deferred_dropdown_with_shadow(
-                        false,
-                        pal.menu_shadow(),
-                        pop.into_any_element(),
-                    )),
-            );
+            wrap = wrap.child(div().absolute().top_full().left_0().mt(px(4.0)).child(
+                deferred_dropdown_with_shadow(false, pal.menu_shadow(), pop.into_any_element()),
+            ));
         }
         wrap
     }
@@ -1264,26 +1246,22 @@ impl Render for FerramentasPanel {
                 .child(div().text_size(px(10.0)).text_color(pal.mudo).child("▾")),
         );
         if self.open_drop == Some(FerrDropKind::Ancora) {
-            let mut inner_list = div()
-                .w_full()
-                .flex()
-                .flex_col()
-                .child(
-                    div()
-                        .id("ferr-anc-none")
-                        .px(px(10.0))
-                        .py(px(7.0))
-                        .text_size(px(13.0))
-                        .text_color(pal.texto)
-                        .cursor(CursorStyle::PointingHand)
-                        .hover(move |s| s.bg(pal.botao))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.ancora.clear();
-                            this.open_drop = None;
-                            cx.notify();
-                        }))
-                        .child("nenhuma (usar a janela do jogo)"),
-                );
+            let mut inner_list = div().w_full().flex().flex_col().child(
+                div()
+                    .id("ferr-anc-none")
+                    .px(px(10.0))
+                    .py(px(7.0))
+                    .text_size(px(13.0))
+                    .text_color(pal.texto)
+                    .cursor(CursorStyle::PointingHand)
+                    .hover(move |s| s.bg(pal.botao))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.ancora.clear();
+                        this.open_drop = None;
+                        cx.notify();
+                    }))
+                    .child("nenhuma (usar a janela do jogo)"),
+            );
             for (idx, a) in self.info.ancoras.iter().enumerate() {
                 let ac = a.clone();
                 inner_list = inner_list.child(
@@ -1320,18 +1298,9 @@ impl Render for FerramentasPanel {
                         .min_h_0()
                         .overflow_y_scrollbar(),
                 );
-            anc_select = anc_select.child(
-                div()
-                    .absolute()
-                    .top_full()
-                    .left_0()
-                    .mt(px(4.0))
-                    .child(deferred_dropdown_with_shadow(
-                        false,
-                        pal.menu_shadow(),
-                        pop.into_any_element(),
-                    )),
-            );
+            anc_select = anc_select.child(div().absolute().top_full().left_0().mt(px(4.0)).child(
+                deferred_dropdown_with_shadow(false, pal.menu_shadow(), pop.into_any_element()),
+            ));
         }
 
         let card_dest = card_box(pal)
@@ -1576,28 +1545,20 @@ impl Render for FerramentasPanel {
                 );
             }
             if let Some(ref arq) = diag.arquivo {
-                res_col = res_col.child(
-                    div()
-                        .text_size(px(12.0))
-                        .text_color(pal.mudo)
-                        .child(format!(
-                            "Relatório salvo em {arq} (mande esse arquivo se precisar de ajuda)."
-                        )),
-                );
+                res_col = res_col.child(div().text_size(px(12.0)).text_color(pal.mudo).child(
+                    format!("Relatório salvo em {arq} (mande esse arquivo se precisar de ajuda)."),
+                ));
             }
             card_diag = card_diag.child(res_col);
         }
 
-        let mut inner = div()
-            .flex()
-            .flex_col()
-            .child(
-                div()
-                    .my(px(12.0))
-                    .text_size(px(12.0))
-                    .text_color(pal.mudo)
-                    .child(cabeca_txt),
-            );
+        let mut inner = div().flex().flex_col().child(
+            div()
+                .my(px(12.0))
+                .text_size(px(12.0))
+                .text_color(pal.mudo)
+                .child(cabeca_txt),
+        );
         if !parado {
             inner = inner.child(
                 div()
@@ -1739,77 +1700,78 @@ impl Render for FerramentasPanel {
                             .border_1()
                             .border_color(pal.borda)
                             .child(img(im.clone()).w(px(box_w)).h(px(box_h)))
-                            .child(
-                                div().absolute().inset_0().child(canvas(
-                                    move |bounds, _, _| {
-                                        bcell.set(Some(bounds));
-                                    },
-                                    |_, (), _, _| {},
-                                )),
-                            )
+                            .child(div().absolute().inset_0().child(canvas(
+                                move |bounds, _, _| {
+                                    bcell.set(Some(bounds));
+                                },
+                                |_, (), _, _| {},
+                            )))
                             .on_mouse_down(
                                 MouseButton::Left,
-                                cx.listener(move |this, ev: &gpui_kit::MouseDownEvent, window, cx| {
-                                    if this.photo_locked {
-                                        return;
-                                    }
-                                    let Some(b) = bcell_down.get() else {
-                                        return;
-                                    };
-                                    let sx = f32::from(ev.position.x - b.origin.x);
-                                    let sy = f32::from(ev.position.y - b.origin.y);
-                                    let ix = (sx / scale).clamp(0.0, rw);
-                                    let iy = (sy / scale).clamp(0.0, rh);
-                                    if is_crop {
-                                        this.modal_focus.focus(window, cx);
-                                        this.crop.pointer_img = Some((ix, iy));
-                                        let hit = this
-                                            .crop
-                                            .rect
-                                            .filter(|&(_, _, w, h)| w > 0 || h > 0)
-                                            .map(|(rx, ry, rw0, rh0)| {
-                                                hit_test(
-                                                    (sx, sy),
-                                                    (
-                                                        rx as f32 * scale,
-                                                        ry as f32 * scale,
-                                                        rw0 as f32 * scale,
-                                                        rh0 as f32 * scale,
-                                                    ),
-                                                )
-                                            })
-                                            .unwrap_or(CropHit::Outside);
-                                        if ev.click_count >= 2 && hit == CropHit::Inside {
-                                            if this
-                                                .crop
-                                                .rect
-                                                .is_some_and(|(_, _, w, h)| w >= 2 && h >= 2)
-                                            {
-                                                this.save_crop_selection(false, cx);
-                                            }
+                                cx.listener(
+                                    move |this, ev: &gpui_kit::MouseDownEvent, window, cx| {
+                                        if this.photo_locked {
                                             return;
                                         }
-                                        this.crop.drag = Some(match hit {
-                                            CropHit::Handle(h) => CropDrag::Resize {
-                                                handle: h,
-                                                orig: this.crop.rect.unwrap_or((0, 0, 2, 2)),
-                                            },
-                                            CropHit::Inside => CropDrag::Move {
-                                                grab: (ix, iy),
-                                                orig: this.crop.rect.unwrap_or((0, 0, 2, 2)),
-                                            },
-                                            CropHit::Outside => CropDrag::New { start: (ix, iy) },
-                                        });
-                                        this.crop.hover = Some(hit);
-                                    } else {
-                                        let px_x = ix.round() as i64;
-                                        let px_y = iy.round() as i64;
-                                        this.dest_point = Some((px_x, px_y));
-                                        this.photo_info =
-                                            format!("Destino: x {px_x}, y {px_y} (na foto)");
-                                    }
-                                    cx.notify();
-                                }),
+                                        let Some(b) = bcell_down.get() else {
+                                            return;
+                                        };
+                                        let sx = f32::from(ev.position.x - b.origin.x);
+                                        let sy = f32::from(ev.position.y - b.origin.y);
+                                        let ix = (sx / scale).clamp(0.0, rw);
+                                        let iy = (sy / scale).clamp(0.0, rh);
+                                        if is_crop {
+                                            this.modal_focus.focus(window, cx);
+                                            this.crop.pointer_img = Some((ix, iy));
+                                            let hit = this
+                                                .crop
+                                                .rect
+                                                .filter(|&(_, _, w, h)| w > 0 || h > 0)
+                                                .map_or(CropHit::Outside, |(rx, ry, rw0, rh0)| {
+                                                    hit_test(
+                                                        (sx, sy),
+                                                        (
+                                                            rx as f32 * scale,
+                                                            ry as f32 * scale,
+                                                            rw0 as f32 * scale,
+                                                            rh0 as f32 * scale,
+                                                        ),
+                                                    )
+                                                });
+                                            if ev.click_count >= 2 && hit == CropHit::Inside {
+                                                if this
+                                                    .crop
+                                                    .rect
+                                                    .is_some_and(|(_, _, w, h)| w >= 2 && h >= 2)
+                                                {
+                                                    this.save_crop_selection(false, cx);
+                                                }
+                                                return;
+                                            }
+                                            this.crop.drag = Some(match hit {
+                                                CropHit::Handle(h) => CropDrag::Resize {
+                                                    handle: h,
+                                                    orig: this.crop.rect.unwrap_or((0, 0, 2, 2)),
+                                                },
+                                                CropHit::Inside => CropDrag::Move {
+                                                    grab: (ix, iy),
+                                                    orig: this.crop.rect.unwrap_or((0, 0, 2, 2)),
+                                                },
+                                                CropHit::Outside => {
+                                                    CropDrag::New { start: (ix, iy) }
+                                                }
+                                            });
+                                            this.crop.hover = Some(hit);
+                                        } else {
+                                            let px_x = ix.round() as i64;
+                                            let px_y = iy.round() as i64;
+                                            this.dest_point = Some((px_x, px_y));
+                                            this.photo_info =
+                                                format!("Destino: x {px_x}, y {px_y} (na foto)");
+                                        }
+                                        cx.notify();
+                                    },
+                                ),
                             )
                             .on_mouse_move(cx.listener(
                                 move |this, ev: &gpui_kit::MouseMoveEvent, window, cx| {
@@ -1884,13 +1846,12 @@ impl Render for FerramentasPanel {
                             );
 
                         if is_crop
-                            && let Some(overlay) = render_crop_overlay(&self.crop, box_w, box_h, scale)
+                            && let Some(overlay) =
+                                render_crop_overlay(&self.crop, box_w, box_h, scale)
                         {
                             frame = frame.child(overlay);
                         }
-                        if !is_crop
-                            && let Some((px_x, px_y)) = self.dest_point
-                        {
+                        if !is_crop && let Some((px_x, px_y)) = self.dest_point {
                             frame = frame.child(render_red_crosshair(
                                 px_x as f32 * scale,
                                 px_y as f32 * scale,
@@ -1905,12 +1866,7 @@ impl Render for FerramentasPanel {
                                 .flex()
                                 .items_center()
                                 .gap(px(5.0))
-                                .child(
-                                    div()
-                                        .text_size(px(12.0))
-                                        .text_color(pal.mudo)
-                                        .child(label),
-                                )
+                                .child(div().text_size(px(12.0)).text_color(pal.mudo).child(label))
                                 .child(div().w(px(64.0)).child(styled_input(inp, pal)))
                         };
                         body = body.child(
@@ -1994,13 +1950,15 @@ impl Render for FerramentasPanel {
                                 ok_disabled,
                                 pal,
                             )
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if is_crop {
-                                    this.save_crop_selection(false, cx);
-                                } else {
-                                    this.save_dest_point(cx);
-                                }
-                            })),
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    if is_crop {
+                                        this.save_crop_selection(false, cx);
+                                    } else {
+                                        this.save_dest_point(cx);
+                                    }
+                                },
+                            )),
                         );
                     }
 
@@ -2040,63 +1998,66 @@ impl Render for FerramentasPanel {
                         }
                     }),
                 )
-                .on_key_down(cx.listener(|this, ev: &gpui_kit::KeyDownEvent, window, cx| {
-                    let key = ev.keystroke.key.as_str();
-                    if key == "escape" {
+                .on_key_down(
+                    cx.listener(|this, ev: &gpui_kit::KeyDownEvent, window, cx| {
+                        let key = ev.keystroke.key.as_str();
+                        if key == "escape" {
+                            if this.modal_kind == Some(FerrModalKind::Recortar)
+                                && !this.photo_saved
+                                && !this.photo_working
+                                && this.crop.rect.is_some()
+                            {
+                                this.crop.reset();
+                                this.crop_anim_task = None;
+                                this.photo_info =
+                                    "Seleção cancelada. Arraste um retângulo sobre o botão.".into();
+                                this.sync_crop_inputs(window, cx);
+                                cx.notify();
+                                return;
+                            }
+                            if !this.photo_working {
+                                this.modal_kind = None;
+                                this.last_modal_kind = None;
+                                this.crop.cancel_drag();
+                                cx.notify();
+                            }
+                            return;
+                        }
                         if this.modal_kind == Some(FerrModalKind::Recortar)
                             && !this.photo_saved
                             && !this.photo_working
-                            && this.crop.rect.is_some()
+                            && !this.photo_locked
+                            && !this.crop_input_focused(window, cx)
                         {
-                            this.crop.reset();
-                            this.crop_anim_task = None;
-                            this.photo_info = "Seleção cancelada. Arraste um retângulo sobre o botão.".into();
-                            this.sync_crop_inputs(window, cx);
-                            cx.notify();
-                            return;
-                        }
-                        if !this.photo_working {
-                            this.modal_kind = None;
-                            this.last_modal_kind = None;
-                            this.crop.cancel_drag();
-                            cx.notify();
-                        }
-                        return;
-                    }
-                    if this.modal_kind == Some(FerrModalKind::Recortar)
-                        && !this.photo_saved
-                        && !this.photo_working
-                        && !this.photo_locked
-                        && !this.crop_input_focused(window, cx)
-                    {
-                        let step = if ev.keystroke.modifiers.shift { 10 } else { 1 };
-                        let (dx, dy) = match key {
-                            "left" => (-step, 0),
-                            "right" => (step, 0),
-                            "up" => (0, -step),
-                            "down" => (0, step),
-                            "enter" => {
-                                if this.crop.rect.is_some_and(|(_, _, w, h)| w >= 2 && h >= 2) {
-                                    this.save_crop_selection(false, cx);
+                            let step = if ev.keystroke.modifiers.shift { 10 } else { 1 };
+                            let (dx, dy) = match key {
+                                "left" => (-step, 0),
+                                "right" => (step, 0),
+                                "up" => (0, -step),
+                                "down" => (0, step),
+                                "enter" => {
+                                    if this.crop.rect.is_some_and(|(_, _, w, h)| w >= 2 && h >= 2) {
+                                        this.save_crop_selection(false, cx);
+                                    }
+                                    return;
                                 }
-                                return;
+                                _ => return,
+                            };
+                            if let Some(orig) = this.crop.rect {
+                                let iw = this.photo_size.0.max(1) as i64;
+                                let ih = this.photo_size.1.max(1) as i64;
+                                let next = apply_nudge(orig, dx, dy, iw, ih);
+                                this.crop.rect = Some(next);
+                                this.photo_info = format!(
+                                    "Seleção: {}×{} px em ({}, {})",
+                                    next.2, next.3, next.0, next.1
+                                );
+                                this.sync_crop_inputs(window, cx);
+                                cx.notify();
                             }
-                            _ => return,
-                        };
-                        if let Some(orig) = this.crop.rect {
-                            let iw = this.photo_size.0.max(1) as i64;
-                            let ih = this.photo_size.1.max(1) as i64;
-                            let next = apply_nudge(orig, dx, dy, iw, ih);
-                            this.crop.rect = Some(next);
-                            this.photo_info = format!(
-                                "Seleção: {}×{} px em ({}, {})",
-                                next.2, next.3, next.0, next.1
-                            );
-                            this.sync_crop_inputs(window, cx);
-                            cx.notify();
                         }
-                    }
-                }));
+                    }),
+                );
 
             root = root.child(modal_overlay_ex(
                 "ferr-modal",

@@ -94,6 +94,9 @@ pub struct LivePlaybackWorld {
     pub matches: i64,
     pub paused_sec: f64,
     pub confidence: f64,
+    pub script_label: String,
+    pub last_action: Option<String>,
+    last_status_at: Instant,
     watcher_shared: Option<Arc<WatcherShared>>,
     watcher_thread: Option<std::thread::JoinHandle<()>>,
 }
@@ -145,9 +148,35 @@ impl LivePlaybackWorld {
             drags: BTreeMap::new(),
             matches: 1,
             paused_sec: 0.0,
+            script_label: String::new(),
+            last_action: None,
+            last_status_at: Instant::now(),
             watcher_shared: None,
             watcher_thread: None,
         }
+    }
+
+    fn emit_status_throttled(&mut self, force: bool) {
+        if !force && self.last_status_at.elapsed() < Duration::from_millis(250) {
+            return;
+        }
+        self.last_status_at = Instant::now();
+        let acoes = self.clicks.values().sum::<i64>()
+            + self.drags.values().sum::<i64>()
+            + self.watcher_clicks();
+        let etapa = (!self.script_label.is_empty()).then(|| self.script_label.clone());
+        self.ctx.events.emit(AppEvent::Status {
+            modo: "reproduzir".into(),
+            rodando: true,
+            pausado: self.ctx.run.paused.load(Ordering::SeqCst),
+            segundos: self.t_epoch.elapsed().as_secs_f64(),
+            partida: self.matches,
+            acoes,
+            ultimo: self.last_action.clone(),
+            etapa,
+            escala: None,
+            avisos: 0,
+        });
     }
 
     fn detect_buttons(
@@ -247,6 +276,19 @@ impl PlaybackWorld for LivePlaybackWorld {
     }
 
     fn mouse(&mut self, right: bool, down: bool) {
+        if down && self.ctx.osd_visual_enabled.load(Ordering::Relaxed) {
+            let click_point = self.ctx.ports.input.cursor_pos();
+            self.ctx.events.emit(AppEvent::DetectionVisual {
+                label: if right {
+                    "Clique direito".into()
+                } else {
+                    "Clique".into()
+                },
+                score: 0.0,
+                rect: None,
+                click_point,
+            });
+        }
         self.ctx.ports.input.mouse(right, down);
     }
 
@@ -326,10 +368,17 @@ impl PlaybackWorld for LivePlaybackWorld {
             &mut self.clicks
         };
         *map.entry(button.to_string()).or_insert(0) += 1;
+        self.last_action = Some(if is_drag {
+            format!("Arrasto: {button}")
+        } else {
+            button.to_string()
+        });
+        self.emit_status_throttled(false);
     }
 
     fn new_match(&mut self) {
         self.matches += 1;
+        self.emit_status_throttled(true);
     }
 
     fn watcher_names(&mut self) -> Vec<String> {
@@ -377,6 +426,14 @@ impl PlaybackWorld for LivePlaybackWorld {
                         if let Some(hit) = hits.into_iter().next() {
                             s_bg.busy.store(true, Ordering::SeqCst);
                             let (cx, cy) = hit.center();
+                            if ctx_bg.osd_visual_enabled.load(Ordering::Relaxed) {
+                                ctx_bg.events.emit(AppEvent::DetectionVisual {
+                                    label: hit.label.clone(),
+                                    score: hit.score,
+                                    rect: Some((origin.0 + hit.x, origin.1 + hit.y, hit.w, hit.h)),
+                                    click_point: (origin.0 + cx, origin.1 + cy),
+                                });
+                            }
                             ctx_bg
                                 .ports
                                 .input
@@ -458,6 +515,7 @@ pub fn start_playback(ctx: &Arc<AppContext>, args: PlaybackStartArgs) -> Result<
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .unwrap_or("principal");
+    let script_name_owned = script_name.to_string();
     let rec_path = script_path(&ctx.routine_path(&slug), script_name);
     let (data, _) = load_recording(&rec_path)?;
 
@@ -499,6 +557,7 @@ pub fn start_playback(ctx: &Arc<AppContext>, args: PlaybackStartArgs) -> Result<
         .spawn(move || {
             let t0 = Instant::now();
             let mut world = LivePlaybackWorld::new(ctx_bg.clone(), &slug);
+            world.script_label = script_name_owned;
             let outcome = play_recording(&data, &op, &mut world);
             let motivo = match outcome {
                 Ok(r) => r.as_str().to_string(),
@@ -708,18 +767,7 @@ pub fn run_editor_step_sync(
     }
     let ate = ate.min(events.len() - 1);
     run_editor_batch_sync(
-        ctx,
-        dados,
-        events,
-        de,
-        ate,
-        countdown,
-        on_hide,
-        on_show,
-        false,
-        de,
-        ate,
-        None,
+        ctx, dados, events, de, ate, countdown, on_hide, on_show, false, de, ate, None,
     )
 }
 
@@ -771,17 +819,6 @@ pub fn run_editor_undo_step_sync(
     }
     let ate = inv_list.len() - 1;
     run_editor_batch_sync(
-        ctx,
-        dados,
-        &inv_list,
-        0,
-        ate,
-        countdown,
-        on_hide,
-        on_show,
-        true,
-        index,
-        index,
-        aviso,
+        ctx, dados, &inv_list, 0, ate, countdown, on_hide, on_show, true, index, index, aviso,
     )
 }

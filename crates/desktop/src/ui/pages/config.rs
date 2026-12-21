@@ -17,6 +17,7 @@ use autoclick_application::update_service::{
     download_and_verify_update, is_update_configured, record_network_log, set_github_repo,
     try_acquire_update_lock, write_update_log,
 };
+use autoclick_platform_win::osd::OsdToastKind;
 use autoclick_platform_win::{install, keys};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -39,6 +40,7 @@ pub enum CfgTab {
     Gravacao,
     Atalhos,
     Sons,
+    Osd,
     Jogos,
     Manutencao,
 }
@@ -50,6 +52,7 @@ impl CfgTab {
             Self::Gravacao => "gravacao",
             Self::Atalhos => "atalhos",
             Self::Sons => "sons",
+            Self::Osd => "osd",
             Self::Jogos => "jogos",
             Self::Manutencao => "manutencao",
         }
@@ -60,6 +63,7 @@ impl CfgTab {
             "gravacao" => Self::Gravacao,
             "atalhos" => Self::Atalhos,
             "sons" => Self::Sons,
+            "osd" => Self::Osd,
             "jogos" => Self::Jogos,
             "manutencao" => Self::Manutencao,
             _ => Self::Geral,
@@ -67,11 +71,12 @@ impl CfgTab {
     }
 }
 
-const ABAS: [(CfgTab, &str); 6] = [
+const ABAS: [(CfgTab, &str); 7] = [
     (CfgTab::Geral, "Geral"),
     (CfgTab::Gravacao, "Gravação"),
     (CfgTab::Atalhos, "Atalhos"),
     (CfgTab::Sons, "Avisos e sons"),
+    (CfgTab::Osd, "OSD"),
     (CfgTab::Jogos, "Jogos"),
     (CfgTab::Manutencao, "Manutenção"),
 ];
@@ -147,9 +152,7 @@ pub fn format_gpui_keystroke(ks: &Keystroke) -> Option<String> {
         s if s.starts_with("num") && s.len() == 4 && s.as_bytes()[3].is_ascii_digit() => {
             format!("Num{}", &s[3..])
         }
-        s if s.starts_with('f')
-            && s[1..].parse::<u8>().is_ok_and(|n| (1..=24).contains(&n)) =>
-        {
+        s if s.starts_with('f') && s[1..].parse::<u8>().is_ok_and(|n| (1..=24).contains(&n)) => {
             s.to_ascii_uppercase()
         }
         s if s.len() == 1 && s.as_bytes()[0].is_ascii_alphanumeric() => s.to_ascii_uppercase(),
@@ -232,19 +235,14 @@ fn render_cfg_row(
     let has_err = error.is_some_and(|s| !s.is_empty());
 
     if layout == ConfigLayout::Lista {
-        let mut ajuda = div()
-            .flex_1()
-            .min_w_0()
-            .flex()
-            .flex_col()
-            .child(
-                div()
-                    .mb(px(2.0))
-                    .text_size(px(13.0))
-                    .font_weight(gpui_kit::FontWeight::BOLD)
-                    .text_color(pal.texto)
-                    .child(label),
-            );
+        let mut ajuda = div().flex_1().min_w_0().flex().flex_col().child(
+            div()
+                .mb(px(2.0))
+                .text_size(px(13.0))
+                .font_weight(gpui_kit::FontWeight::BOLD)
+                .text_color(pal.texto)
+                .child(label),
+        );
         if !help.is_empty() {
             ajuda = ajuda.child(
                 div()
@@ -268,7 +266,11 @@ fn render_cfg_row(
         if let Some(err) = error
             && !err.is_empty()
         {
-            ajuda = ajuda.child(div().mt(px(6.0)).child(error_field_banner(err.to_string(), pal)));
+            ajuda = ajuda.child(
+                div()
+                    .mt(px(6.0))
+                    .child(error_field_banner(err.to_string(), pal)),
+            );
         }
         return div()
             .w_full()
@@ -312,12 +314,7 @@ fn render_cfg_row(
         )
         .child(div().flex_1().min_w_0().child(control));
 
-    let mut row2 = div()
-        .w_full()
-        .min_w_0()
-        .pl(px(206.0))
-        .flex()
-        .flex_col();
+    let mut row2 = div().w_full().min_w_0().pl(px(206.0)).flex().flex_col();
     if !help.is_empty() {
         row2 = row2.child(
             div()
@@ -341,7 +338,11 @@ fn render_cfg_row(
         );
     }
     if has_err && let Some(err) = error {
-        row2 = row2.child(div().mt(px(6.0)).child(error_field_banner(err.to_string(), pal)));
+        row2 = row2.child(
+            div()
+                .mt(px(6.0))
+                .child(error_field_banner(err.to_string(), pal)),
+        );
     }
 
     div()
@@ -409,6 +410,7 @@ pub struct ConfigPage {
     opostas_in: Entity<InputState>,
     som_vol_in: Entity<InputState>,
     som_arq_in: Entity<InputState>,
+    osd_opac_in: Entity<InputState>,
 
     window_picker: Entity<WindowPickerModal>,
     ferramentas: Entity<FerramentasPanel>,
@@ -471,8 +473,8 @@ impl ConfigPage {
         let pausa_loop_in = cx.new(|cx| InputState::new(window, cx));
         let opostas_in = cx.new(|cx| InputState::new(window, cx).placeholder("W↔S, A↔D"));
         let som_vol_in = cx.new(|cx| InputState::new(window, cx));
-        let som_arq_in =
-            cx.new(|cx| InputState::new(window, cx).placeholder(r"C:\Sons\aviso.wav"));
+        let som_arq_in = cx.new(|cx| InputState::new(window, cx).placeholder(r"C:\Sons\aviso.wav"));
+        let osd_opac_in = cx.new(|cx| InputState::new(window, cx));
 
         let mut subs = Vec::new();
         let bind_str = |subs: &mut Vec<Subscription>,
@@ -481,8 +483,10 @@ impl ConfigPage {
                         ent: &Entity<InputState>,
                         key: &'static str,
                         trim: bool| {
-            subs.push(
-                cx.subscribe_in(ent, window, move |this, inp, ev: &InputEvent, window, cx| {
+            subs.push(cx.subscribe_in(
+                ent,
+                window,
+                move |this, inp, ev: &InputEvent, window, cx| {
                     if matches!(ev, InputEvent::Blur | InputEvent::PressEnter { .. }) {
                         let raw = inp.read(cx).value().to_string();
                         let val = if trim { raw.trim().to_string() } else { raw };
@@ -491,16 +495,18 @@ impl ConfigPage {
                             inp.update(cx, |i, cx| i.set_value(val, window, cx));
                         }
                     }
-                }),
-            );
+                },
+            ));
         };
         let bind_f64 = |subs: &mut Vec<Subscription>,
                         cx: &mut Context<Self>,
                         window: &mut Window,
                         ent: &Entity<InputState>,
                         key: &'static str| {
-            subs.push(
-                cx.subscribe_in(ent, window, move |this, inp, ev: &InputEvent, window, cx| {
+            subs.push(cx.subscribe_in(
+                ent,
+                window,
+                move |this, inp, ev: &InputEvent, window, cx| {
                     if matches!(ev, InputEvent::Blur | InputEvent::PressEnter { .. }) {
                         let raw = inp.read(cx).value().trim().replace(',', ".");
                         match raw.parse::<f64>() {
@@ -513,16 +519,18 @@ impl ConfigPage {
                             }
                         }
                     }
-                }),
-            );
+                },
+            ));
         };
         let bind_i64 = |subs: &mut Vec<Subscription>,
                         cx: &mut Context<Self>,
                         window: &mut Window,
                         ent: &Entity<InputState>,
                         key: &'static str| {
-            subs.push(
-                cx.subscribe_in(ent, window, move |this, inp, ev: &InputEvent, window, cx| {
+            subs.push(cx.subscribe_in(
+                ent,
+                window,
+                move |this, inp, ev: &InputEvent, window, cx| {
                     if matches!(ev, InputEvent::Blur | InputEvent::PressEnter { .. }) {
                         let raw = inp.read(cx).value().trim().replace(',', ".");
                         match raw.parse::<f64>() {
@@ -536,8 +544,8 @@ impl ConfigPage {
                             }
                         }
                     }
-                }),
-            );
+                },
+            ));
         };
 
         bind_str(&mut subs, cx, window, &janela_in, "janela", true);
@@ -547,6 +555,7 @@ impl ConfigPage {
         bind_str(&mut subs, cx, window, &opostas_in, "teclas_opostas", true);
         bind_f64(&mut subs, cx, window, &som_vol_in, "som_volume");
         bind_str(&mut subs, cx, window, &som_arq_in, "som_arquivo", true);
+        bind_i64(&mut subs, cx, window, &osd_opac_in, "osd_opacidade");
 
         let window_picker = cx.new(WindowPickerModal::new);
         let ferramentas = cx.new(|cx| FerramentasPanel::new(window, cx));
@@ -577,6 +586,7 @@ impl ConfigPage {
             opostas_in,
             som_vol_in,
             som_arq_in,
+            osd_opac_in,
             window_picker,
             ferramentas,
             _subs: subs,
@@ -608,6 +618,10 @@ impl ConfigPage {
                 format!("{}", m.cfg_f64("som_volume", 37.0).round() as i64),
             ),
             "som_arquivo" => (&self.som_arq_in, m.cfg_str("som_arquivo", "")),
+            "osd_opacidade" => (
+                &self.osd_opac_in,
+                format!("{}", m.cfg_i64("osd_opacidade", 88)),
+            ),
             _ => return,
         };
         ent.update(cx, |i, cx| i.set_value(val, window, cx));
@@ -615,7 +629,7 @@ impl ConfigPage {
 
     fn sync_inputs(&mut self, window: &mut Window, cx: &mut gpui_kit::App) {
         let model = cx.global::<GlobalAppModel>().0.clone();
-        let (janela, atraso, vel, pausa_loop, opostas, som_vol, som_arq) = {
+        let (janela, atraso, vel, pausa_loop, opostas, som_vol, som_arq, osd_opac) = {
             let m = model.read(cx);
             let op_raw = m.cfg_str("teclas_opostas", DEFAULT_TECLAS_OPOSTAS);
             let op = if op_raw.is_empty() {
@@ -631,6 +645,7 @@ impl ConfigPage {
                 op,
                 format!("{}", m.cfg_f64("som_volume", 37.0).round() as i64),
                 m.cfg_str("som_arquivo", ""),
+                format!("{}", m.cfg_i64("osd_opacidade", 88)),
             )
         };
         let mut set = |ent: &Entity<InputState>, v: String, cx: &mut gpui_kit::App| {
@@ -645,6 +660,7 @@ impl ConfigPage {
         set(&self.opostas_in, opostas, cx);
         set(&self.som_vol_in, som_vol, cx);
         set(&self.som_arq_in, som_arq, cx);
+        set(&self.osd_opac_in, osd_opac, cx);
     }
 
     fn finish_hotkey_capture_and_reregister(&mut self, cx: &mut Context<Self>) {
@@ -917,10 +933,10 @@ impl ConfigPage {
                 .background_executor()
                 .spawn(async move {
                     let _guard = lock_guard;
-                    let cfg_dir = ctx_inst
-                        .config_path()
-                        .parent()
-                        .map_or_else(|| ctx_inst.base_dir.join("config"), std::path::Path::to_path_buf);
+                    let cfg_dir = ctx_inst.config_path().parent().map_or_else(
+                        || ctx_inst.base_dir.join("config"),
+                        std::path::Path::to_path_buf,
+                    );
                     let r = install::instalar_com_confirmacao(
                         &ctx_inst.exe_path,
                         &bytes,
@@ -1252,11 +1268,8 @@ impl Render for ConfigPage {
             .track_focus(&self.hotkey_focus)
             .on_modifiers_changed(cx.listener(|this, ev: &ModifiersChangedEvent, _, cx| {
                 if this.capturing_hotkey.is_some() {
-                    this.live_modifiers = (
-                        ev.modifiers.control,
-                        ev.modifiers.alt,
-                        ev.modifiers.shift,
-                    );
+                    this.live_modifiers =
+                        (ev.modifiers.control, ev.modifiers.alt, ev.modifiers.shift);
                     cx.notify();
                 }
             }))
@@ -1324,16 +1337,17 @@ impl Render for ConfigPage {
             page_col = page_col.child(tab_bar);
         }
 
-        let mut body_col = div()
-            .w_full()
-            .min_w_0()
-            .flex()
-            .flex_col()
-            .gap(px(if layout == ConfigLayout::Abas {
-                14.0
-            } else {
-                16.0
-            }));
+        let mut body_col =
+            div()
+                .w_full()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .gap(px(if layout == ConfigLayout::Abas {
+                    14.0
+                } else {
+                    16.0
+                }));
 
         if show_sec(CfgTab::Geral) {
             let janela_dica = if janela_val.trim().to_ascii_lowercase().starts_with("exe:") {
@@ -1659,7 +1673,11 @@ impl Render for ConfigPage {
                             .flex()
                             .items_center()
                             .gap(px(8.0))
-                            .child(div().w(px(90.0)).child(styled_input(&self.velocidade_in, pal)))
+                            .child(
+                                div()
+                                    .w(px(90.0))
+                                    .child(styled_input(&self.velocidade_in, pal)),
+                            )
                             .child(div().text_size(px(12.0)).text_color(pal.mudo).child("×"))
                             .into_any_element(),
                         pal,
@@ -1675,7 +1693,11 @@ impl Render for ConfigPage {
                             .flex()
                             .items_center()
                             .gap(px(8.0))
-                            .child(div().w(px(90.0)).child(styled_input(&self.pausa_loop_in, pal)))
+                            .child(
+                                div()
+                                    .w(px(90.0))
+                                    .child(styled_input(&self.pausa_loop_in, pal)),
+                            )
                             .child(div().text_size(px(12.0)).text_color(pal.mudo).child("s"))
                             .into_any_element(),
                         pal,
@@ -1695,7 +1717,9 @@ impl Render for ConfigPage {
             };
             let opostas_ctl = div()
                 .w(px(260.0))
-                .when(layout == ConfigLayout::Abas, |d| d.w_full().max_w(px(360.0)))
+                .when(layout == ConfigLayout::Abas, |d| {
+                    d.w_full().max_w(px(360.0))
+                })
                 .child(styled_input(&self.opostas_in, pal))
                 .into_any_element();
             body_col = push_group(
@@ -1995,6 +2019,386 @@ impl Render for ConfigPage {
             );
         }
 
+        if show_sec(CfgTab::Osd) {
+            let osd_cfg = autoclick_domain::osd::OsdSettings::from_config(&model.read(cx).config);
+
+            let ent_oa = cx.entity().clone();
+            let sw_oa = toggle_switch(
+                "cfg-sw-osd-ativo",
+                osd_cfg.ativo,
+                false,
+                pal,
+                move |n, _, cx| {
+                    ent_oa.update(cx, |this, cx| {
+                        let _ = this.save_key("osd_ativo", json!(n), None, cx);
+                    });
+                },
+            );
+
+            let modo_val: &'static str = osd_cfg.modo.as_str();
+            let ent_om = cx.entity().clone();
+            let seg_modo = segmented_buttons(
+                "cfg-seg-osd-modo",
+                &[
+                    ("hud_avisos", "HUD + Avisos"),
+                    ("hud", "Só HUD"),
+                    ("avisos", "Só avisos"),
+                    ("hud_deteccao", "HUD + Detecção"),
+                    ("completo", "Tudo"),
+                ],
+                &modo_val,
+                false,
+                pal,
+                move |v: &str, _, cx| {
+                    let s = v.to_string();
+                    ent_om.update(cx, |this, cx| {
+                        let _ = this.save_key("osd_modo", json!(s), None, cx);
+                    });
+                },
+            );
+
+            let vis_val: &'static str = osd_cfg.visibilidade.as_str();
+            let ent_ov = cx.entity().clone();
+            let seg_vis = segmented_buttons(
+                "cfg-seg-osd-vis",
+                &[
+                    ("sempre", "Sempre"),
+                    ("executando", "Ao executar"),
+                    ("segundo_plano", "App oculto"),
+                ],
+                &vis_val,
+                false,
+                pal,
+                move |v: &str, _, cx| {
+                    let s = v.to_string();
+                    ent_ov.update(cx, |this, cx| {
+                        let _ = this.save_key("osd_visibilidade", json!(s), None, cx);
+                    });
+                },
+            );
+
+            let mk_sw = |id: &'static str, key: &'static str, val: bool, cx: &mut Context<Self>| {
+                let ent = cx.entity().clone();
+                toggle_switch(id, val, false, pal, move |n, _, cx| {
+                    ent.update(cx, |this, cx| {
+                        let _ = this.save_key(key, json!(n), None, cx);
+                    });
+                })
+            };
+            let sw_est = mk_sw("cfg-sw-osd-est", "osd_estado", osd_cfg.mostrar_estado, cx);
+            let sw_met = mk_sw(
+                "cfg-sw-osd-met",
+                "osd_metricas",
+                osd_cfg.mostrar_metricas,
+                cx,
+            );
+            let sw_ata = mk_sw("cfg-sw-osd-ata", "osd_atalhos", osd_cfg.mostrar_atalhos, cx);
+            let sw_jog = mk_sw("cfg-sw-osd-jog", "osd_jogo", osd_cfg.mostrar_jogo, cx);
+            let sw_crd = mk_sw(
+                "cfg-sw-osd-crd",
+                "osd_coordenadas",
+                osd_cfg.mostrar_coordenadas,
+                cx,
+            );
+            let sw_dst = mk_sw("cfg-sw-osd-dst", "osd_destravado", osd_cfg.destravado, cx);
+
+            let den_val: &'static str = osd_cfg.densidade.as_str();
+            let ent_od = cx.entity().clone();
+            let seg_den = segmented_buttons(
+                "cfg-seg-osd-den",
+                &[
+                    ("pilula", "Pílula (1 linha)"),
+                    ("cartao", "Cartão (2 linhas)"),
+                ],
+                &den_val,
+                false,
+                pal,
+                move |v: &str, _, cx| {
+                    let s = v.to_string();
+                    ent_od.update(cx, |this, cx| {
+                        let _ = this.save_key("osd_densidade", json!(s), None, cx);
+                    });
+                },
+            );
+
+            let tem_val: &'static str = osd_cfg.tema.as_str();
+            let ent_ot = cx.entity().clone();
+            let seg_tem = segmented_buttons(
+                "cfg-seg-osd-tem",
+                &[
+                    ("app", "Seguir app"),
+                    ("escuro", "Escuro"),
+                    ("claro", "Claro"),
+                ],
+                &tem_val,
+                false,
+                pal,
+                move |v: &str, _, cx| {
+                    let s = v.to_string();
+                    ent_ot.update(cx, |this, cx| {
+                        let _ = this.save_key("osd_tema", json!(s), None, cx);
+                    });
+                },
+            );
+
+            let opac_preset =
+                |id: &'static str, pct: i64, label: &'static str, cx: &mut Context<Self>| {
+                    let active = i64::from(osd_cfg.opacidade) == pct;
+                    btn(
+                        id,
+                        label,
+                        if active {
+                            BtnVariant::Primary
+                        } else {
+                            BtnVariant::Default
+                        },
+                        BtnSize::Normal,
+                        false,
+                        pal,
+                    )
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        if this.save_key("osd_opacidade", json!(pct), Some(window), cx) {
+                            this.osd_opac_in
+                                .update(cx, |i, cx| i.set_value(pct.to_string(), window, cx));
+                        }
+                    }))
+                };
+
+            let test_toast_btn = btn(
+                "osd-test-toast",
+                "Testar aviso",
+                BtnVariant::Default,
+                BtnSize::Normal,
+                false,
+                pal,
+            )
+            .on_click(cx.listener(|_, _, _, cx| {
+                let model = cx.global::<GlobalAppModel>().0.clone();
+                model.read(cx).osd.test_toast(
+                    "Aviso de teste do OSD".into(),
+                    "Esta mensagem some em 2,6 segundos.".into(),
+                    OsdToastKind::Ok,
+                );
+            }));
+
+            let test_det_btn = btn(
+                "osd-test-det",
+                "Testar detecção",
+                BtnVariant::Default,
+                BtnSize::Normal,
+                false,
+                pal,
+            )
+            .on_click(cx.listener(|_, _, _, cx| {
+                let model = cx.global::<GlobalAppModel>().0.clone();
+                let m = model.read(cx);
+                let (vx, vy, vw, vh) = m.ctx.ports.capture.virtual_screen_rect();
+                let cx_pt = vx + vw / 2;
+                let cy_pt = vy + vh / 2;
+                m.osd.test_detection(
+                    "Botão de teste".into(),
+                    0.96,
+                    Some((cx_pt - 90, cy_pt - 28, 180, 56)),
+                    (cx_pt, cy_pt),
+                );
+            }));
+
+            let reset_pos_btn = btn(
+                "osd-reset-pos",
+                "Resetar posição",
+                BtnVariant::Default,
+                BtnSize::Normal,
+                false,
+                pal,
+            )
+            .on_click(cx.listener(|_, _, _, cx| {
+                let model = cx.global::<GlobalAppModel>().0.clone();
+                model.update(cx, |m, cx| {
+                    m.osd.reset_position();
+                    let _ = m.save_config_patch(
+                        vec![("osd_x".into(), json!(16)), ("osd_y".into(), json!(16))],
+                        cx,
+                    );
+                    cx.notify();
+                });
+            }));
+
+            body_col = push_group(
+                body_col,
+                layout,
+                "Exibição na tela (OSD)",
+                Some("Sobreposição discreta acima do jogo; invisível para a captura do bot. Em jogos em tela cheia exclusiva, use modo janela sem borda."),
+                vec![
+                    render_cfg_row(
+                        layout,
+                        "Ativar OSD",
+                        "Mostra o indicador flutuante acima de outras janelas sem roubar foco.",
+                        None,
+                        self.field_errors.get("osd_ativo").map(String::as_str),
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .items_center()
+                            .gap(px(8.0))
+                            .child(test_toast_btn)
+                            .child(test_det_btn)
+                            .child(sw_oa)
+                            .into_any_element(),
+                        pal,
+                    )
+                    .into_any_element(),
+                    render_cfg_row(
+                        layout,
+                        "Formato",
+                        "Escolha entre HUD fixo, avisos temporários, overlay de detecções/cliques ou tudo junto.",
+                        None,
+                        self.field_errors.get("osd_modo").map(String::as_str),
+                        seg_modo.into_any_element(),
+                        pal,
+                    )
+                    .into_any_element(),
+                    render_cfg_row(
+                        layout,
+                        "Quando mostrar",
+                        "Controle se o OSD aparece sempre, apenas durante execuções ou somente com o app oculto.",
+                        None,
+                        self.field_errors.get("osd_visibilidade").map(String::as_str),
+                        seg_vis.into_any_element(),
+                        pal,
+                    )
+                    .into_any_element(),
+                ],
+                pal,
+            );
+
+            body_col = push_group(
+                body_col,
+                layout,
+                "Informações no OSD",
+                Some("Escolha quais blocos aparecem no HUD fixo."),
+                vec![
+                    render_cfg_row(
+                        layout,
+                        "Estado atual e cor",
+                        "Mostra Parado, Automático, Reproduzindo, Gravando, Pausado ou Contagem com ponto colorido.",
+                        None,
+                        self.field_errors.get("osd_estado").map(String::as_str),
+                        sw_est.into_any_element(),
+                        pal,
+                    )
+                    .into_any_element(),
+                    render_cfg_row(
+                        layout,
+                        "Métricas ao vivo",
+                        "Tempo decorrido, número de ações/cliques, partida/etapa e último alvo.",
+                        None,
+                        self.field_errors.get("osd_metricas").map(String::as_str),
+                        sw_met.into_any_element(),
+                        pal,
+                    )
+                    .into_any_element(),
+                    render_cfg_row(
+                        layout,
+                        "Lembrete de atalhos",
+                        "Exibe os atalhos úteis para o estado atual (ex.: F8 Pausar · F9 Parar).",
+                        None,
+                        self.field_errors.get("osd_atalhos").map(String::as_str),
+                        sw_ata.into_any_element(),
+                        pal,
+                    )
+                    .into_any_element(),
+                    render_cfg_row(
+                        layout,
+                        "Nome do jogo ativo",
+                        "Mostra qual perfil de jogo está carregado.",
+                        None,
+                        self.field_errors.get("osd_jogo").map(String::as_str),
+                        sw_jog.into_any_element(),
+                        pal,
+                    )
+                    .into_any_element(),
+                    render_cfg_row(
+                        layout,
+                        "Coordenadas do cursor (X, Y)",
+                        "Atualiza a posição do mouse ao vivo no OSD (pode deixar desligado para economizar ainda mais CPU).",
+                        None,
+                        self.field_errors.get("osd_coordenadas").map(String::as_str),
+                        sw_crd.into_any_element(),
+                        pal,
+                    )
+                    .into_any_element(),
+                ],
+                pal,
+            );
+
+            body_col = push_group(
+                body_col,
+                layout,
+                "Aparência e posição",
+                Some("Os cliques atravessam o OSD por padrão. Para arrastá-lo livremente, segure Alt sobre ele ou ative “Destravar posição”."),
+                vec![
+                    render_cfg_row(
+                        layout,
+                        "Densidade",
+                        "Pílula compacta em 1 linha ou cartão estruturado em 2 linhas.",
+                        None,
+                        self.field_errors.get("osd_densidade").map(String::as_str),
+                        seg_den.into_any_element(),
+                        pal,
+                    )
+                    .into_any_element(),
+                    render_cfg_row(
+                        layout,
+                        "Tema do OSD",
+                        "Pode seguir o tema do app ou ficar sempre escuro/claro.",
+                        None,
+                        self.field_errors.get("osd_tema").map(String::as_str),
+                        seg_tem.into_any_element(),
+                        pal,
+                    )
+                    .into_any_element(),
+                    render_cfg_row(
+                        layout,
+                        "Opacidade do fundo",
+                        "Valor entre 45% e 100%.",
+                        None,
+                        self.field_errors.get("osd_opacidade").map(String::as_str),
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .items_center()
+                            .gap(px(6.0))
+                            .child(div().w(px(76.0)).child(styled_input(&self.osd_opac_in, pal)))
+                            .child(div().text_size(px(12.0)).text_color(pal.mudo).child("%"))
+                            .child(opac_preset("osd-op-60", 60, "60%", cx))
+                            .child(opac_preset("osd-op-75", 75, "75%", cx))
+                            .child(opac_preset("osd-op-88", 88, "88%", cx))
+                            .child(opac_preset("osd-op-100", 100, "100%", cx))
+                            .into_any_element(),
+                        pal,
+                    )
+                    .into_any_element(),
+                    render_cfg_row(
+                        layout,
+                        "Destravar posição para arrastar",
+                        "Quando desligado, o OSD ignora cliques e só pode ser arrastado segurando Alt sobre ele.",
+                        None,
+                        self.field_errors.get("osd_destravado").map(String::as_str),
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.0))
+                            .child(reset_pos_btn)
+                            .child(sw_dst)
+                            .into_any_element(),
+                        pal,
+                    )
+                    .into_any_element(),
+                ],
+                pal,
+            );
+        }
+
         if show_sec(CfgTab::Jogos) {
             body_col = push_group(
                 body_col,
@@ -2017,22 +2421,17 @@ impl Render for ConfigPage {
                 });
             });
 
-            let mut linha_atu = div()
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .gap(px(10.0))
-                .child(
-                    btn(
-                        "cfg-upd-chk",
-                        "Procurar atualização",
-                        BtnVariant::Default,
-                        BtnSize::Normal,
-                        !configured || busy,
-                        pal,
-                    )
-                    .on_click(cx.listener(|this, _, _, cx| this.run_check_updates(cx))),
-                );
+            let mut linha_atu = div().flex().flex_wrap().items_center().gap(px(10.0)).child(
+                btn(
+                    "cfg-upd-chk",
+                    "Procurar atualização",
+                    BtnVariant::Default,
+                    BtnSize::Normal,
+                    !configured || busy,
+                    pal,
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.run_check_updates(cx))),
+            );
 
             if let Some(ref offer) = self.update_offer
                 && offer.has_update
@@ -2122,12 +2521,7 @@ impl Render for ConfigPage {
             if let Some(ref offer) = self.update_offer {
                 let notes = parse_notes_lines(&offer.notes);
                 if !notes.is_empty() {
-                    let mut ul = div()
-                        .w_full()
-                        .min_w_0()
-                        .pl(px(4.0))
-                        .flex()
-                        .flex_col();
+                    let mut ul = div().w_full().min_w_0().pl(px(4.0)).flex().flex_col();
                     for line in notes {
                         ul = ul.child(
                             div()
@@ -2213,7 +2607,10 @@ mod tests {
             key: "space".into(),
             key_char: Some(" ".into()),
         };
-        assert_eq!(format_gpui_keystroke(&space).as_deref(), Some("Ctrl+Espaço"));
+        assert_eq!(
+            format_gpui_keystroke(&space).as_deref(),
+            Some("Ctrl+Espaço")
+        );
 
         let up = Keystroke {
             modifiers: Modifiers::default(),

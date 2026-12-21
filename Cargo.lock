@@ -626,7 +626,7 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
 name = "autoclick-application"
-version = "0.43.9"
+version = "0.44.0"
 dependencies = [
  "autoclick-domain",
  "autoclick-storage",
@@ -639,12 +639,11 @@ dependencies = [
  "sha2 0.10.9",
  "specta",
  "thiserror 2.0.21",
- "tracing",
 ]
 
 [[package]]
 name = "autoclick-desktop"
-version = "0.43.9"
+version = "0.44.0"
 dependencies = [
  "async-channel",
  "autoclick-application",
@@ -670,7 +669,7 @@ dependencies = [
 
 [[package]]
 name = "autoclick-domain"
-version = "0.43.9"
+version = "0.44.0"
 dependencies = [
  "chrono",
  "ed25519-dalek",
@@ -686,7 +685,7 @@ dependencies = [
 
 [[package]]
 name = "autoclick-platform-win"
-version = "0.43.9"
+version = "0.44.0"
 dependencies = [
  "autoclick-application",
  "autoclick-domain",
@@ -694,15 +693,15 @@ dependencies = [
  "serde_json",
  "tracing",
  "windows 0.62.2",
+ "windows-numerics 0.3.1",
  "windows-sys 0.59.0",
 ]
 
 [[package]]
 name = "autoclick-release-tools"
-version = "0.43.9"
+version = "0.44.0"
 dependencies = [
  "autoclick-domain",
- "autoclick-storage",
  "chrono",
  "clap",
  "ed25519-dalek",
@@ -716,7 +715,7 @@ dependencies = [
 
 [[package]]
 name = "autoclick-storage"
-version = "0.43.9"
+version = "0.44.0"
 dependencies = [
  "autoclick-domain",
  "chrono",
@@ -724,12 +723,11 @@ dependencies = [
  "serde_json",
  "specta",
  "thiserror 2.0.21",
- "zip",
 ]
 
 [[package]]
 name = "autoclick-vision"
-version = "0.43.9"
+version = "0.44.0"
 dependencies = [
  "autoclick-domain",
  "image",

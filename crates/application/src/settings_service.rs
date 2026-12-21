@@ -28,6 +28,7 @@ pub fn save_config_batch(
     let mut cpu_changed: Option<CpuProfile> = None;
     let mut coord_changed: Option<bool> = None;
     let mut hotkey_changed = false;
+    let mut osd_changed = false;
     for (k, v) in &updates {
         if k == "perfil_cpu"
             && let Some(s) = v.as_str()
@@ -42,10 +43,23 @@ pub fn save_config_batch(
         if k.starts_with("atalho_") {
             hotkey_changed = true;
         }
+        if k.starts_with("osd_") {
+            osd_changed = true;
+        }
     }
 
     let changed = update_many(&ctx.config_path(), updates).map_err(|e| e.to_string())?;
     ctx.invalidate_config_cache();
+    if osd_changed {
+        ctx.sync_osd_flags();
+        if ctx
+            .osd_coords_enabled
+            .load(std::sync::atomic::Ordering::Relaxed)
+        {
+            let pos = ctx.ports.input.cursor_pos();
+            ctx.events.emit(AppEvent::Mouse { x: pos.0, y: pos.1 });
+        }
+    }
     if let Some(enabled) = coord_changed {
         ctx.mouse_coord_enabled
             .store(enabled, std::sync::atomic::Ordering::SeqCst);

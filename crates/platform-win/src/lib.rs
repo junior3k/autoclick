@@ -4,6 +4,7 @@
 
 pub mod install;
 pub mod keys;
+pub mod osd;
 pub mod trajectory;
 
 #[cfg(windows)]

@@ -15,6 +15,7 @@ diagnostico.txt
 /autoclick_gui.json
 config/autoclick_gui.json
 config/atualizacao.log
+config/ui_estado.json
 /jogos/
 /botoes/
 /botoes.json
@@ -32,3 +33,8 @@ config/atualizacao.log
 *.rmeta
 *.exe
 *.antigo
+
+# Resíduos Python
+.venv/
+__pycache__/
+*.pyc

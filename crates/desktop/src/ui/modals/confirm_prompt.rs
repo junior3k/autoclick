@@ -25,9 +25,8 @@ impl ConfirmPromptModal {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let model = cx.global::<GlobalAppModel>().0.clone();
         cx.observe(&model, |_, _, cx| cx.notify()).detach();
-        let prompt_input = cx.new(|cx| {
-            InputState::new(window, cx).validate(|s, _| s.chars().count() <= 40)
-        });
+        let prompt_input =
+            cx.new(|cx| InputState::new(window, cx).validate(|s, _| s.chars().count() <= 40));
         let sub = cx.subscribe_in(
             &prompt_input,
             window,
@@ -275,24 +274,26 @@ impl Render for ConfirmPromptModal {
                 .flex()
                 .flex_col()
                 .track_focus(&self.confirm_focus)
-                .on_key_down(cx.listener(|this, ev: &gpui_kit::KeyDownEvent, _window, cx| {
-                    match ev.keystroke.key.as_str() {
-                        "escape" => {
-                            cx.stop_propagation();
-                            Self::resolve_confirm(false, cx);
+                .on_key_down(
+                    cx.listener(|this, ev: &gpui_kit::KeyDownEvent, _window, cx| {
+                        match ev.keystroke.key.as_str() {
+                            "escape" => {
+                                cx.stop_propagation();
+                                Self::resolve_confirm(false, cx);
+                            }
+                            "enter" | "space" => {
+                                cx.stop_propagation();
+                                Self::resolve_confirm(this.confirm_focused_ok, cx);
+                            }
+                            "tab" | "left" | "right" => {
+                                cx.stop_propagation();
+                                this.confirm_focused_ok = !this.confirm_focused_ok;
+                                cx.notify();
+                            }
+                            _ => {}
                         }
-                        "enter" | "space" => {
-                            cx.stop_propagation();
-                            Self::resolve_confirm(this.confirm_focused_ok, cx);
-                        }
-                        "tab" | "left" | "right" => {
-                            cx.stop_propagation();
-                            this.confirm_focused_ok = !this.confirm_focused_ok;
-                            cx.notify();
-                        }
-                        _ => {}
-                    }
-                }))
+                    }),
+                )
                 .child(
                     div()
                         .mb(if has_body { px(8.0) } else { px(16.0) })
@@ -321,43 +322,42 @@ impl Render for ConfirmPromptModal {
                         ),
                 );
             }
-            let dialog = dialog
-                .child(
-                    div()
-                        .flex()
-                        .justify_end()
-                        .gap(px(10.0))
-                        .child(focus_ring_wrapper(
-                            has_focus && !self.confirm_focused_ok,
+            let dialog = dialog.child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap(px(10.0))
+                    .child(focus_ring_wrapper(
+                        has_focus && !self.confirm_focused_ok,
+                        pal,
+                        btn(
+                            "confirm-cancel",
+                            "Cancelar",
+                            BtnVariant::Default,
+                            BtnSize::Normal,
+                            false,
                             pal,
-                            btn(
-                                "confirm-cancel",
-                                "Cancelar",
-                                BtnVariant::Default,
-                                BtnSize::Normal,
-                                false,
-                                pal,
-                            )
-                            .on_click(|_, _, cx| Self::resolve_confirm(false, cx)),
-                        ))
-                        .child(focus_ring_wrapper(
-                            has_focus && self.confirm_focused_ok,
+                        )
+                        .on_click(|_, _, cx| Self::resolve_confirm(false, cx)),
+                    ))
+                    .child(focus_ring_wrapper(
+                        has_focus && self.confirm_focused_ok,
+                        pal,
+                        btn(
+                            "confirm-ok",
+                            confirm_label,
+                            if danger {
+                                BtnVariant::Danger
+                            } else {
+                                BtnVariant::Primary
+                            },
+                            BtnSize::Normal,
+                            false,
                             pal,
-                            btn(
-                                "confirm-ok",
-                                confirm_label,
-                                if danger {
-                                    BtnVariant::Danger
-                                } else {
-                                    BtnVariant::Primary
-                                },
-                                BtnSize::Normal,
-                                false,
-                                pal,
-                            )
-                            .on_click(|_, _, cx| Self::resolve_confirm(true, cx)),
-                        )),
-                );
+                        )
+                        .on_click(|_, _, cx| Self::resolve_confirm(true, cx)),
+                    )),
+            );
             return modal_overlay_priority(
                 "confirm-modal",
                 window,

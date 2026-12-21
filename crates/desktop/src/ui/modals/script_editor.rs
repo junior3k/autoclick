@@ -6,8 +6,8 @@
 use crate::state::GlobalAppModel;
 use crate::theme::{AppPalette, opaque_blend};
 use crate::ui::widgets::{
-    BtnSize, BtnVariant, btn, btn_with_icon, deferred_dropdown_with_shadow, left_accent_stripe, modal_overlay,
-    styled_input, tabular_nums, toggle_switch,
+    BtnSize, BtnVariant, btn, btn_with_icon, deferred_dropdown_with_shadow, left_accent_stripe,
+    modal_overlay, styled_input, tabular_nums, toggle_switch,
 };
 use autoclick_application::playback_service::{
     EditorStepResult, release_editor_held_keys, run_editor_step_sync, run_editor_undo_step_sync,
@@ -524,10 +524,10 @@ impl ScriptEditorModal {
         let view = load_editor_view(&ctx, name)?;
 
         self.script_name = Some(name.to_string());
-        self.script_path_str = view
-            .get("caminho")
-            .and_then(Value::as_str)
-            .map_or_else(|| game_script_path(&ctx, name).display().to_string(), str::to_string);
+        self.script_path_str = view.get("caminho").and_then(Value::as_str).map_or_else(
+            || game_script_path(&ctx, name).display().to_string(),
+            str::to_string,
+        );
         self.last_seen_step_signal = step_sig;
         self.sub_dialog = None;
         self.aviso.clear();
@@ -608,28 +608,22 @@ impl ScriptEditorModal {
             .map_or_default(|arr| {
                 arr.iter()
                     .map(|row| EditorLine {
-                        t: row
-                            .get("t")
-                            .and_then(Value::as_str)
-                            .map_or_else(
-                                || {
-                                    row.get("t")
-                                        .and_then(as_f64)
-                                        .map_or_else(|| "0.00".into(), |n| format!("{n:.2}"))
-                                },
-                                str::to_string,
-                            ),
-                        espera: row
-                            .get("espera")
-                            .and_then(Value::as_str)
-                            .map_or_else(
-                                || {
-                                    row.get("espera")
-                                        .and_then(as_f64)
-                                        .map_or_else(|| "0.00".into(), |n| format!("{n:.2}"))
-                                },
-                                str::to_string,
-                            ),
+                        t: row.get("t").and_then(Value::as_str).map_or_else(
+                            || {
+                                row.get("t")
+                                    .and_then(as_f64)
+                                    .map_or_else(|| "0.00".into(), |n| format!("{n:.2}"))
+                            },
+                            str::to_string,
+                        ),
+                        espera: row.get("espera").and_then(Value::as_str).map_or_else(
+                            || {
+                                row.get("espera")
+                                    .and_then(as_f64)
+                                    .map_or_else(|| "0.00".into(), |n| format!("{n:.2}"))
+                            },
+                            str::to_string,
+                        ),
                         longa: row.get("longa").and_then(Value::as_bool).unwrap_or(false),
                         tipo: row
                             .get("tipo")
@@ -650,10 +644,10 @@ impl ScriptEditorModal {
                     .collect()
             });
         self.duracao = view.get("duracao").and_then(as_f64).unwrap_or(0.0);
-        self.longas = view
-            .get("longas")
-            .and_then(Value::as_u64)
-            .map_or_else(|| self.lines.iter().filter(|l| l.longa).count(), |n| n as usize);
+        self.longas = view.get("longas").and_then(Value::as_u64).map_or_else(
+            || self.lines.iter().filter(|l| l.longa).count(),
+            |n| n as usize,
+        );
         self.problemas = view
             .get("problemas")
             .and_then(Value::as_array)
@@ -857,12 +851,10 @@ impl ScriptEditorModal {
             (m.ctx.clone(), m.main_hwnd.load(Ordering::SeqCst))
         };
         let events = self.events.clone();
-        let on_hide: Option<Box<dyn FnOnce() + Send>> = hide.then(|| {
-            Box::new(move || crate::hide_native_hwnd(hwnd)) as Box<dyn FnOnce() + Send>
-        });
-        let on_show: Option<Box<dyn FnOnce() + Send>> = hide.then(|| {
-            Box::new(move || crate::show_native_hwnd(hwnd)) as Box<dyn FnOnce() + Send>
-        });
+        let on_hide: Option<Box<dyn FnOnce() + Send>> = hide
+            .then(|| Box::new(move || crate::hide_native_hwnd(hwnd)) as Box<dyn FnOnce() + Send>);
+        let on_show: Option<Box<dyn FnOnce() + Send>> = hide
+            .then(|| Box::new(move || crate::show_native_hwnd(hwnd)) as Box<dyn FnOnce() + Send>);
 
         cx.spawn(async move |this_weak, cx| {
             let res = cx
@@ -923,12 +915,10 @@ impl ScriptEditorModal {
             (m.ctx.clone(), m.main_hwnd.load(Ordering::SeqCst))
         };
         let events = self.events.clone();
-        let on_hide: Option<Box<dyn FnOnce() + Send>> = hide.then(|| {
-            Box::new(move || crate::hide_native_hwnd(hwnd)) as Box<dyn FnOnce() + Send>
-        });
-        let on_show: Option<Box<dyn FnOnce() + Send>> = hide.then(|| {
-            Box::new(move || crate::show_native_hwnd(hwnd)) as Box<dyn FnOnce() + Send>
-        });
+        let on_hide: Option<Box<dyn FnOnce() + Send>> = hide
+            .then(|| Box::new(move || crate::hide_native_hwnd(hwnd)) as Box<dyn FnOnce() + Send>);
+        let on_show: Option<Box<dyn FnOnce() + Send>> = hide
+            .then(|| Box::new(move || crate::show_native_hwnd(hwnd)) as Box<dyn FnOnce() + Send>);
 
         cx.spawn(async move |this_weak, cx| {
             let res = cx
@@ -1096,9 +1086,8 @@ impl ScriptEditorModal {
         } else {
             MouseSide::Esquerdo
         };
-        let num_str = |k: &str, def: f64| -> String {
-            fmt_g(ev.get(k).and_then(as_f64).unwrap_or(def))
-        };
+        let num_str =
+            |k: &str, def: f64| -> String { fmt_g(ev.get(k).and_then(as_f64).unwrap_or(def)) };
         let int_str = |k: &str| -> String {
             ev.get(k)
                 .and_then(as_f64)
@@ -1132,24 +1121,39 @@ impl ScriptEditorModal {
 
         let mut subs = Vec::new();
         // Manual edit to tecla clears captured_vk
-        subs.push(cx.subscribe_in(&tecla_in, window, |this, _, ev: &InputEvent, _, _| {
-            if matches!(ev, InputEvent::Change)
-                && let Some(SubDialog::EditEvent {
-                    captured_vk,
-                    capturing_key,
-                    ..
-                }) = &mut this.sub_dialog
-                && !*capturing_key
-            {
-                *captured_vk = None;
-            }
-        }));
-        for inp in [&tecla_in, &x_in, &y_in, &x2_in, &y2_in, &duracao_in, &passos_in, &botao_in, &timeout_in, &t_in] {
-            subs.push(cx.subscribe_in(inp, window, |this, _, ev: &InputEvent, window, cx| {
-                if let InputEvent::PressEnter { .. } = ev {
-                    this.submit_sub_dialog(window, cx);
+        subs.push(
+            cx.subscribe_in(&tecla_in, window, |this, _, ev: &InputEvent, _, _| {
+                if matches!(ev, InputEvent::Change)
+                    && let Some(SubDialog::EditEvent {
+                        captured_vk,
+                        capturing_key,
+                        ..
+                    }) = &mut this.sub_dialog
+                    && !*capturing_key
+                {
+                    *captured_vk = None;
                 }
-            }));
+            }),
+        );
+        for inp in [
+            &tecla_in,
+            &x_in,
+            &y_in,
+            &x2_in,
+            &y2_in,
+            &duracao_in,
+            &passos_in,
+            &botao_in,
+            &timeout_in,
+            &t_in,
+        ] {
+            subs.push(
+                cx.subscribe_in(inp, window, |this, _, ev: &InputEvent, window, cx| {
+                    if let InputEvent::PressEnter { .. } = ev {
+                        this.submit_sub_dialog(window, cx);
+                    }
+                }),
+            );
         }
 
         // Focus first relevant field
@@ -1195,7 +1199,12 @@ impl ScriptEditorModal {
         cx.notify();
     }
 
-    fn open_insert_details(&mut self, kind: InsertKind, window: &mut Window, cx: &mut Context<Self>) {
+    fn open_insert_details(
+        &mut self,
+        kind: InsertKind,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let after = self.selected.iter().copied().max();
         let t0 = match after.and_then(|i| self.events.get(i)) {
             Some(e) => e.get("t").and_then(as_f64).unwrap_or(0.0) + 0.1,
@@ -1221,24 +1230,36 @@ impl ScriptEditorModal {
         let t_in = cx.new(|cx| InputState::new(window, cx).default_value(t_str));
 
         let mut subs = Vec::new();
-        subs.push(cx.subscribe_in(&tecla_in, window, |this, _, ev: &InputEvent, _, _| {
-            if matches!(ev, InputEvent::Change)
-                && let Some(SubDialog::InsertDetails {
-                    captured_vk,
-                    capturing_key,
-                    ..
-                }) = &mut this.sub_dialog
-                && !*capturing_key
-            {
-                *captured_vk = None;
-            }
-        }));
-        for inp in [&tecla_in, &intervalo_in, &x_in, &y_in, &botao_in, &passos_in, &t_in] {
-            subs.push(cx.subscribe_in(inp, window, |this, _, ev: &InputEvent, window, cx| {
-                if let InputEvent::PressEnter { .. } = ev {
-                    this.submit_sub_dialog(window, cx);
+        subs.push(
+            cx.subscribe_in(&tecla_in, window, |this, _, ev: &InputEvent, _, _| {
+                if matches!(ev, InputEvent::Change)
+                    && let Some(SubDialog::InsertDetails {
+                        captured_vk,
+                        capturing_key,
+                        ..
+                    }) = &mut this.sub_dialog
+                    && !*capturing_key
+                {
+                    *captured_vk = None;
                 }
-            }));
+            }),
+        );
+        for inp in [
+            &tecla_in,
+            &intervalo_in,
+            &x_in,
+            &y_in,
+            &botao_in,
+            &passos_in,
+            &t_in,
+        ] {
+            subs.push(
+                cx.subscribe_in(inp, window, |this, _, ev: &InputEvent, window, cx| {
+                    if let InputEvent::PressEnter { .. } = ev {
+                        this.submit_sub_dialog(window, cx);
+                    }
+                }),
+            );
         }
 
         match kind {
@@ -1384,11 +1405,15 @@ impl ScriptEditorModal {
                 this.submit_sub_dialog(window, cx);
             }
         });
-        let s2 = cx.subscribe_in(&timeout_in, window, |this, _, ev: &InputEvent, window, cx| {
-            if let InputEvent::PressEnter { .. } = ev {
-                this.submit_sub_dialog(window, cx);
-            }
-        });
+        let s2 = cx.subscribe_in(
+            &timeout_in,
+            window,
+            |this, _, ev: &InputEvent, window, cx| {
+                if let InputEvent::PressEnter { .. } = ev {
+                    this.submit_sub_dialog(window, cx);
+                }
+            },
+        );
         self.sub_dialog = Some(SubDialog::InsertMarker {
             pos,
             botao_in,
@@ -1411,7 +1436,10 @@ impl ScriptEditorModal {
             (first, first)
         } else {
             let last = *self.selected.iter().max().unwrap_or(&0);
-            (last, self.events.len().saturating_sub(1).saturating_sub(last))
+            (
+                last,
+                self.events.len().saturating_sub(1).saturating_sub(last),
+            )
         };
         if count == 0 {
             self.aviso = if before {
@@ -1491,25 +1519,55 @@ impl ScriptEditorModal {
                     }
                     "clique" | "arrasto" => {
                         p.insert("mouse".into(), json!(mouse.as_str()));
-                        p.insert("x".into(), json!(parse_pt_number(&x_in.read(cx).value())?.round() as i64));
-                        p.insert("y".into(), json!(parse_pt_number(&y_in.read(cx).value())?.round() as i64));
+                        p.insert(
+                            "x".into(),
+                            json!(parse_pt_number(&x_in.read(cx).value())?.round() as i64),
+                        );
+                        p.insert(
+                            "y".into(),
+                            json!(parse_pt_number(&y_in.read(cx).value())?.round() as i64),
+                        );
                         if kind == "arrasto" {
-                            p.insert("x2".into(), json!(parse_pt_number(&x2_in.read(cx).value())?.round() as i64));
-                            p.insert("y2".into(), json!(parse_pt_number(&y2_in.read(cx).value())?.round() as i64));
+                            p.insert(
+                                "x2".into(),
+                                json!(parse_pt_number(&x2_in.read(cx).value())?.round() as i64),
+                            );
+                            p.insert(
+                                "y2".into(),
+                                json!(parse_pt_number(&y2_in.read(cx).value())?.round() as i64),
+                            );
                         }
-                        p.insert("duracao".into(), json!(parse_pt_number(&duracao_in.read(cx).value())?));
+                        p.insert(
+                            "duracao".into(),
+                            json!(parse_pt_number(&duracao_in.read(cx).value())?),
+                        );
                         p.insert("botao".into(), json!(botao_in.read(cx).value().to_string()));
                     }
                     "roda" => {
-                        p.insert("passos".into(), json!(parse_pt_number(&passos_in.read(cx).value())?.round() as i64));
-                        p.insert("x".into(), json!(parse_pt_number(&x_in.read(cx).value())?.round() as i64));
-                        p.insert("y".into(), json!(parse_pt_number(&y_in.read(cx).value())?.round() as i64));
-                        p.insert("duracao".into(), json!(parse_pt_number(&duracao_in.read(cx).value())?));
+                        p.insert(
+                            "passos".into(),
+                            json!(parse_pt_number(&passos_in.read(cx).value())?.round() as i64),
+                        );
+                        p.insert(
+                            "x".into(),
+                            json!(parse_pt_number(&x_in.read(cx).value())?.round() as i64),
+                        );
+                        p.insert(
+                            "y".into(),
+                            json!(parse_pt_number(&y_in.read(cx).value())?.round() as i64),
+                        );
+                        p.insert(
+                            "duracao".into(),
+                            json!(parse_pt_number(&duracao_in.read(cx).value())?),
+                        );
                     }
                     "aguardar" => {
                         p.insert("botao".into(), json!(botao_in.read(cx).value().to_string()));
                         p.insert("ate".into(), json!(ate.as_str()));
-                        p.insert("timeout".into(), json!(parse_pt_number(&timeout_in.read(cx).value())?));
+                        p.insert(
+                            "timeout".into(),
+                            json!(parse_pt_number(&timeout_in.read(cx).value())?),
+                        );
                         p.insert("ao_estourar".into(), json!(ao_estourar.as_str()));
                     }
                     _ => {}
@@ -1557,20 +1615,38 @@ impl ScriptEditorModal {
                             p.insert("tecla".into(), json!(tecla_in.read(cx).value().to_string()));
                         }
                         p.insert("modo".into(), json!(modo.as_str()));
-                        p.insert("intervalo".into(), json!(parse_pt_number(&intervalo_in.read(cx).value())?));
+                        p.insert(
+                            "intervalo".into(),
+                            json!(parse_pt_number(&intervalo_in.read(cx).value())?),
+                        );
                     }
                     InsertKind::Clique => {
                         p.insert("tipo".into(), json!("clique"));
                         p.insert("mouse".into(), json!(mouse.as_str()));
-                        p.insert("x".into(), json!(parse_pt_number(&x_in.read(cx).value())?.round() as i64));
-                        p.insert("y".into(), json!(parse_pt_number(&y_in.read(cx).value())?.round() as i64));
+                        p.insert(
+                            "x".into(),
+                            json!(parse_pt_number(&x_in.read(cx).value())?.round() as i64),
+                        );
+                        p.insert(
+                            "y".into(),
+                            json!(parse_pt_number(&y_in.read(cx).value())?.round() as i64),
+                        );
                         p.insert("botao".into(), json!(botao_in.read(cx).value().to_string()));
                     }
                     InsertKind::Roda => {
                         p.insert("tipo".into(), json!("roda"));
-                        p.insert("passos".into(), json!(parse_pt_number(&passos_in.read(cx).value())?.round() as i64));
-                        p.insert("x".into(), json!(parse_pt_number(&x_in.read(cx).value())?.round() as i64));
-                        p.insert("y".into(), json!(parse_pt_number(&y_in.read(cx).value())?.round() as i64));
+                        p.insert(
+                            "passos".into(),
+                            json!(parse_pt_number(&passos_in.read(cx).value())?.round() as i64),
+                        );
+                        p.insert(
+                            "x".into(),
+                            json!(parse_pt_number(&x_in.read(cx).value())?.round() as i64),
+                        );
+                        p.insert(
+                            "y".into(),
+                            json!(parse_pt_number(&y_in.read(cx).value())?.round() as i64),
+                        );
                     }
                 }
                 self.run_op(
@@ -1592,7 +1668,9 @@ impl ScriptEditorModal {
                 self.run_op(EditorOp::SetTime { index, t: v }, cx);
                 Ok(())
             }
-            SubDialog::ShortenWaits { acima_in, para_in, .. } => {
+            SubDialog::ShortenWaits {
+                acima_in, para_in, ..
+            } => {
                 let acima = parse_pt_number(&acima_in.read(cx).value())?;
                 let para = parse_pt_number(&para_in.read(cx).value())?;
                 if para >= acima {
@@ -1794,13 +1872,29 @@ impl ScriptEditorModal {
         let model = cx.global::<GlobalAppModel>().0.clone();
         let ctx = model.read(cx).ctx.clone();
         let vk = if ev.modifiers.shift {
-            Some(if ctx.ports.input.key_down(0xA1) { 0xA1 } else { 0xA0 })
+            Some(if ctx.ports.input.key_down(0xA1) {
+                0xA1
+            } else {
+                0xA0
+            })
         } else if ev.modifiers.control {
-            Some(if ctx.ports.input.key_down(0xA3) { 0xA3 } else { 0xA2 })
+            Some(if ctx.ports.input.key_down(0xA3) {
+                0xA3
+            } else {
+                0xA2
+            })
         } else if ev.modifiers.alt {
-            Some(if ctx.ports.input.key_down(0xA5) { 0xA5 } else { 0xA4 })
+            Some(if ctx.ports.input.key_down(0xA5) {
+                0xA5
+            } else {
+                0xA4
+            })
         } else if ev.modifiers.platform {
-            Some(if ctx.ports.input.key_down(0x5C) { 0x5C } else { 0x5B })
+            Some(if ctx.ports.input.key_down(0x5C) {
+                0x5C
+            } else {
+                0x5B
+            })
         } else {
             None
         };
@@ -1841,104 +1935,116 @@ impl ScriptEditorModal {
                 .gap(px(4.0))
                 .mt(px(8.0))
                 .mb(px(8.0))
-                .child(div().text_size(px(13.0)).text_color(pal.suave).child(label.to_string()))
+                .child(
+                    div()
+                        .text_size(px(13.0))
+                        .text_color(pal.suave)
+                        .child(label.to_string()),
+                )
                 .child(control);
             if let Some(h) = help {
-                d = d.child(div().text_size(px(12.0)).text_color(pal.mudo).child(h.to_string()));
+                d = d.child(
+                    div()
+                        .text_size(px(12.0))
+                        .text_color(pal.mudo)
+                        .child(h.to_string()),
+                );
             }
             d
         };
 
-        let render_sub_select = |id_key: &'static str,
-                                 current_label: &str,
-                                 options: Vec<(String, Box<dyn Fn(&mut ScriptEditorModal, &mut gpui_kit::App) + 'static>)>,
-                                 entity: gpui_kit::Entity<ScriptEditorModal>| {
-            let open = cur_select_open == Some(id_key);
-            let ent_trig = entity.clone();
-            let mut wrap = div().relative().w_full().child(
-                div()
-                    .id(id_key)
-                    .w_full()
-                    .h(px(34.0))
-                    .px(px(12.0))
-                    .py(px(8.0))
-                    .bg(pal.campo)
-                    .border_1()
-                    .border_color(pal.borda)
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap(px(8.0))
-                    .text_size(px(13.0))
-                    .text_color(pal.texto)
-                    .cursor(CursorStyle::PointingHand)
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .on_click(move |_, _, cx| {
-                        cx.stop_propagation();
-                        ent_trig.update(cx, |this, cx| {
-                            this.sub_select_open = if open { None } else { Some(id_key) };
-                            cx.notify();
-                        });
-                    })
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .child(current_label.to_string()),
-                    )
-                    .child(div().text_size(px(10.0)).text_color(pal.mudo).child("▾")),
-            );
-            if open {
-                let mut inner_opts = div().flex().flex_col();
-                for (oi, (opt_label, cb)) in options.into_iter().enumerate() {
-                    let is_cur = opt_label == current_label;
-                    let ent_opt = entity.clone();
-                    inner_opts = inner_opts.child(
-                        div()
-                            .id((id_key, oi))
-                            .px(px(12.0))
-                            .py(px(8.0))
-                            .text_size(px(13.0))
-                            .text_color(if is_cur { pal.acento } else { pal.texto })
-                            .cursor(CursorStyle::PointingHand)
-                            .hover(move |s| s.bg(pal.botao))
-                            .on_click(move |_, _, cx| {
-                                cx.stop_propagation();
-                                ent_opt.update(cx, |this, cx| {
-                                    this.sub_select_open = None;
-                                    cb(this, cx);
-                                    cx.notify();
-                                });
-                            })
-                            .child(opt_label),
-                    );
-                }
-                let menu = div()
-                    .min_w(px(220.0))
-                    .max_h(px(220.0))
-                    .bg(pal.cartao)
-                    .border_1()
-                    .border_color(pal.borda)
-                    .p(px(4.0))
-                    .overflow_hidden()
-                    .flex()
-                    .flex_col()
-                    .child(inner_opts.flex_1().min_h_0().overflow_y_scrollbar());
-                wrap = wrap.child(
-                    div().absolute().top_full().left_0().mt(px(4.0)).child(
+        let render_sub_select =
+            |id_key: &'static str,
+             current_label: &str,
+             options: Vec<(
+                String,
+                Box<dyn Fn(&mut ScriptEditorModal, &mut gpui_kit::App) + 'static>,
+            )>,
+             entity: gpui_kit::Entity<ScriptEditorModal>| {
+                let open = cur_select_open == Some(id_key);
+                let ent_trig = entity.clone();
+                let mut wrap = div().relative().w_full().child(
+                    div()
+                        .id(id_key)
+                        .w_full()
+                        .h(px(34.0))
+                        .px(px(12.0))
+                        .py(px(8.0))
+                        .bg(pal.campo)
+                        .border_1()
+                        .border_color(pal.borda)
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(8.0))
+                        .text_size(px(13.0))
+                        .text_color(pal.texto)
+                        .cursor(CursorStyle::PointingHand)
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .on_click(move |_, _, cx| {
+                            cx.stop_propagation();
+                            ent_trig.update(cx, |this, cx| {
+                                this.sub_select_open = if open { None } else { Some(id_key) };
+                                cx.notify();
+                            });
+                        })
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .overflow_hidden()
+                                .whitespace_nowrap()
+                                .text_ellipsis()
+                                .child(current_label.to_string()),
+                        )
+                        .child(div().text_size(px(10.0)).text_color(pal.mudo).child("▾")),
+                );
+                if open {
+                    let mut inner_opts = div().flex().flex_col();
+                    for (oi, (opt_label, cb)) in options.into_iter().enumerate() {
+                        let is_cur = opt_label == current_label;
+                        let ent_opt = entity.clone();
+                        inner_opts = inner_opts.child(
+                            div()
+                                .id((id_key, oi))
+                                .px(px(12.0))
+                                .py(px(8.0))
+                                .text_size(px(13.0))
+                                .text_color(if is_cur { pal.acento } else { pal.texto })
+                                .cursor(CursorStyle::PointingHand)
+                                .hover(move |s| s.bg(pal.botao))
+                                .on_click(move |_, _, cx| {
+                                    cx.stop_propagation();
+                                    ent_opt.update(cx, |this, cx| {
+                                        this.sub_select_open = None;
+                                        cb(this, cx);
+                                        cx.notify();
+                                    });
+                                })
+                                .child(opt_label),
+                        );
+                    }
+                    let menu = div()
+                        .min_w(px(220.0))
+                        .max_h(px(220.0))
+                        .bg(pal.cartao)
+                        .border_1()
+                        .border_color(pal.borda)
+                        .p(px(4.0))
+                        .overflow_hidden()
+                        .flex()
+                        .flex_col()
+                        .child(inner_opts.flex_1().min_h_0().overflow_y_scrollbar());
+                    wrap = wrap.child(div().absolute().top_full().left_0().mt(px(4.0)).child(
                         deferred_dropdown_with_shadow(
                             false,
                             pal.menu_shadow(),
                             menu.into_any_element(),
                         ),
-                    ),
-                );
-            }
-            wrap.into_any_element()
-        };
+                    ));
+                }
+                wrap.into_any_element()
+            };
 
         let render_tecla_row =
             |tecla_in: &Entity<InputState>, capturing_key: bool, cx: &mut Context<Self>| {
@@ -1978,1153 +2084,1294 @@ impl ScriptEditorModal {
             };
 
         let entity = cx.entity().clone();
-        let (title, body_text, fields, footer): (String, Option<String>, Vec<AnyElement>, AnyElement) =
-            match dlg {
-                SubDialog::EditEvent {
-                    kind,
-                    title,
-                    capturing_key,
-                    tecla_in,
-                    estado,
-                    mouse,
-                    x_in,
-                    y_in,
-                    x2_in,
-                    y2_in,
-                    duracao_in,
-                    passos_in,
-                    botao_in,
-                    ate,
-                    timeout_in,
-                    ao_estourar,
-                    t_in,
-                    ..
-                } => {
-                    let mut fs = Vec::new();
-                    match kind.as_str() {
-                        "tecla" => {
-                            let tecla_row = render_tecla_row(tecla_in, *capturing_key, cx);
-                            fs.push(
-                                field_wrap(
-                                    "Tecla",
-                                    tecla_row,
-                                    Some("Digite o nome (A, 5, F3, Espaço, Shift…) ou use Capturar."),
-                                )
-                                .into_any_element(),
-                            );
-                            let cur_label = match estado {
-                                KeyEstado::Baixo => "baixo (apertar)",
-                                KeyEstado::Cima => "cima (soltar)",
-                            };
-                            fs.push(
-                                field_wrap(
-                                    "Estado",
-                                    render_sub_select(
-                                        "ed-ev-estado",
-                                        cur_label,
-                                        vec![
-                                            (
-                                                "baixo (apertar)".into(),
-                                                Box::new(|this, _| {
-                                                    if let Some(SubDialog::EditEvent {
-                                                        estado,
-                                                        ..
-                                                    }) = &mut this.sub_dialog
-                                                    {
-                                                        *estado = KeyEstado::Baixo;
-                                                    }
-                                                }),
-                                            ),
-                                            (
-                                                "cima (soltar)".into(),
-                                                Box::new(|this, _| {
-                                                    if let Some(SubDialog::EditEvent {
-                                                        estado,
-                                                        ..
-                                                    }) = &mut this.sub_dialog
-                                                    {
-                                                        *estado = KeyEstado::Cima;
-                                                    }
-                                                }),
-                                            ),
-                                        ],
-                                        entity.clone(),
-                                    ),
-                                    None,
-                                )
-                                .into_any_element(),
-                            );
-                        }
-                        "clique" | "arrasto" => {
-                            let cur_mouse = match mouse {
-                                MouseSide::Esquerdo => "esquerdo",
-                                MouseSide::Direito => "direito",
-                            };
-                            fs.push(
-                                field_wrap(
-                                    "Botão do mouse",
-                                    render_sub_select(
-                                        "ed-ev-mouse",
-                                        cur_mouse,
-                                        vec![
-                                            (
-                                                "esquerdo".into(),
-                                                Box::new(|this, _| {
-                                                    if let Some(SubDialog::EditEvent {
-                                                        mouse,
-                                                        ..
-                                                    }) = &mut this.sub_dialog
-                                                    {
-                                                        *mouse = MouseSide::Esquerdo;
-                                                    }
-                                                }),
-                                            ),
-                                            (
-                                                "direito".into(),
-                                                Box::new(|this, _| {
-                                                    if let Some(SubDialog::EditEvent {
-                                                        mouse,
-                                                        ..
-                                                    }) = &mut this.sub_dialog
-                                                    {
-                                                        *mouse = MouseSide::Direito;
-                                                    }
-                                                }),
-                                            ),
-                                        ],
-                                        entity.clone(),
-                                    ),
-                                    None,
-                                )
-                                .into_any_element(),
-                            );
-                            fs.push(
-                                field_wrap("X", styled_input(x_in, pal).into_any_element(), None)
-                                    .into_any_element(),
-                            );
-                            fs.push(
-                                field_wrap("Y", styled_input(y_in, pal).into_any_element(), None)
-                                    .into_any_element(),
-                            );
-                            if kind == "arrasto" {
-                                fs.push(
-                                    field_wrap(
-                                        "X final",
-                                        styled_input(x2_in, pal).into_any_element(),
-                                        None,
-                                    )
-                                    .into_any_element(),
-                                );
-                                fs.push(
-                                    field_wrap(
-                                        "Y final",
-                                        styled_input(y2_in, pal).into_any_element(),
-                                        None,
-                                    )
-                                    .into_any_element(),
-                                );
-                            }
-                            fs.push(
-                                field_wrap(
-                                    "Duração (s)",
-                                    styled_input(duracao_in, pal).into_any_element(),
-                                    None,
-                                )
-                                .into_any_element(),
-                            );
-                            fs.push(
-                                field_wrap(
-                                    "Nome do botão (opcional)",
-                                    styled_input(botao_in, pal).into_any_element(),
-                                    None,
-                                )
-                                .into_any_element(),
-                            );
-                        }
-                        "roda" => {
-                            fs.push(
-                                field_wrap(
-                                    "Passos",
-                                    styled_input(passos_in, pal).into_any_element(),
-                                    Some("Positivo = para cima; negativo = para baixo."),
-                                )
-                                .into_any_element(),
-                            );
-                            fs.push(
-                                field_wrap("X", styled_input(x_in, pal).into_any_element(), None)
-                                    .into_any_element(),
-                            );
-                            fs.push(
-                                field_wrap("Y", styled_input(y_in, pal).into_any_element(), None)
-                                    .into_any_element(),
-                            );
-                            fs.push(
-                                field_wrap(
-                                    "Duração (s)",
-                                    styled_input(duracao_in, pal).into_any_element(),
-                                    None,
-                                )
-                                .into_any_element(),
-                            );
-                        }
-                        "aguardar" => {
-                            fs.push(
-                                field_wrap(
-                                    "Botão",
-                                    styled_input(botao_in, pal).into_any_element(),
-                                    None,
-                                )
-                                .into_any_element(),
-                            );
-                            let cur_ate = match ate {
-                                MarkerAte::Aparecer => "aparecer",
-                                MarkerAte::Sumir => "sumir",
-                            };
-                            fs.push(
-                                field_wrap(
-                                    "Esperar até",
-                                    render_sub_select(
-                                        "ed-ev-ate",
-                                        cur_ate,
-                                        vec![
-                                            (
-                                                "aparecer".into(),
-                                                Box::new(|this, _| {
-                                                    if let Some(SubDialog::EditEvent {
-                                                        ate, ..
-                                                    }) = &mut this.sub_dialog
-                                                    {
-                                                        *ate = MarkerAte::Aparecer;
-                                                    }
-                                                }),
-                                            ),
-                                            (
-                                                "sumir".into(),
-                                                Box::new(|this, _| {
-                                                    if let Some(SubDialog::EditEvent {
-                                                        ate, ..
-                                                    }) = &mut this.sub_dialog
-                                                    {
-                                                        *ate = MarkerAte::Sumir;
-                                                    }
-                                                }),
-                                            ),
-                                        ],
-                                        entity.clone(),
-                                    ),
-                                    None,
-                                )
-                                .into_any_element(),
-                            );
-                            fs.push(
-                                field_wrap(
-                                    "Tempo máximo (s)",
-                                    styled_input(timeout_in, pal).into_any_element(),
-                                    None,
-                                )
-                                .into_any_element(),
-                            );
-                            let cur_est = match ao_estourar {
-                                MarkerEstourar::Avisar => "avisar",
-                                MarkerEstourar::Parar => "parar",
-                                MarkerEstourar::Pular => "pular",
-                            };
-                            fs.push(
-                                field_wrap(
-                                    "Se estourar",
-                                    render_sub_select(
-                                        "ed-ev-est",
-                                        cur_est,
-                                        vec![
-                                            (
-                                                "avisar".into(),
-                                                Box::new(|this, _| {
-                                                    if let Some(SubDialog::EditEvent {
-                                                        ao_estourar,
-                                                        ..
-                                                    }) = &mut this.sub_dialog
-                                                    {
-                                                        *ao_estourar = MarkerEstourar::Avisar;
-                                                    }
-                                                }),
-                                            ),
-                                            (
-                                                "parar".into(),
-                                                Box::new(|this, _| {
-                                                    if let Some(SubDialog::EditEvent {
-                                                        ao_estourar,
-                                                        ..
-                                                    }) = &mut this.sub_dialog
-                                                    {
-                                                        *ao_estourar = MarkerEstourar::Parar;
-                                                    }
-                                                }),
-                                            ),
-                                            (
-                                                "pular".into(),
-                                                Box::new(|this, _| {
-                                                    if let Some(SubDialog::EditEvent {
-                                                        ao_estourar,
-                                                        ..
-                                                    }) = &mut this.sub_dialog
-                                                    {
-                                                        *ao_estourar = MarkerEstourar::Pular;
-                                                    }
-                                                }),
-                                            ),
-                                        ],
-                                        entity.clone(),
-                                    ),
-                                    None,
-                                )
-                                .into_any_element(),
-                            );
-                        }
-                        _ => {}
+        let (title, body_text, fields, footer): (
+            String,
+            Option<String>,
+            Vec<AnyElement>,
+            AnyElement,
+        ) = match dlg {
+            SubDialog::EditEvent {
+                kind,
+                title,
+                capturing_key,
+                tecla_in,
+                estado,
+                mouse,
+                x_in,
+                y_in,
+                x2_in,
+                y2_in,
+                duracao_in,
+                passos_in,
+                botao_in,
+                ate,
+                timeout_in,
+                ao_estourar,
+                t_in,
+                ..
+            } => {
+                let mut fs = Vec::new();
+                match kind.as_str() {
+                    "tecla" => {
+                        let tecla_row = render_tecla_row(tecla_in, *capturing_key, cx);
+                        fs.push(
+                            field_wrap(
+                                "Tecla",
+                                tecla_row,
+                                Some("Digite o nome (A, 5, F3, Espaço, Shift…) ou use Capturar."),
+                            )
+                            .into_any_element(),
+                        );
+                        let cur_label = match estado {
+                            KeyEstado::Baixo => "baixo (apertar)",
+                            KeyEstado::Cima => "cima (soltar)",
+                        };
+                        fs.push(
+                            field_wrap(
+                                "Estado",
+                                render_sub_select(
+                                    "ed-ev-estado",
+                                    cur_label,
+                                    vec![
+                                        (
+                                            "baixo (apertar)".into(),
+                                            Box::new(|this, _| {
+                                                if let Some(SubDialog::EditEvent {
+                                                    estado, ..
+                                                }) = &mut this.sub_dialog
+                                                {
+                                                    *estado = KeyEstado::Baixo;
+                                                }
+                                            }),
+                                        ),
+                                        (
+                                            "cima (soltar)".into(),
+                                            Box::new(|this, _| {
+                                                if let Some(SubDialog::EditEvent {
+                                                    estado, ..
+                                                }) = &mut this.sub_dialog
+                                                {
+                                                    *estado = KeyEstado::Cima;
+                                                }
+                                            }),
+                                        ),
+                                    ],
+                                    entity.clone(),
+                                ),
+                                None,
+                            )
+                            .into_any_element(),
+                        );
                     }
-                    fs.push(
-                        field_wrap(
-                            "Tempo (s desde o início)",
-                            styled_input(t_in, pal).into_any_element(),
-                            Some("Mudar o tempo reordena a lista; o evento continua sendo o mesmo."),
-                        )
-                        .into_any_element(),
-                    );
-                    let ftr = div()
-                        .flex()
-                        .justify_end()
-                        .gap(px(10.0))
-                        .child(
-                            btn("ed-sub-cancel", "Cancelar", BtnVariant::Default, BtnSize::Normal, false, pal)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.sub_dialog = None;
-                                    this.sub_select_open = None;
-                                    this.focus_handle.focus(window, cx);
-                                    cx.notify();
-                                })),
-                        )
-                        .child(
-                            btn("ed-sub-ok", "Aplicar", BtnVariant::Primary, BtnSize::Normal, false, pal)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.sub_select_open = None;
-                                    this.submit_sub_dialog(window, cx);
-                                })),
-                        )
-                        .into_any_element();
-                    (title.clone(), None, fs, ftr)
+                    "clique" | "arrasto" => {
+                        let cur_mouse = match mouse {
+                            MouseSide::Esquerdo => "esquerdo",
+                            MouseSide::Direito => "direito",
+                        };
+                        fs.push(
+                            field_wrap(
+                                "Botão do mouse",
+                                render_sub_select(
+                                    "ed-ev-mouse",
+                                    cur_mouse,
+                                    vec![
+                                        (
+                                            "esquerdo".into(),
+                                            Box::new(|this, _| {
+                                                if let Some(SubDialog::EditEvent {
+                                                    mouse, ..
+                                                }) = &mut this.sub_dialog
+                                                {
+                                                    *mouse = MouseSide::Esquerdo;
+                                                }
+                                            }),
+                                        ),
+                                        (
+                                            "direito".into(),
+                                            Box::new(|this, _| {
+                                                if let Some(SubDialog::EditEvent {
+                                                    mouse, ..
+                                                }) = &mut this.sub_dialog
+                                                {
+                                                    *mouse = MouseSide::Direito;
+                                                }
+                                            }),
+                                        ),
+                                    ],
+                                    entity.clone(),
+                                ),
+                                None,
+                            )
+                            .into_any_element(),
+                        );
+                        fs.push(
+                            field_wrap("X", styled_input(x_in, pal).into_any_element(), None)
+                                .into_any_element(),
+                        );
+                        fs.push(
+                            field_wrap("Y", styled_input(y_in, pal).into_any_element(), None)
+                                .into_any_element(),
+                        );
+                        if kind == "arrasto" {
+                            fs.push(
+                                field_wrap(
+                                    "X final",
+                                    styled_input(x2_in, pal).into_any_element(),
+                                    None,
+                                )
+                                .into_any_element(),
+                            );
+                            fs.push(
+                                field_wrap(
+                                    "Y final",
+                                    styled_input(y2_in, pal).into_any_element(),
+                                    None,
+                                )
+                                .into_any_element(),
+                            );
+                        }
+                        fs.push(
+                            field_wrap(
+                                "Duração (s)",
+                                styled_input(duracao_in, pal).into_any_element(),
+                                None,
+                            )
+                            .into_any_element(),
+                        );
+                        fs.push(
+                            field_wrap(
+                                "Nome do botão (opcional)",
+                                styled_input(botao_in, pal).into_any_element(),
+                                None,
+                            )
+                            .into_any_element(),
+                        );
+                    }
+                    "roda" => {
+                        fs.push(
+                            field_wrap(
+                                "Passos",
+                                styled_input(passos_in, pal).into_any_element(),
+                                Some("Positivo = para cima; negativo = para baixo."),
+                            )
+                            .into_any_element(),
+                        );
+                        fs.push(
+                            field_wrap("X", styled_input(x_in, pal).into_any_element(), None)
+                                .into_any_element(),
+                        );
+                        fs.push(
+                            field_wrap("Y", styled_input(y_in, pal).into_any_element(), None)
+                                .into_any_element(),
+                        );
+                        fs.push(
+                            field_wrap(
+                                "Duração (s)",
+                                styled_input(duracao_in, pal).into_any_element(),
+                                None,
+                            )
+                            .into_any_element(),
+                        );
+                    }
+                    "aguardar" => {
+                        fs.push(
+                            field_wrap(
+                                "Botão",
+                                styled_input(botao_in, pal).into_any_element(),
+                                None,
+                            )
+                            .into_any_element(),
+                        );
+                        let cur_ate = match ate {
+                            MarkerAte::Aparecer => "aparecer",
+                            MarkerAte::Sumir => "sumir",
+                        };
+                        fs.push(
+                            field_wrap(
+                                "Esperar até",
+                                render_sub_select(
+                                    "ed-ev-ate",
+                                    cur_ate,
+                                    vec![
+                                        (
+                                            "aparecer".into(),
+                                            Box::new(|this, _| {
+                                                if let Some(SubDialog::EditEvent { ate, .. }) =
+                                                    &mut this.sub_dialog
+                                                {
+                                                    *ate = MarkerAte::Aparecer;
+                                                }
+                                            }),
+                                        ),
+                                        (
+                                            "sumir".into(),
+                                            Box::new(|this, _| {
+                                                if let Some(SubDialog::EditEvent { ate, .. }) =
+                                                    &mut this.sub_dialog
+                                                {
+                                                    *ate = MarkerAte::Sumir;
+                                                }
+                                            }),
+                                        ),
+                                    ],
+                                    entity.clone(),
+                                ),
+                                None,
+                            )
+                            .into_any_element(),
+                        );
+                        fs.push(
+                            field_wrap(
+                                "Tempo máximo (s)",
+                                styled_input(timeout_in, pal).into_any_element(),
+                                None,
+                            )
+                            .into_any_element(),
+                        );
+                        let cur_est = match ao_estourar {
+                            MarkerEstourar::Avisar => "avisar",
+                            MarkerEstourar::Parar => "parar",
+                            MarkerEstourar::Pular => "pular",
+                        };
+                        fs.push(
+                            field_wrap(
+                                "Se estourar",
+                                render_sub_select(
+                                    "ed-ev-est",
+                                    cur_est,
+                                    vec![
+                                        (
+                                            "avisar".into(),
+                                            Box::new(|this, _| {
+                                                if let Some(SubDialog::EditEvent {
+                                                    ao_estourar,
+                                                    ..
+                                                }) = &mut this.sub_dialog
+                                                {
+                                                    *ao_estourar = MarkerEstourar::Avisar;
+                                                }
+                                            }),
+                                        ),
+                                        (
+                                            "parar".into(),
+                                            Box::new(|this, _| {
+                                                if let Some(SubDialog::EditEvent {
+                                                    ao_estourar,
+                                                    ..
+                                                }) = &mut this.sub_dialog
+                                                {
+                                                    *ao_estourar = MarkerEstourar::Parar;
+                                                }
+                                            }),
+                                        ),
+                                        (
+                                            "pular".into(),
+                                            Box::new(|this, _| {
+                                                if let Some(SubDialog::EditEvent {
+                                                    ao_estourar,
+                                                    ..
+                                                }) = &mut this.sub_dialog
+                                                {
+                                                    *ao_estourar = MarkerEstourar::Pular;
+                                                }
+                                            }),
+                                        ),
+                                    ],
+                                    entity.clone(),
+                                ),
+                                None,
+                            )
+                            .into_any_element(),
+                        );
+                    }
+                    _ => {}
                 }
-
-                SubDialog::InsertKind { kind } => {
-                    let cur_kind = match kind {
-                        InsertKind::Tecla => "Tecla",
-                        InsertKind::Clique => "Clique",
-                        InsertKind::Roda => "Roda do mouse",
-                    };
-                    let fs = vec![
-                        field_wrap(
-                            "O que inserir",
-                            render_sub_select(
-                                "ed-ins-kind",
-                                cur_kind,
-                                vec![
-                                    (
-                                        "Tecla".into(),
-                                        Box::new(|this, _| {
-                                            if let Some(SubDialog::InsertKind { kind }) =
-                                                &mut this.sub_dialog
-                                            {
-                                                *kind = InsertKind::Tecla;
-                                            }
-                                        }),
-                                    ),
-                                    (
-                                        "Clique".into(),
-                                        Box::new(|this, _| {
-                                            if let Some(SubDialog::InsertKind { kind }) =
-                                                &mut this.sub_dialog
-                                            {
-                                                *kind = InsertKind::Clique;
-                                            }
-                                        }),
-                                    ),
-                                    (
-                                        "Roda do mouse".into(),
-                                        Box::new(|this, _| {
-                                            if let Some(SubDialog::InsertKind { kind }) =
-                                                &mut this.sub_dialog
-                                            {
-                                                *kind = InsertKind::Roda;
-                                            }
-                                        }),
-                                    ),
-                                ],
-                                entity.clone(),
-                            ),
-                            None,
-                        )
-                        .into_any_element(),
-                    ];
-                    let ftr = div()
-                        .flex()
-                        .justify_end()
-                        .gap(px(10.0))
-                        .child(
-                            btn("ed-sub-cancel", "Cancelar", BtnVariant::Default, BtnSize::Normal, false, pal)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.sub_dialog = None;
-                                    this.sub_select_open = None;
-                                    this.focus_handle.focus(window, cx);
-                                    cx.notify();
-                                })),
-                        )
-                        .child(
-                            btn("ed-sub-ok", "Continuar", BtnVariant::Primary, BtnSize::Normal, false, pal)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.sub_select_open = None;
-                                    this.submit_sub_dialog(window, cx);
-                                })),
-                        )
-                        .into_any_element();
-                    (
-                        "Inserir evento".into(),
-                        Some("Escolha o tipo; na próxima janela você preenche os detalhes.".into()),
-                        fs,
-                        ftr,
+                fs.push(
+                    field_wrap(
+                        "Tempo (s desde o início)",
+                        styled_input(t_in, pal).into_any_element(),
+                        Some("Mudar o tempo reordena a lista; o evento continua sendo o mesmo."),
                     )
-                }
+                    .into_any_element(),
+                );
+                let ftr = div()
+                    .flex()
+                    .justify_end()
+                    .gap(px(10.0))
+                    .child(
+                        btn(
+                            "ed-sub-cancel",
+                            "Cancelar",
+                            BtnVariant::Default,
+                            BtnSize::Normal,
+                            false,
+                            pal,
+                        )
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.sub_dialog = None;
+                            this.sub_select_open = None;
+                            this.focus_handle.focus(window, cx);
+                            cx.notify();
+                        })),
+                    )
+                    .child(
+                        btn(
+                            "ed-sub-ok",
+                            "Aplicar",
+                            BtnVariant::Primary,
+                            BtnSize::Normal,
+                            false,
+                            pal,
+                        )
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.sub_select_open = None;
+                            this.submit_sub_dialog(window, cx);
+                        })),
+                    )
+                    .into_any_element();
+                (title.clone(), None, fs, ftr)
+            }
 
-                SubDialog::InsertDetails {
-                    kind,
-                    capturing_key,
-                    tecla_in,
-                    modo,
-                    intervalo_in,
-                    mouse,
-                    x_in,
-                    y_in,
-                    botao_in,
-                    passos_in,
-                    t_in,
-                    t_help,
-                    ..
-                } => {
-                    let mut fs = Vec::new();
-                    let title = match kind {
-                        InsertKind::Tecla => {
-                            let tecla_row = render_tecla_row(tecla_in, *capturing_key, cx);
-                            fs.push(
-                                field_wrap(
-                                    "Tecla",
-                                    tecla_row,
-                                    Some("Digite o nome (A, 5, F3, Espaço, Shift…) ou use Capturar."),
-                                )
-                                .into_any_element(),
-                            );
-                            let cur_modo = match modo {
-                                KeyInsertMode::ApertarSoltar => "apertar e soltar",
-                                KeyInsertMode::Apertar => "só apertar",
-                                KeyInsertMode::Soltar => "só soltar",
-                            };
-                            fs.push(
-                                field_wrap(
-                                    "Ação",
-                                    render_sub_select(
-                                        "ed-ins-modo",
-                                        cur_modo,
-                                        vec![
-                                            (
-                                                "apertar e soltar".into(),
-                                                Box::new(|this, _| {
-                                                    if let Some(SubDialog::InsertDetails {
-                                                        modo,
-                                                        ..
-                                                    }) = &mut this.sub_dialog
-                                                    {
-                                                        *modo = KeyInsertMode::ApertarSoltar;
-                                                    }
-                                                }),
-                                            ),
-                                            (
-                                                "só apertar".into(),
-                                                Box::new(|this, _| {
-                                                    if let Some(SubDialog::InsertDetails {
-                                                        modo,
-                                                        ..
-                                                    }) = &mut this.sub_dialog
-                                                    {
-                                                        *modo = KeyInsertMode::Apertar;
-                                                    }
-                                                }),
-                                            ),
-                                            (
-                                                "só soltar".into(),
-                                                Box::new(|this, _| {
-                                                    if let Some(SubDialog::InsertDetails {
-                                                        modo,
-                                                        ..
-                                                    }) = &mut this.sub_dialog
-                                                    {
-                                                        *modo = KeyInsertMode::Soltar;
-                                                    }
-                                                }),
-                                            ),
-                                        ],
-                                        entity.clone(),
-                                    ),
-                                    None,
-                                )
-                                .into_any_element(),
-                            );
-                            fs.push(
-                                field_wrap(
-                                    "Tempo apertada (s)",
-                                    styled_input(intervalo_in, pal).into_any_element(),
-                                    None,
-                                )
-                                .into_any_element(),
-                            );
-                            "Inserir tecla"
-                        }
-                        InsertKind::Clique => {
-                            let cur_mouse = match mouse {
-                                MouseSide::Esquerdo => "esquerdo",
-                                MouseSide::Direito => "direito",
-                            };
-                            fs.push(
-                                field_wrap(
-                                    "Botão do mouse",
-                                    render_sub_select(
-                                        "ed-ins-mouse",
-                                        cur_mouse,
-                                        vec![
-                                            (
-                                                "esquerdo".into(),
-                                                Box::new(|this, _| {
-                                                    if let Some(SubDialog::InsertDetails {
-                                                        mouse,
-                                                        ..
-                                                    }) = &mut this.sub_dialog
-                                                    {
-                                                        *mouse = MouseSide::Esquerdo;
-                                                    }
-                                                }),
-                                            ),
-                                            (
-                                                "direito".into(),
-                                                Box::new(|this, _| {
-                                                    if let Some(SubDialog::InsertDetails {
-                                                        mouse,
-                                                        ..
-                                                    }) = &mut this.sub_dialog
-                                                    {
-                                                        *mouse = MouseSide::Direito;
-                                                    }
-                                                }),
-                                            ),
-                                        ],
-                                        entity.clone(),
-                                    ),
-                                    None,
-                                )
-                                .into_any_element(),
-                            );
-                            fs.push(
-                                field_wrap("X", styled_input(x_in, pal).into_any_element(), None)
-                                    .into_any_element(),
-                            );
-                            fs.push(
-                                field_wrap("Y", styled_input(y_in, pal).into_any_element(), None)
-                                    .into_any_element(),
-                            );
-                            fs.push(
-                                field_wrap(
-                                    "Nome do botão (opcional)",
-                                    styled_input(botao_in, pal).into_any_element(),
-                                    None,
-                                )
-                                .into_any_element(),
-                            );
-                            "Inserir clique"
-                        }
-                        InsertKind::Roda => {
-                            fs.push(
-                                field_wrap(
-                                    "Passos",
-                                    styled_input(passos_in, pal).into_any_element(),
-                                    Some("Positivo = para cima; negativo = para baixo."),
-                                )
-                                .into_any_element(),
-                            );
-                            fs.push(
-                                field_wrap("X", styled_input(x_in, pal).into_any_element(), None)
-                                    .into_any_element(),
-                            );
-                            fs.push(
-                                field_wrap("Y", styled_input(y_in, pal).into_any_element(), None)
-                                    .into_any_element(),
-                            );
-                            "Inserir roda do mouse"
-                        }
-                    };
-                    fs.push(
-                        field_wrap(
-                            "Tempo (s desde o início)",
-                            styled_input(t_in, pal).into_any_element(),
-                            Some(t_help.as_str()),
+            SubDialog::InsertKind { kind } => {
+                let cur_kind = match kind {
+                    InsertKind::Tecla => "Tecla",
+                    InsertKind::Clique => "Clique",
+                    InsertKind::Roda => "Roda do mouse",
+                };
+                let fs = vec![
+                    field_wrap(
+                        "O que inserir",
+                        render_sub_select(
+                            "ed-ins-kind",
+                            cur_kind,
+                            vec![
+                                (
+                                    "Tecla".into(),
+                                    Box::new(|this, _| {
+                                        if let Some(SubDialog::InsertKind { kind }) =
+                                            &mut this.sub_dialog
+                                        {
+                                            *kind = InsertKind::Tecla;
+                                        }
+                                    }),
+                                ),
+                                (
+                                    "Clique".into(),
+                                    Box::new(|this, _| {
+                                        if let Some(SubDialog::InsertKind { kind }) =
+                                            &mut this.sub_dialog
+                                        {
+                                            *kind = InsertKind::Clique;
+                                        }
+                                    }),
+                                ),
+                                (
+                                    "Roda do mouse".into(),
+                                    Box::new(|this, _| {
+                                        if let Some(SubDialog::InsertKind { kind }) =
+                                            &mut this.sub_dialog
+                                        {
+                                            *kind = InsertKind::Roda;
+                                        }
+                                    }),
+                                ),
+                            ],
+                            entity.clone(),
+                        ),
+                        None,
+                    )
+                    .into_any_element(),
+                ];
+                let ftr = div()
+                    .flex()
+                    .justify_end()
+                    .gap(px(10.0))
+                    .child(
+                        btn(
+                            "ed-sub-cancel",
+                            "Cancelar",
+                            BtnVariant::Default,
+                            BtnSize::Normal,
+                            false,
+                            pal,
                         )
-                        .into_any_element(),
-                    );
-                    let ftr = div()
-                        .flex()
-                        .justify_end()
-                        .gap(px(10.0))
-                        .child(
-                            btn("ed-sub-cancel", "Cancelar", BtnVariant::Default, BtnSize::Normal, false, pal)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.sub_dialog = None;
-                                    this.sub_select_open = None;
-                                    this.focus_handle.focus(window, cx);
-                                    cx.notify();
-                                })),
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.sub_dialog = None;
+                            this.sub_select_open = None;
+                            this.focus_handle.focus(window, cx);
+                            cx.notify();
+                        })),
+                    )
+                    .child(
+                        btn(
+                            "ed-sub-ok",
+                            "Continuar",
+                            BtnVariant::Primary,
+                            BtnSize::Normal,
+                            false,
+                            pal,
                         )
-                        .child(
-                            btn("ed-sub-ok", "Inserir", BtnVariant::Primary, BtnSize::Normal, false, pal)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.sub_select_open = None;
-                                    this.submit_sub_dialog(window, cx);
-                                })),
-                        )
-                        .into_any_element();
-                    (title.into(), None, fs, ftr)
-                }
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.sub_select_open = None;
+                            this.submit_sub_dialog(window, cx);
+                        })),
+                    )
+                    .into_any_element();
+                (
+                    "Inserir evento".into(),
+                    Some("Escolha o tipo; na próxima janela você preenche os detalhes.".into()),
+                    fs,
+                    ftr,
+                )
+            }
 
-                SubDialog::InsertWait { val_in, .. } => {
-                    let fs = vec![styled_input(val_in, pal).into_any_element()];
-                    let ftr = div()
-                        .flex()
-                        .justify_end()
-                        .gap(px(10.0))
-                        .mt(px(16.0))
-                        .child(
-                            btn("ed-sub-cancel", "Cancelar", BtnVariant::Default, BtnSize::Normal, false, pal)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.sub_dialog = None;
-                                    this.focus_handle.focus(window, cx);
-                                    cx.notify();
-                                })),
+            SubDialog::InsertDetails {
+                kind,
+                capturing_key,
+                tecla_in,
+                modo,
+                intervalo_in,
+                mouse,
+                x_in,
+                y_in,
+                botao_in,
+                passos_in,
+                t_in,
+                t_help,
+                ..
+            } => {
+                let mut fs = Vec::new();
+                let title = match kind {
+                    InsertKind::Tecla => {
+                        let tecla_row = render_tecla_row(tecla_in, *capturing_key, cx);
+                        fs.push(
+                            field_wrap(
+                                "Tecla",
+                                tecla_row,
+                                Some("Digite o nome (A, 5, F3, Espaço, Shift…) ou use Capturar."),
+                            )
+                            .into_any_element(),
+                        );
+                        let cur_modo = match modo {
+                            KeyInsertMode::ApertarSoltar => "apertar e soltar",
+                            KeyInsertMode::Apertar => "só apertar",
+                            KeyInsertMode::Soltar => "só soltar",
+                        };
+                        fs.push(
+                            field_wrap(
+                                "Ação",
+                                render_sub_select(
+                                    "ed-ins-modo",
+                                    cur_modo,
+                                    vec![
+                                        (
+                                            "apertar e soltar".into(),
+                                            Box::new(|this, _| {
+                                                if let Some(SubDialog::InsertDetails {
+                                                    modo, ..
+                                                }) = &mut this.sub_dialog
+                                                {
+                                                    *modo = KeyInsertMode::ApertarSoltar;
+                                                }
+                                            }),
+                                        ),
+                                        (
+                                            "só apertar".into(),
+                                            Box::new(|this, _| {
+                                                if let Some(SubDialog::InsertDetails {
+                                                    modo, ..
+                                                }) = &mut this.sub_dialog
+                                                {
+                                                    *modo = KeyInsertMode::Apertar;
+                                                }
+                                            }),
+                                        ),
+                                        (
+                                            "só soltar".into(),
+                                            Box::new(|this, _| {
+                                                if let Some(SubDialog::InsertDetails {
+                                                    modo, ..
+                                                }) = &mut this.sub_dialog
+                                                {
+                                                    *modo = KeyInsertMode::Soltar;
+                                                }
+                                            }),
+                                        ),
+                                    ],
+                                    entity.clone(),
+                                ),
+                                None,
+                            )
+                            .into_any_element(),
+                        );
+                        fs.push(
+                            field_wrap(
+                                "Tempo apertada (s)",
+                                styled_input(intervalo_in, pal).into_any_element(),
+                                None,
+                            )
+                            .into_any_element(),
+                        );
+                        "Inserir tecla"
+                    }
+                    InsertKind::Clique => {
+                        let cur_mouse = match mouse {
+                            MouseSide::Esquerdo => "esquerdo",
+                            MouseSide::Direito => "direito",
+                        };
+                        fs.push(
+                            field_wrap(
+                                "Botão do mouse",
+                                render_sub_select(
+                                    "ed-ins-mouse",
+                                    cur_mouse,
+                                    vec![
+                                        (
+                                            "esquerdo".into(),
+                                            Box::new(|this, _| {
+                                                if let Some(SubDialog::InsertDetails {
+                                                    mouse,
+                                                    ..
+                                                }) = &mut this.sub_dialog
+                                                {
+                                                    *mouse = MouseSide::Esquerdo;
+                                                }
+                                            }),
+                                        ),
+                                        (
+                                            "direito".into(),
+                                            Box::new(|this, _| {
+                                                if let Some(SubDialog::InsertDetails {
+                                                    mouse,
+                                                    ..
+                                                }) = &mut this.sub_dialog
+                                                {
+                                                    *mouse = MouseSide::Direito;
+                                                }
+                                            }),
+                                        ),
+                                    ],
+                                    entity.clone(),
+                                ),
+                                None,
+                            )
+                            .into_any_element(),
+                        );
+                        fs.push(
+                            field_wrap("X", styled_input(x_in, pal).into_any_element(), None)
+                                .into_any_element(),
+                        );
+                        fs.push(
+                            field_wrap("Y", styled_input(y_in, pal).into_any_element(), None)
+                                .into_any_element(),
+                        );
+                        fs.push(
+                            field_wrap(
+                                "Nome do botão (opcional)",
+                                styled_input(botao_in, pal).into_any_element(),
+                                None,
+                            )
+                            .into_any_element(),
+                        );
+                        "Inserir clique"
+                    }
+                    InsertKind::Roda => {
+                        fs.push(
+                            field_wrap(
+                                "Passos",
+                                styled_input(passos_in, pal).into_any_element(),
+                                Some("Positivo = para cima; negativo = para baixo."),
+                            )
+                            .into_any_element(),
+                        );
+                        fs.push(
+                            field_wrap("X", styled_input(x_in, pal).into_any_element(), None)
+                                .into_any_element(),
+                        );
+                        fs.push(
+                            field_wrap("Y", styled_input(y_in, pal).into_any_element(), None)
+                                .into_any_element(),
+                        );
+                        "Inserir roda do mouse"
+                    }
+                };
+                fs.push(
+                    field_wrap(
+                        "Tempo (s desde o início)",
+                        styled_input(t_in, pal).into_any_element(),
+                        Some(t_help.as_str()),
+                    )
+                    .into_any_element(),
+                );
+                let ftr = div()
+                    .flex()
+                    .justify_end()
+                    .gap(px(10.0))
+                    .child(
+                        btn(
+                            "ed-sub-cancel",
+                            "Cancelar",
+                            BtnVariant::Default,
+                            BtnSize::Normal,
+                            false,
+                            pal,
                         )
-                        .child(
-                            btn("ed-sub-ok", "OK", BtnVariant::Primary, BtnSize::Normal, false, pal)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.submit_sub_dialog(window, cx);
-                                })),
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.sub_dialog = None;
+                            this.sub_select_open = None;
+                            this.focus_handle.focus(window, cx);
+                            cx.notify();
+                        })),
+                    )
+                    .child(
+                        btn(
+                            "ed-sub-ok",
+                            "Inserir",
+                            BtnVariant::Primary,
+                            BtnSize::Normal,
+                            false,
+                            pal,
                         )
-                        .into_any_element();
-                    (
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.sub_select_open = None;
+                            this.submit_sub_dialog(window, cx);
+                        })),
+                    )
+                    .into_any_element();
+                (title.into(), None, fs, ftr)
+            }
+
+            SubDialog::InsertWait { val_in, .. } => {
+                let fs = vec![styled_input(val_in, pal).into_any_element()];
+                let ftr = div()
+                    .flex()
+                    .justify_end()
+                    .gap(px(10.0))
+                    .mt(px(16.0))
+                    .child(
+                        btn(
+                            "ed-sub-cancel",
+                            "Cancelar",
+                            BtnVariant::Default,
+                            BtnSize::Normal,
+                            false,
+                            pal,
+                        )
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.sub_dialog = None;
+                            this.focus_handle.focus(window, cx);
+                            cx.notify();
+                        })),
+                    )
+                    .child(
+                        btn(
+                            "ed-sub-ok",
+                            "OK",
+                            BtnVariant::Primary,
+                            BtnSize::Normal,
+                            false,
+                            pal,
+                        )
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.submit_sub_dialog(window, cx);
+                        })),
+                    )
+                    .into_any_element();
+                (
                         "Inserir espera".into(),
                         Some("Segundos de espera a inserir antes do evento selecionado (negativo encurta a pausa):".into()),
                         fs,
                         ftr,
                     )
-                }
+            }
 
-                SubDialog::AdjustTime { index, val_in, .. } => {
-                    let fs = vec![styled_input(val_in, pal).into_any_element()];
-                    let ftr = div()
-                        .flex()
-                        .justify_end()
-                        .gap(px(10.0))
-                        .mt(px(16.0))
-                        .child(
-                            btn("ed-sub-cancel", "Cancelar", BtnVariant::Default, BtnSize::Normal, false, pal)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.sub_dialog = None;
-                                    this.focus_handle.focus(window, cx);
-                                    cx.notify();
-                                })),
+            SubDialog::AdjustTime { index, val_in, .. } => {
+                let fs = vec![styled_input(val_in, pal).into_any_element()];
+                let ftr = div()
+                    .flex()
+                    .justify_end()
+                    .gap(px(10.0))
+                    .mt(px(16.0))
+                    .child(
+                        btn(
+                            "ed-sub-cancel",
+                            "Cancelar",
+                            BtnVariant::Default,
+                            BtnSize::Normal,
+                            false,
+                            pal,
                         )
-                        .child(
-                            btn("ed-sub-ok", "OK", BtnVariant::Primary, BtnSize::Normal, false, pal)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.submit_sub_dialog(window, cx);
-                                })),
-                        )
-                        .into_any_element();
-                    (
-                        "Ajustar tempo".into(),
-                        Some(format!(
-                            "Novo instante do evento {} (segundos desde o início):",
-                            index + 1
-                        )),
-                        fs,
-                        ftr,
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.sub_dialog = None;
+                            this.focus_handle.focus(window, cx);
+                            cx.notify();
+                        })),
                     )
-                }
+                    .child(
+                        btn(
+                            "ed-sub-ok",
+                            "OK",
+                            BtnVariant::Primary,
+                            BtnSize::Normal,
+                            false,
+                            pal,
+                        )
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.submit_sub_dialog(window, cx);
+                        })),
+                    )
+                    .into_any_element();
+                (
+                    "Ajustar tempo".into(),
+                    Some(format!(
+                        "Novo instante do evento {} (segundos desde o início):",
+                        index + 1
+                    )),
+                    fs,
+                    ftr,
+                )
+            }
 
-                SubDialog::ShortenWaits { acima_in, para_in, .. } => {
-                    let fs = vec![
-                        field_wrap(
-                            "Esperas acima de (s)",
-                            styled_input(acima_in, pal).into_any_element(),
-                            None,
+            SubDialog::ShortenWaits {
+                acima_in, para_in, ..
+            } => {
+                let fs = vec![
+                    field_wrap(
+                        "Esperas acima de (s)",
+                        styled_input(acima_in, pal).into_any_element(),
+                        None,
+                    )
+                    .into_any_element(),
+                    field_wrap(
+                        "Passam a durar (s)",
+                        styled_input(para_in, pal).into_any_element(),
+                        None,
+                    )
+                    .into_any_element(),
+                ];
+                let ftr = div()
+                    .flex()
+                    .justify_end()
+                    .gap(px(10.0))
+                    .child(
+                        btn(
+                            "ed-sub-cancel",
+                            "Cancelar",
+                            BtnVariant::Default,
+                            BtnSize::Normal,
+                            false,
+                            pal,
                         )
-                        .into_any_element(),
-                        field_wrap(
-                            "Passam a durar (s)",
-                            styled_input(para_in, pal).into_any_element(),
-                            None,
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.sub_dialog = None;
+                            this.sub_select_open = None;
+                            this.focus_handle.focus(window, cx);
+                            cx.notify();
+                        })),
+                    )
+                    .child(
+                        btn(
+                            "ed-sub-ok",
+                            "Encurtar",
+                            BtnVariant::Primary,
+                            BtnSize::Normal,
+                            false,
+                            pal,
                         )
-                        .into_any_element(),
-                    ];
-                    let ftr = div()
-                        .flex()
-                        .justify_end()
-                        .gap(px(10.0))
-                        .child(
-                            btn("ed-sub-cancel", "Cancelar", BtnVariant::Default, BtnSize::Normal, false, pal)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.sub_dialog = None;
-                                    this.sub_select_open = None;
-                                    this.focus_handle.focus(window, cx);
-                                    cx.notify();
-                                })),
-                        )
-                        .child(
-                            btn("ed-sub-ok", "Encurtar", BtnVariant::Primary, BtnSize::Normal, false, pal)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.sub_select_open = None;
-                                    this.submit_sub_dialog(window, cx);
-                                })),
-                        )
-                        .into_any_element();
-                    (
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.sub_select_open = None;
+                            this.submit_sub_dialog(window, cx);
+                        })),
+                    )
+                    .into_any_element();
+                (
                         "Encurtar esperas longas".into(),
                         Some("Toda espera maior que o limite passa a durar o novo valor; o resto do script acompanha.".into()),
                         fs,
                         ftr,
                     )
-                }
+            }
 
-                SubDialog::ConfirmShorten { body, .. } => {
-                    let ftr = div()
-                        .flex()
-                        .justify_end()
-                        .gap(px(10.0))
-                        .child(
-                            btn("ed-sub-cancel", "Cancelar", BtnVariant::Default, BtnSize::Normal, false, pal)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.sub_dialog = None;
-                                    this.focus_handle.focus(window, cx);
-                                    cx.notify();
-                                })),
+            SubDialog::ConfirmShorten { body, .. } => {
+                let ftr = div()
+                    .flex()
+                    .justify_end()
+                    .gap(px(10.0))
+                    .child(
+                        btn(
+                            "ed-sub-cancel",
+                            "Cancelar",
+                            BtnVariant::Default,
+                            BtnSize::Normal,
+                            false,
+                            pal,
                         )
-                        .child(
-                            btn("ed-sub-ok", "Encurtar", BtnVariant::Primary, BtnSize::Normal, false, pal)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.submit_sub_dialog(window, cx);
-                                })),
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.sub_dialog = None;
+                            this.focus_handle.focus(window, cx);
+                            cx.notify();
+                        })),
+                    )
+                    .child(
+                        btn(
+                            "ed-sub-ok",
+                            "Encurtar",
+                            BtnVariant::Primary,
+                            BtnSize::Normal,
+                            false,
+                            pal,
                         )
-                        .into_any_element();
-                    ("Encurtar esperas".into(), Some(body.clone()), vec![], ftr)
-                }
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.submit_sub_dialog(window, cx);
+                        })),
+                    )
+                    .into_any_element();
+                ("Encurtar esperas".into(), Some(body.clone()), vec![], ftr)
+            }
 
-                SubDialog::EditWaitBefore {
-                    index,
-                    wait_in,
-                    deslocar,
-                    ..
-                } => {
-                    let cur_deslocar = *deslocar;
-                    let ent = entity.clone();
-                    let check_row = div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(4.0))
-                        .my(px(6.0))
-                        .child(
-                            div()
-                                .id("ed-wait-shift-toggle")
-                                .flex()
-                                .items_center()
-                                .gap(px(8.0))
-                                .cursor(CursorStyle::PointingHand)
-                                .on_click(move |_, _, cx| {
-                                    ent.update(cx, |this, cx| {
-                                        if let Some(SubDialog::EditWaitBefore {
-                                            deslocar, ..
-                                        }) = &mut this.sub_dialog
-                                        {
-                                            *deslocar = !*deslocar;
-                                            cx.notify();
-                                        }
-                                    });
-                                })
-                                .child(
-                                    div()
-                                        .size(px(16.0))
-                                        .flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .border_1()
-                                        .border_color(if cur_deslocar {
-                                            pal.acento
-                                        } else {
-                                            pal.borda
-                                        })
-                                        .bg(if cur_deslocar { pal.acento } else { pal.campo })
-                                        .text_size(px(11.0))
-                                        .text_color(pal.sobre_acento)
-                                        .child(if cur_deslocar { "✓" } else { "" }),
-                                )
-                                .child(
-                                    div()
-                                        .text_size(px(13.0))
-                                        .text_color(pal.suave)
-                                        .child("Mover os eventos seguintes junto"),
-                                ),
+            SubDialog::EditWaitBefore {
+                index,
+                wait_in,
+                deslocar,
+                ..
+            } => {
+                let cur_deslocar = *deslocar;
+                let ent = entity.clone();
+                let check_row = div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.0))
+                    .my(px(6.0))
+                    .child(
+                        div()
+                            .id("ed-wait-shift-toggle")
+                            .flex()
+                            .items_center()
+                            .gap(px(8.0))
+                            .cursor(CursorStyle::PointingHand)
+                            .on_click(move |_, _, cx| {
+                                ent.update(cx, |this, cx| {
+                                    if let Some(SubDialog::EditWaitBefore { deslocar, .. }) =
+                                        &mut this.sub_dialog
+                                    {
+                                        *deslocar = !*deslocar;
+                                        cx.notify();
+                                    }
+                                });
+                            })
+                            .child(
+                                div()
+                                    .size(px(16.0))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .border_1()
+                                    .border_color(if cur_deslocar { pal.acento } else { pal.borda })
+                                    .bg(if cur_deslocar { pal.acento } else { pal.campo })
+                                    .text_size(px(11.0))
+                                    .text_color(pal.sobre_acento)
+                                    .child(if cur_deslocar { "✓" } else { "" }),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(13.0))
+                                    .text_color(pal.suave)
+                                    .child("Mover os eventos seguintes junto"),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(12.0))
+                            .text_color(pal.mudo)
+                            .child("Desmarcado: só este evento muda de lugar."),
+                    )
+                    .into_any_element();
+                let fs = vec![
+                    field_wrap(
+                        "Espera (s)",
+                        styled_input(wait_in, pal).into_any_element(),
+                        None,
+                    )
+                    .into_any_element(),
+                    check_row,
+                ];
+                let ftr = div()
+                    .flex()
+                    .justify_end()
+                    .gap(px(10.0))
+                    .mt(px(12.0))
+                    .child(
+                        btn(
+                            "ed-sub-cancel",
+                            "Cancelar",
+                            BtnVariant::Default,
+                            BtnSize::Normal,
+                            false,
+                            pal,
                         )
-                        .child(
-                            div()
-                                .text_size(px(12.0))
-                                .text_color(pal.mudo)
-                                .child("Desmarcado: só este evento muda de lugar."),
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.sub_dialog = None;
+                            this.focus_handle.focus(window, cx);
+                            cx.notify();
+                        })),
+                    )
+                    .child(
+                        btn(
+                            "ed-sub-ok",
+                            "Aplicar",
+                            BtnVariant::Primary,
+                            BtnSize::Normal,
+                            false,
+                            pal,
                         )
-                        .into_any_element();
-                    let fs = vec![
-                        field_wrap(
-                            "Espera (s)",
-                            styled_input(wait_in, pal).into_any_element(),
-                            None,
-                        )
-                        .into_any_element(),
-                        check_row,
-                    ];
-                    let ftr = div()
-                        .flex()
-                        .justify_end()
-                        .gap(px(10.0))
-                        .mt(px(12.0))
-                        .child(
-                            btn("ed-sub-cancel", "Cancelar", BtnVariant::Default, BtnSize::Normal, false, pal)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.sub_dialog = None;
-                                    this.focus_handle.focus(window, cx);
-                                    cx.notify();
-                                })),
-                        )
-                        .child(
-                            btn("ed-sub-ok", "Aplicar", BtnVariant::Primary, BtnSize::Normal, false, pal)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.submit_sub_dialog(window, cx);
-                                })),
-                        )
-                        .into_any_element();
-                    (
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.submit_sub_dialog(window, cx);
+                        })),
+                    )
+                    .into_any_element();
+                (
                         format!("Espera antes do evento {}", index + 1),
                         Some("Quanto tempo o evento fica esperando depois do anterior (o primeiro conta desde o início).".into()),
                         fs,
                         ftr,
                     )
-                }
+            }
 
-                SubDialog::InsertMarker {
-                    botao_in,
-                    ate,
-                    timeout_in,
-                    ao_estourar,
-                    ..
-                } => {
-                    let mut fs = Vec::new();
-                    let mut btn_col = div()
+            SubDialog::InsertMarker {
+                botao_in,
+                ate,
+                timeout_in,
+                ao_estourar,
+                ..
+            } => {
+                let mut fs = Vec::new();
+                let mut btn_col = div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.0))
+                    .child(styled_input(botao_in, pal));
+                if !self.botoes.is_empty() {
+                    let mut chips = div()
                         .flex()
-                        .flex_col()
-                        .gap(px(6.0))
-                        .child(styled_input(botao_in, pal));
-                    if !self.botoes.is_empty() {
-                        let mut chips = div()
-                            .flex()
-                            .flex_wrap()
-                            .gap(px(4.0))
-                            .max_h(px(76.0))
-                            .overflow_y_scrollbar();
-                        for (bi, bname) in self.botoes.iter().enumerate() {
-                            let bn = bname.clone();
-                            let b_in = botao_in.clone();
-                            chips = chips.child(
-                                div()
-                                    .id(("ed-mk-chip", bi))
-                                    .px(px(8.0))
-                                    .py(px(3.0))
-                                    .bg(pal.botao)
-                                    .border_1()
-                                    .border_color(pal.borda)
-                                    .text_size(px(11.5))
-                                    .text_color(pal.suave)
-                                    .cursor(CursorStyle::PointingHand)
-                                    .hover(move |s| s.border_color(pal.acento).text_color(pal.texto))
-                                    .on_click(move |_, window, cx| {
-                                        let val = bn.clone();
-                                        b_in.update(cx, |i, cx| i.set_value(val, window, cx));
-                                    })
-                                    .child(bname.clone()),
-                            );
-                        }
-                        btn_col = btn_col.child(chips);
+                        .flex_wrap()
+                        .gap(px(4.0))
+                        .max_h(px(76.0))
+                        .overflow_y_scrollbar();
+                    for (bi, bname) in self.botoes.iter().enumerate() {
+                        let bn = bname.clone();
+                        let b_in = botao_in.clone();
+                        chips = chips.child(
+                            div()
+                                .id(("ed-mk-chip", bi))
+                                .px(px(8.0))
+                                .py(px(3.0))
+                                .bg(pal.botao)
+                                .border_1()
+                                .border_color(pal.borda)
+                                .text_size(px(11.5))
+                                .text_color(pal.suave)
+                                .cursor(CursorStyle::PointingHand)
+                                .hover(move |s| s.border_color(pal.acento).text_color(pal.texto))
+                                .on_click(move |_, window, cx| {
+                                    let val = bn.clone();
+                                    b_in.update(cx, |i, cx| i.set_value(val, window, cx));
+                                })
+                                .child(bname.clone()),
+                        );
                     }
-                    fs.push(
-                        field_wrap("Botão", btn_col.into_any_element(), None).into_any_element(),
-                    );
-                    let cur_ate = match ate {
-                        MarkerAte::Aparecer => "aparecer",
-                        MarkerAte::Sumir => "sumir",
-                    };
-                    fs.push(
-                        field_wrap(
-                            "Esperar até",
-                            render_sub_select(
-                                "ed-mk-ate",
-                                cur_ate,
-                                vec![
-                                    (
-                                        "aparecer".into(),
-                                        Box::new(|this, _| {
-                                            if let Some(SubDialog::InsertMarker { ate, .. }) =
-                                                &mut this.sub_dialog
-                                            {
-                                                *ate = MarkerAte::Aparecer;
-                                            }
-                                        }),
-                                    ),
-                                    (
-                                        "sumir".into(),
-                                        Box::new(|this, _| {
-                                            if let Some(SubDialog::InsertMarker { ate, .. }) =
-                                                &mut this.sub_dialog
-                                            {
-                                                *ate = MarkerAte::Sumir;
-                                            }
-                                        }),
-                                    ),
-                                ],
-                                entity.clone(),
-                            ),
-                            None,
-                        )
+                    btn_col = btn_col.child(chips);
+                }
+                fs.push(field_wrap("Botão", btn_col.into_any_element(), None).into_any_element());
+                let cur_ate = match ate {
+                    MarkerAte::Aparecer => "aparecer",
+                    MarkerAte::Sumir => "sumir",
+                };
+                fs.push(
+                    field_wrap(
+                        "Esperar até",
+                        render_sub_select(
+                            "ed-mk-ate",
+                            cur_ate,
+                            vec![
+                                (
+                                    "aparecer".into(),
+                                    Box::new(|this, _| {
+                                        if let Some(SubDialog::InsertMarker { ate, .. }) =
+                                            &mut this.sub_dialog
+                                        {
+                                            *ate = MarkerAte::Aparecer;
+                                        }
+                                    }),
+                                ),
+                                (
+                                    "sumir".into(),
+                                    Box::new(|this, _| {
+                                        if let Some(SubDialog::InsertMarker { ate, .. }) =
+                                            &mut this.sub_dialog
+                                        {
+                                            *ate = MarkerAte::Sumir;
+                                        }
+                                    }),
+                                ),
+                            ],
+                            entity.clone(),
+                        ),
+                        None,
+                    )
+                    .into_any_element(),
+                );
+                fs.push(
+                    field_wrap(
+                        "Tempo máximo (s)",
+                        styled_input(timeout_in, pal).into_any_element(),
+                        None,
+                    )
+                    .into_any_element(),
+                );
+                let cur_est = match ao_estourar {
+                    MarkerEstourar::Avisar => "avisar",
+                    MarkerEstourar::Parar => "parar",
+                    MarkerEstourar::Pular => "pular",
+                };
+                fs.push(
+                    field_wrap(
+                        "Se estourar",
+                        render_sub_select(
+                            "ed-mk-est",
+                            cur_est,
+                            vec![
+                                (
+                                    "avisar".into(),
+                                    Box::new(|this, _| {
+                                        if let Some(SubDialog::InsertMarker {
+                                            ao_estourar, ..
+                                        }) = &mut this.sub_dialog
+                                        {
+                                            *ao_estourar = MarkerEstourar::Avisar;
+                                        }
+                                    }),
+                                ),
+                                (
+                                    "parar".into(),
+                                    Box::new(|this, _| {
+                                        if let Some(SubDialog::InsertMarker {
+                                            ao_estourar, ..
+                                        }) = &mut this.sub_dialog
+                                        {
+                                            *ao_estourar = MarkerEstourar::Parar;
+                                        }
+                                    }),
+                                ),
+                                (
+                                    "pular".into(),
+                                    Box::new(|this, _| {
+                                        if let Some(SubDialog::InsertMarker {
+                                            ao_estourar, ..
+                                        }) = &mut this.sub_dialog
+                                        {
+                                            *ao_estourar = MarkerEstourar::Pular;
+                                        }
+                                    }),
+                                ),
+                            ],
+                            entity.clone(),
+                        ),
+                        None,
+                    )
+                    .into_any_element(),
+                );
+                fs.push(
+                    div()
+                        .mb(px(16.0))
+                        .text_size(px(12.0))
+                        .line_height(relative(1.5))
+                        .text_color(pal.mudo)
+                        .child("avisar = alerta e segue · parar = encerra · pular = só segue")
                         .into_any_element(),
-                    );
-                    fs.push(
-                        field_wrap(
-                            "Tempo máximo (s)",
-                            styled_input(timeout_in, pal).into_any_element(),
-                            None,
+                );
+                let ftr = div()
+                    .flex()
+                    .justify_end()
+                    .gap(px(10.0))
+                    .child(
+                        btn(
+                            "ed-sub-cancel",
+                            "Cancelar",
+                            BtnVariant::Default,
+                            BtnSize::Normal,
+                            false,
+                            pal,
                         )
-                        .into_any_element(),
-                    );
-                    let cur_est = match ao_estourar {
-                        MarkerEstourar::Avisar => "avisar",
-                        MarkerEstourar::Parar => "parar",
-                        MarkerEstourar::Pular => "pular",
-                    };
-                    fs.push(
-                        field_wrap(
-                            "Se estourar",
-                            render_sub_select(
-                                "ed-mk-est",
-                                cur_est,
-                                vec![
-                                    (
-                                        "avisar".into(),
-                                        Box::new(|this, _| {
-                                            if let Some(SubDialog::InsertMarker {
-                                                ao_estourar,
-                                                ..
-                                            }) = &mut this.sub_dialog
-                                            {
-                                                *ao_estourar = MarkerEstourar::Avisar;
-                                            }
-                                        }),
-                                    ),
-                                    (
-                                        "parar".into(),
-                                        Box::new(|this, _| {
-                                            if let Some(SubDialog::InsertMarker {
-                                                ao_estourar,
-                                                ..
-                                            }) = &mut this.sub_dialog
-                                            {
-                                                *ao_estourar = MarkerEstourar::Parar;
-                                            }
-                                        }),
-                                    ),
-                                    (
-                                        "pular".into(),
-                                        Box::new(|this, _| {
-                                            if let Some(SubDialog::InsertMarker {
-                                                ao_estourar,
-                                                ..
-                                            }) = &mut this.sub_dialog
-                                            {
-                                                *ao_estourar = MarkerEstourar::Pular;
-                                            }
-                                        }),
-                                    ),
-                                ],
-                                entity.clone(),
-                            ),
-                            None,
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.sub_dialog = None;
+                            this.sub_select_open = None;
+                            this.focus_handle.focus(window, cx);
+                            cx.notify();
+                        })),
+                    )
+                    .child(
+                        btn(
+                            "ed-sub-ok",
+                            "Inserir",
+                            BtnVariant::Primary,
+                            BtnSize::Normal,
+                            false,
+                            pal,
                         )
-                        .into_any_element(),
-                    );
-                    fs.push(
-                        div()
-                            .mb(px(16.0))
-                            .text_size(px(12.0))
-                            .line_height(relative(1.5))
-                            .text_color(pal.mudo)
-                            .child("avisar = alerta e segue · parar = encerra · pular = só segue")
-                            .into_any_element(),
-                    );
-                    let ftr = div()
-                        .flex()
-                        .justify_end()
-                        .gap(px(10.0))
-                        .child(
-                            btn("ed-sub-cancel", "Cancelar", BtnVariant::Default, BtnSize::Normal, false, pal)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.sub_dialog = None;
-                                    this.sub_select_open = None;
-                                    this.focus_handle.focus(window, cx);
-                                    cx.notify();
-                                })),
-                        )
-                        .child(
-                            btn("ed-sub-ok", "Inserir", BtnVariant::Primary, BtnSize::Normal, false, pal)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.sub_select_open = None;
-                                    this.submit_sub_dialog(window, cx);
-                                })),
-                        )
-                        .into_any_element();
-                    (
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.sub_select_open = None;
+                            this.submit_sub_dialog(window, cx);
+                        })),
+                    )
+                    .into_any_element();
+                (
                         "Marcador de verificação".into(),
                         Some("A reprodução espera aqui até a condição acontecer (o tempo gasto não atrapalha o ritmo do resto).".into()),
                         fs,
                         ftr,
                     )
-                }
+            }
 
-                SubDialog::ConfirmTrim { before, count, .. } => {
-                    let body = format!(
-                        "Apagar os {count} evento(s) {} do selecionado?",
-                        if *before { "antes" } else { "depois" }
-                    );
-                    let ftr = div()
-                        .flex()
-                        .justify_end()
-                        .gap(px(10.0))
-                        .child(
-                            btn("ed-sub-cancel", "Cancelar", BtnVariant::Default, BtnSize::Normal, false, pal)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.sub_dialog = None;
-                                    this.focus_handle.focus(window, cx);
-                                    cx.notify();
-                                })),
+            SubDialog::ConfirmTrim { before, count, .. } => {
+                let body = format!(
+                    "Apagar os {count} evento(s) {} do selecionado?",
+                    if *before { "antes" } else { "depois" }
+                );
+                let ftr = div()
+                    .flex()
+                    .justify_end()
+                    .gap(px(10.0))
+                    .child(
+                        btn(
+                            "ed-sub-cancel",
+                            "Cancelar",
+                            BtnVariant::Default,
+                            BtnSize::Normal,
+                            false,
+                            pal,
                         )
-                        .child(
-                            btn("ed-sub-ok", "Apagar", BtnVariant::Danger, BtnSize::Normal, false, pal)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.submit_sub_dialog(window, cx);
-                                })),
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.sub_dialog = None;
+                            this.focus_handle.focus(window, cx);
+                            cx.notify();
+                        })),
+                    )
+                    .child(
+                        btn(
+                            "ed-sub-ok",
+                            "Apagar",
+                            BtnVariant::Danger,
+                            BtnSize::Normal,
+                            false,
+                            pal,
                         )
-                        .into_any_element();
-                    ("Cortar".into(), Some(body), vec![], ftr)
-                }
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.submit_sub_dialog(window, cx);
+                        })),
+                    )
+                    .into_any_element();
+                ("Cortar".into(), Some(body), vec![], ftr)
+            }
 
-                SubDialog::TailWait { val_in, .. } => {
-                    let fs = vec![styled_input(val_in, pal).into_any_element()];
-                    let ftr = div()
-                        .flex()
-                        .justify_end()
-                        .gap(px(10.0))
-                        .mt(px(16.0))
-                        .child(
-                            btn("ed-sub-cancel", "Cancelar", BtnVariant::Default, BtnSize::Normal, false, pal)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.sub_dialog = None;
-                                    this.focus_handle.focus(window, cx);
-                                    cx.notify();
-                                })),
+            SubDialog::TailWait { val_in, .. } => {
+                let fs = vec![styled_input(val_in, pal).into_any_element()];
+                let ftr = div()
+                    .flex()
+                    .justify_end()
+                    .gap(px(10.0))
+                    .mt(px(16.0))
+                    .child(
+                        btn(
+                            "ed-sub-cancel",
+                            "Cancelar",
+                            BtnVariant::Default,
+                            BtnSize::Normal,
+                            false,
+                            pal,
                         )
-                        .child(
-                            btn("ed-sub-ok", "OK", BtnVariant::Primary, BtnSize::Normal, false, pal)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.submit_sub_dialog(window, cx);
-                                })),
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.sub_dialog = None;
+                            this.focus_handle.focus(window, cx);
+                            cx.notify();
+                        })),
+                    )
+                    .child(
+                        btn(
+                            "ed-sub-ok",
+                            "OK",
+                            BtnVariant::Primary,
+                            BtnSize::Normal,
+                            false,
+                            pal,
                         )
-                        .into_any_element();
-                    (
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.submit_sub_dialog(window, cx);
+                        })),
+                    )
+                    .into_any_element();
+                (
                         "Espera final".into(),
                         Some("Segundos que a reprodução espera DEPOIS da última ação antes de recomeçar o loop (ex.: se o jogo só termina 3 min depois do último clique):".into()),
                         fs,
                         ftr,
                     )
-                }
+            }
 
-                SubDialog::UnsavedClose => {
-                    let ftr = div()
-                        .flex()
-                        .justify_end()
-                        .gap(px(10.0))
-                        .child(
-                            btn(
-                                "ed-unsaved-cont",
-                                "Continuar editando",
-                                BtnVariant::Default,
-                                BtnSize::Normal,
-                                false,
-                                pal,
-                            )
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.sub_dialog = None;
-                                this.focus_handle.focus(window, cx);
-                                cx.notify();
-                            })),
+            SubDialog::UnsavedClose => {
+                let ftr = div()
+                    .flex()
+                    .justify_end()
+                    .gap(px(10.0))
+                    .child(
+                        btn(
+                            "ed-unsaved-cont",
+                            "Continuar editando",
+                            BtnVariant::Default,
+                            BtnSize::Normal,
+                            false,
+                            pal,
                         )
-                        .child(
-                            btn(
-                                "ed-unsaved-disc",
-                                "Descartar",
-                                BtnVariant::Danger,
-                                BtnSize::Normal,
-                                false,
-                                pal,
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.close_now(cx);
-                            })),
-                        )
-                        .child(
-                            btn(
-                                "ed-unsaved-save",
-                                "Salvar",
-                                BtnVariant::Primary,
-                                BtnSize::Normal,
-                                false,
-                                pal,
-                            )
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.submit_sub_dialog(window, cx);
-                            })),
-                        )
-                        .into_any_element();
-                    (
-                        "Editar gravação".into(),
-                        Some("Salvar as alterações antes de fechar?".into()),
-                        vec![],
-                        ftr,
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.sub_dialog = None;
+                            this.focus_handle.focus(window, cx);
+                            cx.notify();
+                        })),
                     )
-                }
-            };
+                    .child(
+                        btn(
+                            "ed-unsaved-disc",
+                            "Descartar",
+                            BtnVariant::Danger,
+                            BtnSize::Normal,
+                            false,
+                            pal,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.close_now(cx);
+                        })),
+                    )
+                    .child(
+                        btn(
+                            "ed-unsaved-save",
+                            "Salvar",
+                            BtnVariant::Primary,
+                            BtnSize::Normal,
+                            false,
+                            pal,
+                        )
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.submit_sub_dialog(window, cx);
+                        })),
+                    )
+                    .into_any_element();
+                (
+                    "Editar gravação".into(),
+                    Some("Salvar as alterações antes de fechar?".into()),
+                    vec![],
+                    ftr,
+                )
+            }
+        };
 
         let mut inner_box = div()
             .flex_1()
@@ -3168,12 +3415,15 @@ impl ScriptEditorModal {
             .flex()
             .flex_col()
             .track_focus(&self.sub_focus)
-            .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| {
-                if this.sub_select_open.is_some() {
-                    this.sub_select_open = None;
-                    cx.notify();
-                }
-            }))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    if this.sub_select_open.is_some() {
+                        this.sub_select_open = None;
+                        cx.notify();
+                    }
+                }),
+            )
             .on_action(cx.listener(|this, _: &Escape, window, cx| {
                 cx.stop_propagation();
                 if let Some(
@@ -3198,25 +3448,24 @@ impl ScriptEditorModal {
             .on_modifiers_changed(cx.listener(|this, ev: &ModifiersChangedEvent, window, cx| {
                 this.capture_modifier_from_event(ev, window, cx);
             }))
-            .on_key_down(cx.listener(|this, ev: &gpui_kit::KeyDownEvent, window, cx| {
-                cx.stop_propagation();
-                if this.capture_key_from_event(&ev.keystroke.key, window, cx) {
-                    return;
-                }
-                if ev.keystroke.key == "escape" {
-                    this.sub_dialog = None;
-                    this.sub_select_open = None;
-                    this.focus_handle.focus(window, cx);
-                    cx.notify();
-                } else if ev.keystroke.key == "enter"
-                    && matches!(
-                        this.sub_dialog,
-                        Some(SubDialog::InsertKind { .. })
-                    )
-                {
-                    this.submit_sub_dialog(window, cx);
-                }
-            }));
+            .on_key_down(
+                cx.listener(|this, ev: &gpui_kit::KeyDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    if this.capture_key_from_event(&ev.keystroke.key, window, cx) {
+                        return;
+                    }
+                    if ev.keystroke.key == "escape" {
+                        this.sub_dialog = None;
+                        this.sub_select_open = None;
+                        this.focus_handle.focus(window, cx);
+                        cx.notify();
+                    } else if ev.keystroke.key == "enter"
+                        && matches!(this.sub_dialog, Some(SubDialog::InsertKind { .. }))
+                    {
+                        this.submit_sub_dialog(window, cx);
+                    }
+                }),
+            );
 
         if is_ed_marcador {
             box_el = box_el
@@ -3580,7 +3829,11 @@ impl Render for ScriptEditorModal {
                     .text_size(px(12.0))
                     .text_color(pal.mudo)
                     .child("Contagem")
-                    .child(div().w(px(64.0)).child(styled_input(&self.contagem_input, pal)))
+                    .child(
+                        div()
+                            .w(px(64.0))
+                            .child(styled_input(&self.contagem_input, pal)),
+                    )
                     .child("s"),
             )
             .child({
@@ -3761,25 +4014,31 @@ impl Render for ScriptEditorModal {
                     .border_color(pal.linha)
                     .cursor(CursorStyle::PointingHand)
                     .when(is_feito, |d| d.opacity(0.55))
-                    .on_click(cx.listener(move |this, ev: &gpui_kit::ClickEvent, window, cx| {
-                        let mods = ev.modifiers();
-                        this.selected = compute_selection(
-                            &this.selected,
-                            &mut this.anchor,
-                            idx,
-                            mods.shift,
-                            mods.control || mods.platform,
-                        );
-                        this.focus_handle.focus(window, cx);
-                        if ev.click_count() == 2 {
-                            this.open_edit_event(window, cx);
-                        } else {
-                            cx.notify();
-                        }
-                    }));
+                    .on_click(
+                        cx.listener(move |this, ev: &gpui_kit::ClickEvent, window, cx| {
+                            let mods = ev.modifiers();
+                            this.selected = compute_selection(
+                                &this.selected,
+                                &mut this.anchor,
+                                idx,
+                                mods.shift,
+                                mods.control || mods.platform,
+                            );
+                            this.focus_handle.focus(window, cx);
+                            if ev.click_count() == 2 {
+                                this.open_edit_event(window, cx);
+                            } else {
+                                cx.notify();
+                            }
+                        }),
+                    );
 
                 if is_atual {
-                    tr = tr.bg(opaque_blend(gpui_kit::rgb(0x4d7cff).into(), pal.cartao, 0.16));
+                    tr = tr.bg(opaque_blend(
+                        gpui_kit::rgb(0x4d7cff).into(),
+                        pal.cartao,
+                        0.16,
+                    ));
                 } else if is_sel {
                     tr = tr.bg(pal.campo);
                 }
@@ -3920,7 +4179,10 @@ impl Render for ScriptEditorModal {
             String::new()
         };
         let cauda_str = if self.cauda > 0.0 {
-            format!(", mais espera final {} s", fmt_g(self.cauda).replace('.', ","))
+            format!(
+                ", mais espera final {} s",
+                fmt_g(self.cauda).replace('.', ",")
+            )
         } else {
             " (sem espera final)".to_string()
         };
@@ -3944,11 +4206,7 @@ impl Render for ScriptEditorModal {
             .child(footer_summary);
 
         for prob in &self.problemas {
-            footer_left = footer_left.child(
-                div()
-                    .text_color(pal.aviso)
-                    .child(format!("⚠ {prob}")),
-            );
+            footer_left = footer_left.child(div().text_color(pal.aviso).child(format!("⚠ {prob}")));
         }
 
         let dialog = div()

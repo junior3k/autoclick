@@ -4,8 +4,7 @@ use crate::dialogs::{ensure_utf8_bom, save_csv_dialog_sync};
 use crate::state::{GlobalAppModel, LayoutMode};
 use crate::theme::AppPalette;
 use crate::ui::widgets::{
-    BtnSize, BtnVariant, btn, card_box, form_row, left_accent_stripe, square_checkbox,
-    styled_input,
+    BtnSize, BtnVariant, btn, card_box, form_row, left_accent_stripe, square_checkbox, styled_input,
 };
 use autoclick_application::game_service::{
     create_game, delete_game, detect_game_from_screen, detect_roblox_game,
@@ -59,18 +58,16 @@ fn fmt_stat_num(v: f64) -> String {
 }
 
 fn count_pngs_in_dir(dir: &std::path::Path) -> usize {
-    std::fs::read_dir(dir)
-        .ok()
-        .map_or(0, |rd| {
-            rd.flatten()
-                .filter(|e| {
-                    e.path()
-                        .extension()
-                        .and_then(|s| s.to_str())
-                        .is_some_and(|ext| ext.eq_ignore_ascii_case("png"))
-                })
-                .count()
-        })
+    std::fs::read_dir(dir).ok().map_or(0, |rd| {
+        rd.flatten()
+            .filter(|e| {
+                e.path()
+                    .extension()
+                    .and_then(|s| s.to_str())
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("png"))
+            })
+            .count()
+    })
 }
 
 pub struct JogosPage {
@@ -708,11 +705,8 @@ impl Render for JogosPage {
                                 let ctx = model.read(cx).ctx.clone();
                                 match create_game(&ctx, &nome, "") {
                                     Ok(created) => {
-                                        let _ = switch_game_with_reason(
-                                            &ctx,
-                                            &created.slug,
-                                            "novo",
-                                        );
+                                        let _ =
+                                            switch_game_with_reason(&ctx, &created.slug, "novo");
                                         model.update(cx, |m, cx| {
                                             m.config = get_config(&m.ctx);
                                             m.games = list_all_games(&m.ctx);
@@ -897,8 +891,7 @@ impl Render for JogosPage {
                                     .games
                                     .iter()
                                     .find(|g| g.slug == this.selected_slug)
-                                    .map(|g| g.ids.join(", "))
-                                    .unwrap_or_default();
+                                    .map_or_default(|g| g.ids.join(", "));
                                 let ass = this.assinatura_in.read(cx).value().to_string();
                                 match update_game(
                                     &ctx,
@@ -1086,8 +1079,7 @@ impl Render for JogosPage {
                                         .games
                                         .iter()
                                         .find(|g| g.slug == this.selected_slug)
-                                        .map(|g| g.assinatura.join(", "))
-                                        .unwrap_or_default();
+                                        .map_or_default(|g| g.assinatura.join(", "));
                                     match update_game(
                                         &ctx,
                                         &this.selected_slug,

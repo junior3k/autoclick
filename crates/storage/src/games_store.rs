@@ -191,12 +191,9 @@ pub fn current_roblox_ids(log_dir: Option<&Path>) -> Vec<String> {
         return Vec::new();
     };
     let meta = fs::metadata(&file).ok();
-    let key = meta.as_ref().map(|m| {
-        (
-            m.modified().unwrap_or(SystemTime::UNIX_EPOCH),
-            m.len(),
-        )
-    });
+    let key = meta
+        .as_ref()
+        .map(|m| (m.modified().unwrap_or(SystemTime::UNIX_EPOCH), m.len()));
     if let (Some((mtime, len)), Ok(g)) = (key, CACHE.lock())
         && let Some(ref c) = *g
         && c.file == file

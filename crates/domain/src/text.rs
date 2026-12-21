@@ -65,9 +65,8 @@ fn longest_common_substring(
     curr.clear();
     curr.resize(m + 1, 0);
     let (mut best_i, mut best_j, mut best_n) = (a0, b0, 0usize);
-    for i in a0..a1 {
+    for (i, &ai) in a.iter().enumerate().take(a1).skip(a0) {
         curr[0] = 0;
-        let ai = a[i];
         for (off, &bj) in b[b0..b1].iter().enumerate() {
             if ai == bj {
                 let len = prev[off] + 1;

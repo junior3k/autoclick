@@ -54,11 +54,7 @@ impl AjudaPage {
     pub fn new(cx: &mut Context<Self>) -> Self {
         let model = cx.global::<GlobalAppModel>().0.clone();
         cx.observe(&model, |_, _, cx| cx.notify()).detach();
-        let saved = model
-            .read(cx)
-            .ui_prefs
-            .ajuda_topico
-            .min(TOPICOS.len() - 1);
+        let saved = model.read(cx).ui_prefs.ajuda_topico.min(TOPICOS.len() - 1);
         Self { active_idx: saved }
     }
 }

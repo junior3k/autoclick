@@ -363,7 +363,9 @@ impl Render for HistoricoPage {
                             .text_size(px(12.0))
                             .text_color(pal.mudo)
                             .text_center()
-                            .child("Ainda não há sessões. Grave ou reproduza algo e ela aparece aqui."),
+                            .child(
+                                "Ainda não há sessões. Grave ou reproduza algo e ela aparece aqui.",
+                            ),
                     ),
             );
         } else {

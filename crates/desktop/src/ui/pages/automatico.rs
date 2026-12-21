@@ -1083,7 +1083,9 @@ impl Render for AutomaticoPage {
                 if modo == AutoMode::Imagem {
                     card_mais = card_mais.child(form_row_with_error(
                         "Tamanho dos botões",
-                        Some("“auto” acha sozinho. Ou um número (1 = tamanho original, 0.6 = 60%)."),
+                        Some(
+                            "“auto” acha sozinho. Ou um número (1 = tamanho original, 0.6 = 60%).",
+                        ),
                         self.field_err("escala"),
                         div()
                             .w(px(64.0))
@@ -1356,11 +1358,7 @@ impl Render for AutomaticoPage {
         }
 
         if let Some(ref state) = self.preview_state {
-            let mut resultado = div()
-                .w_full()
-                .min_w_0()
-                .flex()
-                .flex_col();
+            let mut resultado = div().w_full().min_w_0().flex().flex_col();
             match state {
                 PreviewViewState::Loading => {
                     resultado = resultado.child(
@@ -1424,19 +1422,18 @@ impl Render for AutomaticoPage {
                     } else {
                         let mut list = div().flex().flex_col().gap(px(6.0));
                         for a in &result.achados {
-                            let conf_txt = if a.confianca > 0.0
-                                && (a.confianca - 1.0).abs() > 1e-6
+                            let conf_txt = if a.confianca > 0.0 && (a.confianca - 1.0).abs() > 1e-6
                             {
                                 format!(", confiança {}", a.confianca)
                             } else {
                                 String::new()
                             };
-                            list = list.child(
-                                div().text_size(px(13.0)).text_color(pal.ok).child(format!(
+                            list = list.child(div().text_size(px(13.0)).text_color(pal.ok).child(
+                                format!(
                                     "✔ {} — {}{conf_txt}, clique em ({}, {})",
                                     a.nome, a.acao, a.x, a.y
-                                )),
-                            );
+                                ),
+                            ));
                         }
                         resultado = resultado.child(
                             div()
@@ -1445,7 +1442,12 @@ impl Render for AutomaticoPage {
                                 .max_h(max_h_resultado)
                                 .flex()
                                 .flex_col()
-                                .child(list.id("auto-res-list").flex_1().min_h_0().overflow_y_scrollbar()),
+                                .child(
+                                    list.id("auto-res-list")
+                                        .flex_1()
+                                        .min_h_0()
+                                        .overflow_y_scrollbar(),
+                                ),
                         );
                     }
                 }

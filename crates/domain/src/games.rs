@@ -274,21 +274,20 @@ pub fn game_statistics(sessions: &[Value]) -> Vec<Value> {
             Some(v) if truthy(v) => py_str(Some(v)),
             _ => GENERAL_SLUG.to_string(),
         };
-        let pos = match row_idx.get(&slug).copied() {
-            Some(idx) => idx,
-            None => {
-                let idx = rows.len();
-                row_idx.insert(slug.clone(), idx);
-                rows.push(Row {
-                    jogo: slug,
-                    sessoes: 0,
-                    segundos: 0.0,
-                    voltas: 0,
-                    acoes: 0,
-                    botoes: Map::new(),
-                });
-                idx
-            }
+        let pos = if let Some(idx) = row_idx.get(&slug).copied() {
+            idx
+        } else {
+            let idx = rows.len();
+            row_idx.insert(slug.clone(), idx);
+            rows.push(Row {
+                jogo: slug,
+                sessoes: 0,
+                segundos: 0.0,
+                voltas: 0,
+                acoes: 0,
+                botoes: Map::new(),
+            });
+            idx
         };
         let r = &mut rows[pos];
         r.sessoes += 1;

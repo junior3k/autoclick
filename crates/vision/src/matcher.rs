@@ -176,9 +176,13 @@ unsafe fn correlate_gray_row_avx2(
     norm: f64,
 ) {
     #[cfg(target_arch = "x86")]
-    use std::arch::x86::{_mm256_broadcast_ss, _mm256_fmadd_ps, _mm256_loadu_ps, _mm256_setzero_ps, _mm256_storeu_ps};
+    use std::arch::x86::{
+        _mm256_broadcast_ss, _mm256_fmadd_ps, _mm256_loadu_ps, _mm256_setzero_ps, _mm256_storeu_ps,
+    };
     #[cfg(target_arch = "x86_64")]
-    use std::arch::x86_64::{_mm256_broadcast_ss, _mm256_fmadd_ps, _mm256_loadu_ps, _mm256_setzero_ps, _mm256_storeu_ps};
+    use std::arch::x86_64::{
+        _mm256_broadcast_ss, _mm256_fmadd_ps, _mm256_loadu_ps, _mm256_setzero_ps, _mm256_storeu_ps,
+    };
 
     let iw = tbl.iw;
     let sum = &tbl.sum;
@@ -195,16 +199,14 @@ unsafe fn correlate_gray_row_avx2(
         let mut vars = [0.0f64; 8];
         while x + 8 <= mw {
             let mut any_nonzero = false;
-            for lane in 0..8 {
+            for (lane, slot) in vars.iter_mut().enumerate() {
                 let xl = x + lane;
                 let a1 = sum[row_yth + xl + tw] - sum[row_y + xl + tw] - sum[row_yth + xl]
                     + sum[row_y + xl];
-                let a2 = sum_sq[row_yth + xl + tw]
-                    - sum_sq[row_y + xl + tw]
-                    - sum_sq[row_yth + xl]
+                let a2 = sum_sq[row_yth + xl + tw] - sum_sq[row_y + xl + tw] - sum_sq[row_yth + xl]
                     + sum_sq[row_y + xl];
                 let var = a2 - a1 * a1 * inv_n;
-                vars[lane] = var;
+                *slot = var;
                 if var > 1e-6 {
                     any_nonzero = true;
                 }
@@ -251,7 +253,8 @@ unsafe fn correlate_gray_row_avx2(
     // Scalar tail for remaining `< 8` positions.
     for (off, dst) in row[x..].iter_mut().enumerate() {
         let xl = x + off;
-        let a1 = sum[row_yth + xl + tw] - sum[row_y + xl + tw] - sum[row_yth + xl] + sum[row_y + xl];
+        let a1 =
+            sum[row_yth + xl + tw] - sum[row_y + xl + tw] - sum[row_yth + xl] + sum[row_y + xl];
         let a2 = sum_sq[row_yth + xl + tw] - sum_sq[row_y + xl + tw] - sum_sq[row_yth + xl]
             + sum_sq[row_y + xl];
         let var = a2 - a1 * a1 * inv_n;
@@ -300,10 +303,9 @@ unsafe fn correlate_bgr_row_avx2(
             let row_yth = (y + th) * iw;
             let a1 = tbl.sum[row_yth + x + tw] - tbl.sum[row_y + x + tw] - tbl.sum[row_yth + x]
                 + tbl.sum[row_y + x];
-            let a2 = tbl.sum_sq[row_yth + x + tw]
-                - tbl.sum_sq[row_y + x + tw]
-                - tbl.sum_sq[row_yth + x]
-                + tbl.sum_sq[row_y + x];
+            let a2 =
+                tbl.sum_sq[row_yth + x + tw] - tbl.sum_sq[row_y + x + tw] - tbl.sum_sq[row_yth + x]
+                    + tbl.sum_sq[row_y + x];
             var += a2 - a1 * a1 * inv_n;
         }
         if var <= 1e-6 {
@@ -413,7 +415,13 @@ fn correlate_gray_centered(
 }
 
 #[allow(unsafe_code)]
-fn correlate_gray_max(base: &CachedPlane, t0: &[f32], tw: usize, th: usize, norm2: f64) -> Option<f32> {
+fn correlate_gray_max(
+    base: &CachedPlane,
+    t0: &[f32],
+    tw: usize,
+    th: usize,
+    norm2: f64,
+) -> Option<f32> {
     let (bw, bh) = (base.plane.w, base.plane.h);
     if tw > bw || th > bh || tw == 0 || th == 0 {
         return None;
@@ -502,8 +510,16 @@ fn correlate_bgr_best_pos(
     let (mw, mh) = (bw - tw + 1, bh - th + 1);
     let inv_n = 1.0 / (tw * th) as f64;
     let norm = norm2.sqrt();
-    let integrals = [base[0].integrals(), base[1].integrals(), base[2].integrals()];
-    let base_v = [&base[0].plane.v[..], &base[1].plane.v[..], &base[2].plane.v[..]];
+    let integrals = [
+        base[0].integrals(),
+        base[1].integrals(),
+        base[2].integrals(),
+    ];
+    let base_v = [
+        &base[0].plane.v[..],
+        &base[1].plane.v[..],
+        &base[2].plane.v[..],
+    ];
     let t0_v = [&t0[0].v[..], &t0[1].v[..], &t0[2].v[..]];
 
     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
@@ -518,7 +534,18 @@ fn correlate_bgr_best_pos(
         if use_avx2 {
             // SAFETY: Guarded by runtime CPU feature detection.
             unsafe {
-                correlate_bgr_row_avx2(y, &mut row_buf, bw, tw, th, base_v, t0_v, integrals, inv_n, norm);
+                correlate_bgr_row_avx2(
+                    y,
+                    &mut row_buf,
+                    bw,
+                    tw,
+                    th,
+                    base_v,
+                    t0_v,
+                    integrals,
+                    inv_n,
+                    norm,
+                );
             }
         } else {
             for (x, dst) in row_buf.iter_mut().enumerate() {
@@ -527,10 +554,11 @@ fn correlate_bgr_best_pos(
                     let iw = tbl.iw;
                     let row_y = y * iw;
                     let row_yth = (y + th) * iw;
-                    let a1 = tbl.sum[row_yth + x + tw] - tbl.sum[row_y + x + tw]
-                        - tbl.sum[row_yth + x]
-                        + tbl.sum[row_y + x];
-                    let a2 = tbl.sum_sq[row_yth + x + tw] - tbl.sum_sq[row_y + x + tw]
+                    let a1 =
+                        tbl.sum[row_yth + x + tw] - tbl.sum[row_y + x + tw] - tbl.sum[row_yth + x]
+                            + tbl.sum[row_y + x];
+                    let a2 = tbl.sum_sq[row_yth + x + tw]
+                        - tbl.sum_sq[row_y + x + tw]
                         - tbl.sum_sq[row_yth + x]
                         + tbl.sum_sq[row_y + x];
                     var += a2 - a1 * a1 * inv_n;
@@ -544,7 +572,10 @@ fn correlate_bgr_best_pos(
                     let mut dot = 0.0f32;
                     for j in 0..th {
                         let o = (y + j) * bw + x;
-                        dot += dot_product_scalar(&t0_v[c][j * tw..(j + 1) * tw], &base_v[c][o..o + tw]);
+                        dot += dot_product_scalar(
+                            &t0_v[c][j * tw..(j + 1) * tw],
+                            &base_v[c][o..o + tw],
+                        );
                     }
                     num += f64::from(dot);
                 }
@@ -560,10 +591,10 @@ fn correlate_bgr_best_pos(
                 let iw = tbl.iw;
                 let row_y = y * iw;
                 let row_yth = (y + th) * iw;
-                let a1 = tbl.sum[row_yth + x + tw] - tbl.sum[row_y + x + tw]
-                    - tbl.sum[row_yth + x]
+                let a1 = tbl.sum[row_yth + x + tw] - tbl.sum[row_y + x + tw] - tbl.sum[row_yth + x]
                     + tbl.sum[row_y + x];
-                let a2 = tbl.sum_sq[row_yth + x + tw] - tbl.sum_sq[row_y + x + tw]
+                let a2 = tbl.sum_sq[row_yth + x + tw]
+                    - tbl.sum_sq[row_y + x + tw]
                     - tbl.sum_sq[row_yth + x]
                     + tbl.sum_sq[row_y + x];
                 var += a2 - a1 * a1 * inv_n;
@@ -577,7 +608,8 @@ fn correlate_bgr_best_pos(
                 let mut dot = 0.0f32;
                 for j in 0..th {
                     let o = (y + j) * bw + x;
-                    dot += dot_product_scalar(&t0_v[c][j * tw..(j + 1) * tw], &base_v[c][o..o + tw]);
+                    dot +=
+                        dot_product_scalar(&t0_v[c][j * tw..(j + 1) * tw], &base_v[c][o..o + tw]);
                 }
                 num += f64::from(dot);
             }
@@ -629,7 +661,11 @@ pub fn correlate(base: &[&CachedPlane], t: &[Plane]) -> Option<CorrelationMap> {
     let compute_row = |y: usize, row: &mut [f32]| {
         #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
         if use_avx2 && base.len() == 3 && t0.len() == 3 {
-            let base_v = [&base[0].plane.v[..], &base[1].plane.v[..], &base[2].plane.v[..]];
+            let base_v = [
+                &base[0].plane.v[..],
+                &base[1].plane.v[..],
+                &base[2].plane.v[..],
+            ];
             let t0_v = [&t0[0].v[..], &t0[1].v[..], &t0[2].v[..]];
             let ints = [integrals[0], integrals[1], integrals[2]];
             // SAFETY: Guarded by `is_x86_feature_detected!("avx2") && is_x86_feature_detected!("fma")`.
@@ -702,12 +738,14 @@ struct PreparedTemplate {
     bgr_norm2: f64,
 }
 
+type PreparedTemplateCache = HashMap<(usize, usize, u32), Arc<PreparedTemplate>>;
+static PREPARED_TEMPLATE_CACHE: LazyLock<Mutex<PreparedTemplateCache>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
 fn prepare_template(tpl: &BgrImage, scale: f64) -> Option<Arc<PreparedTemplate>> {
     let scale_milli = (scale * 1000.0).round() as u32;
-    static CACHE: LazyLock<Mutex<HashMap<(usize, usize, u32), Arc<PreparedTemplate>>>> =
-        LazyLock::new(|| Mutex::new(HashMap::new()));
     let key = (tpl.w, tpl.h, scale_milli);
-    if let Ok(g) = CACHE.lock()
+    if let Ok(g) = PREPARED_TEMPLATE_CACHE.lock()
         && let Some(hit) = g.get(&key)
         && hit.orig_bgr == tpl.bgr
     {
@@ -745,7 +783,7 @@ fn prepare_template(tpl: &BgrImage, scale: f64) -> Option<Arc<PreparedTemplate>>
         bgr_t0,
         bgr_norm2,
     });
-    if let Ok(mut g) = CACHE.lock() {
+    if let Ok(mut g) = PREPARED_TEMPLATE_CACHE.lock() {
         if g.len() >= 256 {
             g.clear();
         }
@@ -915,7 +953,14 @@ fn hits_at_scale<T: Borrow<BgrImage> + Sync>(
     } else {
         let mut v = Vec::new();
         for (name, tpl) in tpls {
-            v.extend(match_template(scene, tpl.borrow(), name, scale, confidence, true));
+            v.extend(match_template(
+                scene,
+                tpl.borrow(),
+                name,
+                scale,
+                confidence,
+                true,
+            ));
         }
         v
     };

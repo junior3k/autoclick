@@ -36,7 +36,9 @@ fn field_kind(key: &str) -> Option<FieldKind> {
         "captura_modo" => FieldKind::Options(&["auto", "wgc", "gdi"]),
         "som_volta" | "som_gravacao" | "som_reproducao" | "som_contagem" | "detectar_jogo"
         | "checar_janela" | "teclado" | "gravar_roda" | "passo_esconder" | "voltar_esconder"
-        | "atualizar_ao_abrir" | "icone_bandeja" | "notificar_windows" => FieldKind::Bool,
+        | "atualizar_ao_abrir" | "icone_bandeja" | "notificar_windows" | "osd_ativo"
+        | "osd_estado" | "osd_metricas" | "osd_atalhos" | "osd_jogo" | "osd_coordenadas"
+        | "osd_destravado" => FieldKind::Bool,
         "som_tipo" => FieldKind::Options(&["sino", "gota", "marimba", "discreto", "arquivo"]),
         "som_volume" => FieldKind::Float(0.0, 100.0),
         "som_arquivo" | "log" | "relatorio" | "webhook" | "palavras" => FieldKind::Text(500),
@@ -52,6 +54,14 @@ fn field_kind(key: &str) -> Option<FieldKind> {
         "duracao_auto" | "inatividade" => FieldKind::Float(0.0, 604_800.0),
         "janela_max" | "tela_parada" => FieldKind::Float(0.0, 86_400.0),
         "ao_travar" => FieldKind::Options(&["avisar", "parar"]),
+        "osd_modo" => {
+            FieldKind::Options(&["hud_avisos", "hud", "avisos", "hud_deteccao", "completo"])
+        }
+        "osd_visibilidade" => FieldKind::Options(&["sempre", "executando", "segundo_plano"]),
+        "osd_densidade" => FieldKind::Options(&["pilula", "cartao"]),
+        "osd_tema" => FieldKind::Options(&["app", "escuro", "claro"]),
+        "osd_opacidade" => FieldKind::Int(45, 100),
+        "osd_x" | "osd_y" => FieldKind::Int(-16_384, 32_768),
         _ => return None,
     })
 }
@@ -147,5 +157,34 @@ impl Default for AppConfig {
             coordenadas: "rodape".into(),
             extras: BTreeMap::new(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn validates_osd_config_keys() {
+        assert!(is_valid_config_value("osd_ativo", &json!(true)));
+        assert!(!is_valid_config_value("osd_ativo", &json!("sim")));
+        assert!(is_valid_config_value("osd_modo", &json!("hud_avisos")));
+        assert!(is_valid_config_value("osd_modo", &json!("completo")));
+        assert!(!is_valid_config_value("osd_modo", &json!("invalido")));
+        assert!(is_valid_config_value(
+            "osd_visibilidade",
+            &json!("segundo_plano")
+        ));
+        assert!(!is_valid_config_value("osd_visibilidade", &json!("nunca")));
+        assert!(is_valid_config_value("osd_densidade", &json!("cartao")));
+        assert!(is_valid_config_value("osd_tema", &json!("app")));
+        assert!(is_valid_config_value("osd_opacidade", &json!(45)));
+        assert!(is_valid_config_value("osd_opacidade", &json!(100)));
+        assert!(!is_valid_config_value("osd_opacidade", &json!(10)));
+        assert!(!is_valid_config_value("osd_opacidade", &json!(120)));
+        assert!(is_valid_config_value("osd_x", &json!(-1920)));
+        assert!(is_valid_config_value("osd_y", &json!(1080)));
+        assert!(!is_valid_config_value("osd_x", &json!(99_999)));
     }
 }

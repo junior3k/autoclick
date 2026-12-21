@@ -6,9 +6,9 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     Anchor, AnyElement, App, BoxShadow, ClickEvent, CursorStyle, Div, ElementId, Entity,
     FontFeatures, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
-    ParentElement as _, Pixels, RenderImage, SharedString, Stateful, StatefulInteractiveElement as _,
-    StyleRefinement, Styled as _, StyledImage as _, Window, anchored, deferred, div, img,
-    linear_color_stop, linear_gradient, point, px, rgba, svg,
+    ParentElement as _, Pixels, RenderImage, SharedString, Stateful,
+    StatefulInteractiveElement as _, StyleRefinement, Styled as _, StyledImage as _, Window,
+    anchored, deferred, div, img, linear_color_stop, linear_gradient, point, px, rgba, svg,
 };
 use std::sync::Arc;
 
@@ -399,12 +399,7 @@ pub fn form_row_with_error(
         .child(row1);
 
     if has_help || has_err {
-        let mut row2 = div()
-            .w_full()
-            .min_w_0()
-            .pl(px(206.0))
-            .flex()
-            .flex_col();
+        let mut row2 = div().w_full().min_w_0().pl(px(206.0)).flex().flex_col();
         if let Some(h) = help
             && !h.is_empty()
         {
@@ -582,7 +577,11 @@ pub fn kbd_badge(text: impl Into<SharedString>, active: bool, pal: AppPalette) -
         .child(text.into());
     if active {
         el = el
-            .bg(opaque_blend(gpui_kit::rgb(0x5b8cff).into(), pal.cartao, 0.12))
+            .bg(opaque_blend(
+                gpui_kit::rgb(0x5b8cff).into(),
+                pal.cartao,
+                0.12,
+            ))
             .shadow(vec![BoxShadow {
                 color: rgba(0x5b8c_ff26).into(),
                 offset: point(px(0.0), px(0.0)),

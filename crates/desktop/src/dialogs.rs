@@ -72,10 +72,7 @@ pub fn test_auto_alert(ctx: &AppContext) -> String {
                 parts.push(format!("Webhook: falhou (HTTP {})", resp.status));
             }
             Err(e) => {
-                parts.push(format!(
-                    "Webhook: falhou ({})",
-                    redact_secret(&e, webhook)
-                ));
+                parts.push(format!("Webhook: falhou ({})", redact_secret(&e, webhook)));
             }
         }
     }

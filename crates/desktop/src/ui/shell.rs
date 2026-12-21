@@ -187,13 +187,15 @@ impl AppShell {
                     .child(
                         div()
                             .size(px(28.0))
-                            .bg(pal.acento)
-                            .text_color(pal.sobre_acento)
-                            .font_weight(gpui_kit::FontWeight::BOLD)
                             .flex()
                             .items_center()
                             .justify_center()
-                            .child("A"),
+                            .child(
+                                svg()
+                                    .path("icons/brand.svg")
+                                    .size(px(26.0))
+                                    .text_color(pal.acento),
+                            ),
                     )
                     .child("Autoclick"),
             );
@@ -387,7 +389,9 @@ impl Render for AppShell {
                 .font_weight(gpui_kit::FontWeight::MEDIUM)
                 .text_color(pal.texto)
                 .cursor(CursorStyle::PointingHand)
-                .on_mouse_down(gpui_kit::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_mouse_down(gpui_kit::MouseButton::Left, |_, _, cx| {
+                    cx.stop_propagation();
+                })
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.game_menu_open = !this.game_menu_open;
                     cx.notify();
@@ -431,18 +435,14 @@ impl Render for AppShell {
                 .border_color(pal.borda)
                 .overflow_hidden()
                 .child(inner_menu.max_h(px(280.0)).overflow_y_scrollbar());
-            game_selector = game_selector.child(
-                div()
-                    .absolute()
-                    .top_full()
-                    .left_0()
-                    .mt(px(4.0))
-                    .child(deferred_dropdown_with_shadow(
+            game_selector =
+                game_selector.child(div().absolute().top_full().left_0().mt(px(4.0)).child(
+                    deferred_dropdown_with_shadow(
                         false,
                         pal.menu_shadow(),
                         menu.into_any_element(),
-                    )),
-            );
+                    ),
+                ));
         }
 
         let mut header = div()

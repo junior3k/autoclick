@@ -61,6 +61,10 @@ const ICON_PATHS: &[(&str, &[u8])] = &[
         "icons/layout-list.svg",
         include_bytes!("../assets/icons/layout-list.svg"),
     ),
+    (
+        "icons/brand.svg",
+        include_bytes!("../assets/icons/brand.svg"),
+    ),
 ];
 
 #[derive(Clone, Copy, Debug, Default)]

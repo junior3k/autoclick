@@ -58,12 +58,28 @@ fn is_known_config_key(key: &str) -> bool {
             | "janela_max"
             | "tela_parada"
             | "ao_travar"
+            | "osd_ativo"
+            | "osd_modo"
+            | "osd_visibilidade"
+            | "osd_estado"
+            | "osd_metricas"
+            | "osd_atalhos"
+            | "osd_jogo"
+            | "osd_coordenadas"
+            | "osd_densidade"
+            | "osd_tema"
+            | "osd_opacidade"
+            | "osd_destravado"
+            | "osd_x"
+            | "osd_y"
     )
 }
 
 fn normalize_value(key: &str, value: Value) -> Value {
-    if matches!(key, "atraso" | "passo_contagem" | "max_cliques")
-        && let Some(f) = value.as_f64()
+    if matches!(
+        key,
+        "atraso" | "passo_contagem" | "max_cliques" | "osd_opacidade" | "osd_x" | "osd_y"
+    ) && let Some(f) = value.as_f64()
         && value.as_i64().is_none()
         && f.is_finite()
         && f.fract() == 0.0
@@ -146,10 +162,7 @@ mod tests {
 
     #[test]
     fn rejects_invalid_values_reserved_and_duplicate_hotkeys() {
-        let dir = std::env::temp_dir().join(format!(
-            "autoclick_cfg_strict_{}",
-            std::process::id()
-        ));
+        let dir = std::env::temp_dir().join(format!("autoclick_cfg_strict_{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let p = dir.join("cfg.json");
         let _ = std::fs::remove_file(&p);

@@ -8,8 +8,11 @@ use autoclick_application::ports::{AppEvent, HotkeyConflict};
 use autoclick_application::recording_service::{RecordStartArgs, start_recording};
 use autoclick_application::settings_service::{get_config, save_config_batch};
 use autoclick_application::state::{AppContext, RawBgraFrame};
+use autoclick_domain::config::get_hotkey;
 use autoclick_domain::games::GameProfile;
+use autoclick_domain::osd::OsdSettings;
 use autoclick_platform_win::install;
+use autoclick_platform_win::osd::{OsdController, OsdHotkeys};
 use gpui_kit::{AnyWindowHandle, App, Entity, Global, RenderImage};
 use image::{Frame, ImageBuffer, Rgba};
 use serde::{Deserialize, Serialize};
@@ -243,6 +246,7 @@ pub fn png_bytes_to_render_image(bytes: &[u8]) -> Option<Arc<RenderImage>> {
 pub struct AppModel {
     pub ctx: Arc<AppContext>,
     pub tray: Arc<TrayController>,
+    pub osd: Arc<OsdController>,
     pub window_visible: Arc<AtomicBool>,
     pub mouse_wake: Arc<(Mutex<bool>, Condvar)>,
     pub main_hwnd: Arc<AtomicIsize>,
@@ -293,6 +297,7 @@ impl AppModel {
     pub fn new(
         ctx: Arc<AppContext>,
         tray: Arc<TrayController>,
+        osd: Arc<OsdController>,
         window_visible: Arc<AtomicBool>,
         mouse_wake: Arc<(Mutex<bool>, Condvar)>,
     ) -> Self {
@@ -323,6 +328,7 @@ impl AppModel {
         Self {
             ctx,
             tray,
+            osd,
             window_visible,
             mouse_wake,
             main_hwnd: Arc::new(AtomicIsize::new(0)),
@@ -502,11 +508,25 @@ impl AppModel {
 
     pub fn set_window_visible(&mut self, visible: bool) {
         self.window_visible.store(visible, Ordering::SeqCst);
+        self.osd.set_main_window_visible(visible);
         self.update_live_preview_gate();
         if let Ok(mut g) = self.mouse_wake.0.lock() {
-            *g = visible;
+            *g = visible || self.ctx.osd_coords_enabled.load(Ordering::Relaxed);
             self.mouse_wake.1.notify_all();
         }
+    }
+
+    pub fn sync_osd_config(&self) {
+        let osd_cfg = OsdSettings::from_config(&self.config);
+        let app_tema = self.tema().as_str().to_string();
+        let game_name = self.ctx.active_game().nome;
+        let hotkeys = OsdHotkeys {
+            pausar: get_hotkey(&self.config, "pausar").to_string(),
+            parar: get_hotkey(&self.config, "parar").to_string(),
+            gravar: get_hotkey(&self.config, "gravar").to_string(),
+            reproduzir: get_hotkey(&self.config, "reproduzir").to_string(),
+        };
+        self.osd.sync_config(osd_cfg, app_tema, game_name, hotkeys);
     }
 
     pub fn update_live_preview_gate(&self) {
@@ -581,6 +601,7 @@ impl AppModel {
             .map_or_default(|g| g.clone());
         self.update_info.can_revert = install::arquivo_antigo(&self.ctx.exe_path).exists();
         apply_theme(cx, self.tema());
+        self.sync_osd_config();
         self.tray.sync_config();
     }
 
@@ -608,9 +629,11 @@ impl AppModel {
                 .lock()
                 .map_or_default(|g| g.clone());
         }
+        self.sync_osd_config();
         self.tray.sync_config();
         if let Ok(mut g) = self.mouse_wake.0.lock() {
-            *g = self.window_visible.load(Ordering::Relaxed);
+            *g = self.window_visible.load(Ordering::Relaxed)
+                || self.ctx.osd_coords_enabled.load(Ordering::Relaxed);
             self.mouse_wake.1.notify_all();
         }
         Ok(())
@@ -621,6 +644,7 @@ impl AppModel {
         self.config = get_config(&self.ctx);
         self.active_game_slug = self.ctx.active_game_slug();
         apply_theme(cx, self.tema());
+        self.sync_osd_config();
         self.game_changed_seq += 1;
         Ok(())
     }
@@ -636,7 +660,7 @@ impl AppModel {
                 self.add_log(&line);
                 true
             }
-            AppEvent::LiveEvent { .. } => false,
+            AppEvent::LiveEvent { .. } | AppEvent::DetectionVisual { .. } => false,
             AppEvent::Status {
                 modo,
                 rodando,
@@ -681,6 +705,7 @@ impl AppModel {
                 self.active_game_slug = self.ctx.active_game_slug();
                 self.games = autoclick_application::game_service::list_all_games(&self.ctx);
                 apply_theme(cx, self.tema());
+                self.sync_osd_config();
                 self.game_changed_seq += 1;
                 true
             }

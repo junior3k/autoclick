@@ -297,8 +297,12 @@ pub fn check_updates_with_repo(
         responses.push(r);
     }
 
-    let chosen_res = pick_offer(responses)
-        .map_err(|falhas| format!("Não consegui consultar atualizações ({}).", falhas.join("; ")));
+    let chosen_res = pick_offer(responses).map_err(|falhas| {
+        format!(
+            "Não consegui consultar atualizações ({}).",
+            falhas.join("; ")
+        )
+    });
     write_update_log(ctx);
     let chosen = chosen_res?;
     let dto: UpdateCheckDto = chosen.into();
@@ -342,7 +346,10 @@ pub fn download_and_verify_update(
         return Err("O arquivo da atualização é grande demais; ignorei.".into());
     }
     let offer = dto_to_offer(offer_dto);
-    record_network_log(&format!("baixando pacote {} ({})", offer.version, offer.url));
+    record_network_log(&format!(
+        "baixando pacote {} ({})",
+        offer.version, offer.url
+    ));
     let resp = ctx.ports.http.get(&offer.url).inspect_err(|e| {
         record_network_log(&format!("download falhou: {e}"));
         write_update_log(ctx);
@@ -437,7 +444,10 @@ pub fn build_update_diagnostics(ctx: &AppContext, github_repo: &str) -> String {
 
     let mut lines = vec![
         format!("Autoclick {}", ctx.app_version),
-        format!("Windows: {} (Build {})", diag.windows_version, diag.build_number),
+        format!(
+            "Windows: {} (Build {})",
+            diag.windows_version, diag.build_number
+        ),
         format!(
             "WGC: {}",
             if diag.wgc_supported {
@@ -462,9 +472,7 @@ pub fn build_update_diagnostics(ctx: &AppContext, github_repo: &str) -> String {
     ];
     let reg = network_log_entries();
     if reg.is_empty() {
-        lines.push(
-            "(ainda sem consultas: clique em Procurar atualização e copie de novo)".into(),
-        );
+        lines.push("(ainda sem consultas: clique em Procurar atualização e copie de novo)".into());
     } else {
         lines.extend(reg);
     }

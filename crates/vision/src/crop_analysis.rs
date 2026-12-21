@@ -44,11 +44,9 @@ fn gray_stddev(img: &BgrImage) -> f64 {
     let mut sum = 0.0f64;
     let mut sum_sq = 0.0f64;
     for px in chunks {
-        let v = ((u32::from(px[0]) * 1868
-            + u32::from(px[1]) * 9617
-            + u32::from(px[2]) * 4899
-            + 8192)
-            >> 14) as f64;
+        let v =
+            ((u32::from(px[0]) * 1868 + u32::from(px[1]) * 9617 + u32::from(px[2]) * 4899 + 8192)
+                >> 14) as f64;
         sum += v;
         sum_sq += v * v;
     }

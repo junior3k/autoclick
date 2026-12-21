@@ -7,18 +7,14 @@
     - Sem parâmetros: usa o zip com "autoclick" no nome MAIS NOVO (Downloads, pasta do projeto, pasta acima ou Área de Trabalho) e atualiza
       a pasta onde este script está.
     - Só copia o que é novo ou mudou (compara SHA-256) e mostra: "+" novo, "~" alterado.
-    - NUNCA mexe em: .git, .venv, seus dados (botoes, botoes.json, gravacoes, gravacao.json, rotina.json, jogos,
-      autoclick_gui.json, logs, historico, erros, backup, build, dist, _release...) nem em
-      rust/app/publicacao.json (se o endereço do site já estiver preenchido) e nos .py antigos de chave/endereço.
-    - A partir da 0.38.0 todo o Python mora em legacy/. Na primeira vez, o script MOVE sozinho para legacy/ o que
-      ainda estiver na raiz (autoclick, tests, tools, pyproject.toml, uv.lock, autoclick_inteligente.py, autoclick.spec,
-      construir_exe.bat, iniciar.bat, iniciar.vbs, botoes.exemplo.json), com suas chaves e dados junto. O zip nunca
-      leva a pasta legacy/autoclick: ela só muda de lugar.
+    - NUNCA mexe em: .git, seus dados (botoes, botoes.json, gravacoes, gravacao.json, rotina.json, jogos,
+      config, autoclick_gui.json, logs, historico, erros, backup, build, dist, _release...) nem em
+      crates/desktop/publicacao.json (se o endereço do site já estiver preenchido).
     - Arquivos que existiam e sumiram do zip são só LISTADOS; com -RemoverObsoletos eles são apagados.
-    - Limpa o que não deve ficar no repositório: a pasta de compilação do Rust (rust\target e parecidas), arquivos
-      gerados pelo Tauri e lixo de build. Apaga do disco, tira do índice do git (git rm --cached; nada do seu código
-      é tocado) e garante as linhas certas no .gitignore. Use -ManterCompilacao para não apagar a pasta target (a
-      próxima compilação segue rápida; ela só deixa de ser versionada) ou -SemLimpeza para pular tudo isso.
+    - Limpa o que não deve ficar no repositório: a pasta de compilação do Rust (target e parecidas) e lixo
+      de build. Apaga do disco, tira do índice do git (git rm --cached; nada do seu código é tocado) e garante
+      as linhas certas no .gitignore. Use -ManterCompilacao para não apagar a pasta target (a próxima compilação
+      segue rápida; ela só deixa de ser versionada) ou -SemLimpeza para pular tudo isso.
     - Depois da limpeza roda sozinho: git add -A ; git commit -m "<versão>" ; git push origin main
       (use -SemGit para só atualizar os arquivos e não enviar nada).
     - A tag NÃO é criada: quando o CI ficar verde, o script só mostra os dois comandos da tag
@@ -31,7 +27,7 @@
     Pasta do projeto. Padrão: a pasta deste script.
 
 .PARAMETER RemoverObsoletos
-    Apaga (em legacy/tests, legacy/tools, site, perfis e .github) os arquivos que não existem mais no zip.
+    Apaga (em site, .github e crates) os arquivos que não existem mais no zip.
 
 .PARAMETER Simular
     Só mostra o que seria feito; não altera nada.
@@ -100,15 +96,10 @@ if (-not $Zip) {
 $Zip = (Resolve-Path -LiteralPath $Zip).Path
 
 # ---------------------------------------------------------------- o que nunca se mexe
-$protegidosRaiz = @('.git', '.venv', 'jogos', 'botoes', 'gravacoes', 'logs', 'historico', 'erros', 'backup',
-                    'build', 'dist', '_release', '_atualizacao', '__pycache__', '.pytest_cache')
+$protegidosRaiz = @('.git', 'jogos', 'botoes', 'gravacoes', 'logs', 'historico', 'erros', 'backup',
+                    'build', 'dist', '_release', '_atualizacao', 'config')
 $protegidosArq = @('autoclick_gui.json', 'botoes.json', 'gravacao.json', 'rotina.json', 'pistas_roblox.txt',
                    'previa_viva.png', 'autoclick_instalacao.txt')
-$protegidosCaminho = @('legacy/autoclick/chave_publica.py', 'legacy/autoclick/servidor_padrao.py',
-                       'autoclick/chave_publica.py', 'autoclick/servidor_padrao.py')
-# O que era do Python e passou a viver em legacy/ (movido uma vez, preservando suas chaves e arquivos).
-$paraLegacy = @('autoclick', 'autoclick_inteligente.py', 'autoclick.spec', 'construir_exe.bat', 'iniciar.bat',
-                'iniciar.vbs', 'botoes.exemplo.json', 'tests', 'tools', 'pyproject.toml', 'uv.lock')
 
 $script:protegerPublicacao = $false   # ligado quando o seu crates/desktop/publicacao.json já tem o endereço do site
 
@@ -116,10 +107,9 @@ function Test-Protegido([string]$rel) {
     $r = $rel -replace '\\', '/'
     if ($script:protegerPublicacao -and $r -eq 'crates/desktop/publicacao.json') { return $true }
     $partes = $r.Split('/')
-    if ($partes -contains '__pycache__' -or $r.EndsWith('.pyc')) { return $true }
     if ($partes[0] -in $protegidosRaiz) { return $true }
     if ($partes.Count -eq 1 -and $partes[0] -in $protegidosArq) { return $true }
-    return ($r -in $protegidosCaminho)
+    return $false
 }
 
 # ---------------------------------------------------------------- limpeza do que não vai para o repositório
@@ -202,29 +192,7 @@ function Invoke-Limpeza([string]$proj, [bool]$simular, [bool]$manter) {
     if ($nada) { Write-Host '  nada a limpar.' -ForegroundColor DarkGray }
 }
 
-function Invoke-MigracaoLegacy([string]$proj, [bool]$simular) {
-    $pend = @($paraLegacy | Where-Object { Test-Path -LiteralPath (Join-Path $proj $_) })
-    if ($pend.Count -eq 0) { return }
-    Write-Host ''
-    Write-Host 'Python para legacy/ (uma vez só):' -ForegroundColor Cyan
-    $dest = Join-Path $proj 'legacy'
-    foreach ($nome in $pend) {
-        $de = Join-Path $proj $nome
-        $para = Join-Path $dest $nome
-        if (Test-Path -LiteralPath $para) {
-            Write-Warning "  legacy\$nome já existe; deixei '$nome' na raiz (veja e apague a cópia que sobrar)."
-            continue
-        }
-        Write-Host "  > $nome  ->  legacy\$nome"
-        if (-not $simular) {
-            $null = New-Item -ItemType Directory -Force -Path $dest
-            Move-Item -LiteralPath $de -Destination $para
-        }
-    }
-}
-
-# rust/app/publicacao.json guarda a chave pública e o endereço do site de atualização (no lugar dos .py do Python).
-# Se o endereço ainda está vazio, vem uma vez só do servidor_padrao.py que você já tinha.
+# crates/desktop/publicacao.json guarda a chave pública e o endereço do site de atualização.
 function Get-ValorJson([string]$arq, [string]$nome) {
     if (-not (Test-Path -LiteralPath $arq)) { return '' }
     try { $v = (Get-Content -LiteralPath $arq -Raw -Encoding UTF8 | ConvertFrom-Json).$nome } catch { return '' }
@@ -262,8 +230,7 @@ function Invoke-Publicacao([string]$proj, [string]$versao) {
 }
 
 function Get-VersaoDoProjeto([string]$pasta) {
-    # A versão do projeto é a MAIOR entre o Python (pyproject.toml) e o Rust (rust/app/Cargo.toml):
-    # as duas seguem a mesma linha de números e a tag v<versão> vale para a que estiver à frente.
+    # A versão do workspace fica em Cargo.toml (e é herdada por crates/desktop/Cargo.toml).
     $achadas = @()
     foreach ($rel in @('Cargo.toml', 'crates\desktop\Cargo.toml')) {
         $arq = Join-Path $pasta $rel
@@ -310,9 +277,6 @@ try {
     if ($Simular) { Write-Host '(simulação: nada será alterado)' -ForegroundColor Yellow }
     Write-Host ''
 
-    # ------------------------------------------------------------ Python vai para legacy/ (antes de copiar)
-    Invoke-MigracaoLegacy $Projeto ([bool]$Simular)
-
     # ------------------------------------------------------------ não sobrescrever o endereço do site que você já preencheu
     $script:protegerPublicacao = ((Get-ValorJson (Join-Path $Projeto 'crates/desktop/publicacao.json') 'servidor_url') -ne '')
 
@@ -348,8 +312,7 @@ try {
 
     # ------------------------------------------------------------ obsoletos
     $obsoletos = [System.Collections.Generic.List[string]]::new()
-    # legacy/autoclick não entra no zip (só muda de lugar), então não é conferida aqui.
-    foreach ($d in 'site', '.github', 'crates', 'ui') {
+    foreach ($d in 'site', '.github', 'crates') {
         $pasta = Join-Path $Projeto $d
         if (-not (Test-Path -LiteralPath $pasta -PathType Container)) { continue }
         foreach ($f in Get-ChildItem -LiteralPath $pasta -Recurse -File -Force) {

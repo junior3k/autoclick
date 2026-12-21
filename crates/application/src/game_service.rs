@@ -203,15 +203,9 @@ fn inspect_roblox_logs(
         match_game_by_ids(&games, &ids)
     };
     if let Some(ref s) = slug
-        && let Some(mut g) = games
-            .into_iter()
-            .find(|g| g.slug == *s && !g.is_general())
+        && let Some(mut g) = games.into_iter().find(|g| g.slug == *s && !g.is_general())
     {
-        let novos: Vec<String> = ids
-            .iter()
-            .filter(|x| !g.ids.contains(x))
-            .cloned()
-            .collect();
+        let novos: Vec<String> = ids.iter().filter(|x| !g.ids.contains(x)).cloned().collect();
         if !novos.is_empty() {
             g.ids.extend(novos);
             let _ = save_game(&g, &root);
@@ -350,9 +344,10 @@ pub fn detect_game_from_screen(ctx: &AppContext) -> Result<DetectScreenResult, S
     let rect = if janela.is_empty() {
         None
     } else {
-        let r = ctx.ports.window.window_rect(Some(&janela)).ok_or_else(|| {
-            format!("Não achei a janela “{janela}” (aberta e sem minimizar).")
-        })?;
+        let r =
+            ctx.ports.window.window_rect(Some(&janela)).ok_or_else(|| {
+                format!("Não achei a janela “{janela}” (aberta e sem minimizar).")
+            })?;
         Some(r)
     };
     let (captura, _) = ctx
@@ -462,24 +457,22 @@ pub fn save_roblox_clues(
 
 #[must_use]
 pub fn get_game_statistics(ctx: &AppContext) -> Vec<Value> {
-    let sessions: Vec<Value> = autoclick_storage::history_store::read_sessions_shared(
-        &history_file_path(&ctx.base_dir),
-    )
-    .iter()
-    .cloned()
-    .map(Value::Object)
-    .collect();
+    let sessions: Vec<Value> =
+        autoclick_storage::history_store::read_sessions_shared(&history_file_path(&ctx.base_dir))
+            .iter()
+            .cloned()
+            .map(Value::Object)
+            .collect();
     game_statistics(&sessions)
 }
 
 pub fn export_game_statistics_csv(ctx: &AppContext, dest: &Path) -> Result<(), String> {
-    let sessions: Vec<Value> = autoclick_storage::history_store::read_sessions_shared(
-        &history_file_path(&ctx.base_dir),
-    )
-    .iter()
-    .cloned()
-    .map(Value::Object)
-    .collect();
+    let sessions: Vec<Value> =
+        autoclick_storage::history_store::read_sessions_shared(&history_file_path(&ctx.base_dir))
+            .iter()
+            .cloned()
+            .map(Value::Object)
+            .collect();
     let names: HashMap<String, String> = list_all_games(ctx)
         .into_iter()
         .map(|g| (g.slug, g.nome))

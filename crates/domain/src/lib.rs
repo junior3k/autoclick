@@ -7,6 +7,7 @@ pub mod error;
 pub mod games;
 pub mod history;
 pub mod hotkey;
+pub mod osd;
 pub mod playback;
 pub mod py;
 pub mod recording;

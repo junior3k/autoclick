@@ -872,11 +872,8 @@ impl Render for RotinasPage {
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     cx.stop_propagation();
                                     this.selected = Some(idx);
-                                    this.last_dismiss_seq = cx
-                                        .global::<GlobalAppModel>()
-                                        .0
-                                        .read(cx)
-                                        .dismiss_menus_seq;
+                                    this.last_dismiss_seq =
+                                        cx.global::<GlobalAppModel>().0.read(cx).dismiss_menus_seq;
                                     this.script_drop_row = if drop_open { None } else { Some(idx) };
                                     this.dur_row = None;
                                     this.menu_row = None;
@@ -941,13 +938,16 @@ impl Render for RotinasPage {
                                 .flex_col()
                                 .child(inner_opts.flex_1().min_h_0().overflow_y_scrollbar());
                             sel_box = sel_box.child(
-                                div().absolute().top_full().left(px(14.0)).mt(px(4.0)).child(
-                                    deferred_dropdown_with_shadow(
+                                div()
+                                    .absolute()
+                                    .top_full()
+                                    .left(px(14.0))
+                                    .mt(px(4.0))
+                                    .child(deferred_dropdown_with_shadow(
                                         false,
                                         pal.menu_shadow(),
                                         menu.into_any_element(),
-                                    ),
-                                ),
+                                    )),
                             );
                         }
 
@@ -968,12 +968,8 @@ impl Render for RotinasPage {
                                     .child(small_numeric_input(inp, !parado, pal)),
                             );
                         }
-                        when_box = when_box.child(
-                            div()
-                                .text_size(px(13.0))
-                                .text_color(pal.texto)
-                                .child("×"),
-                        );
+                        when_box = when_box
+                            .child(div().text_size(px(13.0)).text_color(pal.texto).child("×"));
 
                         (sel_box.into_any_element(), when_box.into_any_element())
                     }
@@ -999,22 +995,21 @@ impl Render for RotinasPage {
                                 pal,
                             )
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                cx.stop_propagation();
-                                this.selected = Some(idx);
-                                this.last_dismiss_seq = cx
-                                    .global::<GlobalAppModel>()
-                                    .0
-                                    .read(cx)
-                                    .dismiss_menus_seq;
-                                this.dur_row = if dur_open { None } else { Some(idx) };
-                                this.menu_row = None;
-                                this.script_drop_row = None;
-                                if this.dur_row.is_some() {
-                                    this.page_focus.focus(window, cx);
-                                }
-                                cx.notify();
-                            })),
+                            .on_click(cx.listener(
+                                move |this, _, window, cx| {
+                                    cx.stop_propagation();
+                                    this.selected = Some(idx);
+                                    this.last_dismiss_seq =
+                                        cx.global::<GlobalAppModel>().0.read(cx).dismiss_menus_seq;
+                                    this.dur_row = if dur_open { None } else { Some(idx) };
+                                    this.menu_row = None;
+                                    this.script_drop_row = None;
+                                    if this.dur_row.is_some() {
+                                        this.page_focus.focus(window, cx);
+                                    }
+                                    cx.notify();
+                                },
+                            )),
                         );
                         if dur_open {
                             let mut inner_pop = div().flex().flex_col();
@@ -1168,22 +1163,21 @@ impl Render for RotinasPage {
                             pal,
                         )
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            cx.stop_propagation();
-                            this.selected = Some(idx);
-                            this.last_dismiss_seq = cx
-                                .global::<GlobalAppModel>()
-                                .0
-                                .read(cx)
-                                .dismiss_menus_seq;
-                            this.menu_row = if menu_open { None } else { Some(idx) };
-                            this.dur_row = None;
-                            this.script_drop_row = None;
-                            if this.menu_row.is_some() {
-                                this.page_focus.focus(window, cx);
-                            }
-                            cx.notify();
-                        })),
+                        .on_click(cx.listener(
+                            move |this, _, window, cx| {
+                                cx.stop_propagation();
+                                this.selected = Some(idx);
+                                this.last_dismiss_seq =
+                                    cx.global::<GlobalAppModel>().0.read(cx).dismiss_menus_seq;
+                                this.menu_row = if menu_open { None } else { Some(idx) };
+                                this.dur_row = None;
+                                this.script_drop_row = None;
+                                if this.menu_row.is_some() {
+                                    this.page_focus.focus(window, cx);
+                                }
+                                cx.notify();
+                            },
+                        )),
                     );
                 if menu_open {
                     let menu = div()
@@ -1217,18 +1211,14 @@ impl Render for RotinasPage {
                                 }))
                                 .child("Remover item"),
                         );
-                    more_cell = more_cell.child(
-                        div()
-                            .absolute()
-                            .top_full()
-                            .right_0()
-                            .mt(px(4.0))
-                            .child(deferred_dropdown_with_shadow(
+                    more_cell =
+                        more_cell.child(div().absolute().top_full().right_0().mt(px(4.0)).child(
+                            deferred_dropdown_with_shadow(
                                 true,
                                 pal.menu_shadow(),
                                 menu.into_any_element(),
-                            )),
-                    );
+                            ),
+                        ));
                 }
 
                 tr = tr
@@ -1315,17 +1305,13 @@ impl Render for RotinasPage {
             );
 
         let (prev_lines, prev_resumo) = collapse_previa(&self.previa, self.routine.voltas);
-        let mut previa_card = card_box(pal)
-            .gap(px(10.0))
-            .px(px(18.0))
-            .py(px(16.0))
-            .child(
-                div()
-                    .mb(px(2.0))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(pal.texto)
-                    .child("O que vai acontecer"),
-            );
+        let mut previa_card = card_box(pal).gap(px(10.0)).px(px(18.0)).py(px(16.0)).child(
+            div()
+                .mb(px(2.0))
+                .font_weight(FontWeight::BOLD)
+                .text_color(pal.texto)
+                .child("O que vai acontecer"),
+        );
         if prev_lines.is_empty() {
             previa_card = previa_card.child(
                 div()

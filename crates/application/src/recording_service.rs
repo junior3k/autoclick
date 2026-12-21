@@ -44,6 +44,8 @@ struct PassiveRecordingInput {
     t_epoch: Instant,
     stop_mods: BTreeSet<i64>,
     prev_keys: Vec<(i64, bool)>,
+    event_count: i64,
+    last_status_at: Instant,
 }
 
 impl PassiveRecordingInput {
@@ -89,6 +91,8 @@ impl PassiveRecordingInput {
             t_epoch: Instant::now(),
             stop_mods,
             prev_keys,
+            event_count: 0,
+            last_status_at: Instant::now(),
         }
     }
 }
@@ -181,9 +185,25 @@ impl RecordingInput for PassiveRecordingInput {
     }
 
     fn live_event(&mut self, line: &str) {
+        self.event_count += 1;
         self.ctx.events.emit(AppEvent::LiveEvent {
             line: line.to_string(),
         });
+        if self.event_count == 1 || self.last_status_at.elapsed() >= Duration::from_millis(250) {
+            self.last_status_at = Instant::now();
+            self.ctx.events.emit(AppEvent::Status {
+                modo: "gravar".into(),
+                rodando: true,
+                pausado: false,
+                segundos: self.t_epoch.elapsed().as_secs_f64(),
+                partida: 0,
+                acoes: self.event_count,
+                ultimo: Some(line.to_string()),
+                etapa: None,
+                escala: None,
+                avisos: 0,
+            });
+        }
     }
 
     fn sound(&mut self, event: &str) {
@@ -352,10 +372,7 @@ pub fn resolve_key_vk(ctx: &AppContext, name: &str) -> Option<i64> {
     if n.is_empty() {
         return None;
     }
-    if let Some(h) = n
-        .strip_prefix("VK_")
-        .or_else(|| n.strip_prefix("vk_"))
-    {
+    if let Some(h) = n.strip_prefix("VK_").or_else(|| n.strip_prefix("vk_")) {
         return i64::from_str_radix(h, 16)
             .ok()
             .filter(|v| (1..=254).contains(v));
@@ -520,20 +537,14 @@ pub fn apply_editor_op(ctx: &AppContext, events: &[Value], op: EditorOp) -> Resu
     let (new_events, selecao, aviso): (Vec<Value>, Vec<usize>, Option<String>) = match op {
         EditorOp::Noop => (events.to_vec(), vec![], None),
         EditorOp::Delete { indices } => {
-            let mut idx: Vec<usize> = indices
-                .into_iter()
-                .filter(|&i| i < events.len())
-                .collect();
+            let mut idx: Vec<usize> = indices.into_iter().filter(|&i| i < events.len()).collect();
             idx.sort_unstable();
             idx.dedup();
             let first = *idx.first().ok_or("Marque os eventos a apagar.")?;
             (delete_events(events, &idx), vec![first], None)
         }
         EditorOp::Duplicate { indices } => {
-            let mut idx: Vec<usize> = indices
-                .into_iter()
-                .filter(|&i| i < events.len())
-                .collect();
+            let mut idx: Vec<usize> = indices.into_iter().filter(|&i| i < events.len()).collect();
             idx.sort_unstable();
             idx.dedup();
             if idx.is_empty() {
@@ -752,17 +763,31 @@ mod tests {
 
     struct DummyCapture;
     impl ScreenCapturePort for DummyCapture {
-        fn capture(&self, _: Option<Region>, _: CaptureMode) -> Result<(BgrImage, (i64, i64)), String> {
+        fn capture(
+            &self,
+            _: Option<Region>,
+            _: CaptureMode,
+        ) -> Result<(BgrImage, (i64, i64)), String> {
             Err("noop".into())
         }
-        fn virtual_screen_rect(&self) -> Region { (0, 0, 1920, 1080) }
+        fn virtual_screen_rect(&self) -> Region {
+            (0, 0, 1920, 1080)
+        }
     }
     struct DummyInput;
     impl InputPort for DummyInput {
-        fn cursor_pos(&self) -> (i64, i64) { (0, 0) }
-        fn mouse_button_down(&self, _: bool) -> bool { false }
-        fn key_down(&self, _: i64) -> bool { false }
-        fn pressed_keys(&self) -> Vec<i64> { Vec::new() }
+        fn cursor_pos(&self) -> (i64, i64) {
+            (0, 0)
+        }
+        fn mouse_button_down(&self, _: bool) -> bool {
+            false
+        }
+        fn key_down(&self, _: i64) -> bool {
+            false
+        }
+        fn pressed_keys(&self) -> Vec<i64> {
+            Vec::new()
+        }
         fn key_name(&self, vk: i64) -> String {
             match vk {
                 0x20 => "Espaço".into(),
@@ -775,29 +800,55 @@ mod tests {
         fn mouse(&self, _: bool, _: bool) {}
         fn key(&self, _: i64, _: bool) {}
         fn wheel(&self, _: i64) {}
-        fn start_mouse_hook(&self) -> bool { false }
+        fn start_mouse_hook(&self) -> bool {
+            false
+        }
         fn stop_mouse_hook(&self) {}
-        fn take_exact_click(&self, _: bool, _: bool) -> Option<(i64, i64)> { None }
-        fn drain_wheel(&self) -> Vec<(i64, i64, i64)> { Vec::new() }
+        fn take_exact_click(&self, _: bool, _: bool) -> Option<(i64, i64)> {
+            None
+        }
+        fn drain_wheel(&self) -> Vec<(i64, i64, i64)> {
+            Vec::new()
+        }
     }
     struct DummyWindow;
     impl WindowPort for DummyWindow {
-        fn list_windows(&self) -> Vec<WindowInfo> { Vec::new() }
-        fn active_window_title(&self) -> Option<String> { None }
-        fn window_title_at(&self, _: i64, _: i64) -> Option<String> { None }
-        fn is_window_active(&self, _: &str) -> bool { true }
-        fn find_window(&self, _: &str) -> bool { false }
-        fn focus_window(&self, _: &str) -> bool { false }
-        fn window_rect(&self, _: Option<&str>) -> Option<Region> { None }
+        fn list_windows(&self) -> Vec<WindowInfo> {
+            Vec::new()
+        }
+        fn active_window_title(&self) -> Option<String> {
+            None
+        }
+        fn window_title_at(&self, _: i64, _: i64) -> Option<String> {
+            None
+        }
+        fn is_window_active(&self, _: &str) -> bool {
+            true
+        }
+        fn find_window(&self, _: &str) -> bool {
+            false
+        }
+        fn focus_window(&self, _: &str) -> bool {
+            false
+        }
+        fn window_rect(&self, _: Option<&str>) -> Option<Region> {
+            None
+        }
     }
     struct DummyOcr;
     impl OcrPort for DummyOcr {
-        fn read_lines(&self, _: &BgrImage) -> Result<Vec<Vec<OcrWord>>, String> { Ok(Vec::new()) }
+        fn read_lines(&self, _: &BgrImage) -> Result<Vec<Vec<OcrWord>>, String> {
+            Ok(Vec::new())
+        }
     }
     struct DummyHttp;
     impl HttpPort for DummyHttp {
-        fn get(&self, _: &str) -> Result<HttpResponse, String> { Err("noop".into()) }
-        fn post_json(&self, _: &str, _: &str) -> Result<HttpResponse, String> { Err("noop".into()) }
+        fn get(&self, _: &str) -> Result<HttpResponse, String> {
+            Err("noop".into())
+        }
+        fn post_json(&self, _: &str, _: &str) -> Result<HttpResponse, String> {
+            Err("noop".into())
+        }
     }
     struct DummySound;
     impl SoundPort for DummySound {
@@ -805,7 +856,9 @@ mod tests {
     }
     struct DummyHotkeys;
     impl HotkeyPort for DummyHotkeys {
-        fn register_hotkeys(&self, _: Vec<(String, Combo)>) -> Vec<HotkeyConflict> { Vec::new() }
+        fn register_hotkeys(&self, _: Vec<(String, Combo)>) -> Vec<HotkeyConflict> {
+            Vec::new()
+        }
         fn unregister_all(&self) {}
     }
     struct DummyNotifier;
@@ -822,7 +875,9 @@ mod tests {
                 webview2_version: None,
             }
         }
-        fn install_update(&self, _: &Path, _: &[u8], _: &UpdateOffer) -> Result<(), String> { Ok(()) }
+        fn install_update(&self, _: &Path, _: &[u8], _: &UpdateOffer) -> Result<(), String> {
+            Ok(())
+        }
     }
     struct DummySink;
     impl EventSink for DummySink {
@@ -893,30 +948,34 @@ mod tests {
         assert_eq!(ins["selecao"], json!([1, 2]));
 
         // Insert marker validates ao_estourar values
-        assert!(apply_editor_op(
-            &ctx,
-            &evs,
-            EditorOp::InsertMarker {
-                index: 0,
-                botao: "jogar".into(),
-                timeout: 30.0,
-                ate: "aparecer".into(),
-                ao_estourar: "avisar".into(),
-            },
-        )
-        .is_ok());
-        assert!(apply_editor_op(
-            &ctx,
-            &evs,
-            EditorOp::InsertMarker {
-                index: 0,
-                botao: "jogar".into(),
-                timeout: 30.0,
-                ate: "aparecer".into(),
-                ao_estourar: "continuar".into(),
-            },
-        )
-        .is_err());
+        assert!(
+            apply_editor_op(
+                &ctx,
+                &evs,
+                EditorOp::InsertMarker {
+                    index: 0,
+                    botao: "jogar".into(),
+                    timeout: 30.0,
+                    ate: "aparecer".into(),
+                    ao_estourar: "avisar".into(),
+                },
+            )
+            .is_ok()
+        );
+        assert!(
+            apply_editor_op(
+                &ctx,
+                &evs,
+                EditorOp::InsertMarker {
+                    index: 0,
+                    botao: "jogar".into(),
+                    timeout: 30.0,
+                    ate: "aparecer".into(),
+                    ao_estourar: "continuar".into(),
+                },
+            )
+            .is_err()
+        );
 
         // Shorten waits emits aviso
         let sh = apply_editor_op(
